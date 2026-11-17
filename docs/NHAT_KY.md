@@ -353,3 +353,16 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 - Trên giao diện, 2 ca bị chặn chỉ gửi yêu cầu chạy thử và báo đúng lý do.
 - `161/161` unit test pass (thêm `kol-lipsync` 7 test), `validate-assets.mjs` 100%, `smoke-test.mjs` 100%.
 - Chưa chạy thật 1 lần với Veo/Fal vì tốn phí; cần người dùng tự bấm khi đã chọn model và có key.
+
+## 2026-11-17 — Claude: Viết lại `docs/HUONG_DAN_TEST_THU.md` theo tính năng hiện tại
+- Viết lại hướng dẫn test thử: 12 phần (bước 0–11 và mục báo lỗi), mỗi bước ghi rõ nút cần bấm và kết quả "đạt" đã đo thật trên máy này. Ví dụ: video mặc định 26s, giọng đọc ~5s, dựng ~35–40s, Auto-Pilot ~40s, video KOL 45–85s.
+- Thêm bảng **nút tốn phí** (Gemini X-Ray, ảnh 4 góc khi chọn `gemini-*`, Cloud Veo, Lip-Sync) và chốt chặn của từng nút. Mọi nút khác $0.
+- Thêm các phép thử cho lỗi vừa sửa:
+  - Nhân vật / sản phẩm không tự đổi.
+  - Sửa khối ở Mục 04 sang được Mục 05.
+  - "Không bao giờ cắt lời" (`[Kéo dài cảnh]`).
+  - Sổ vận hành không trùng dòng, không `undefined`.
+  - Dashboard không treo khi dựng.
+  - Lip-Sync bị chặn khi cấu hình $0.
+- Thêm phần dọn dữ liệu sau test (có cảnh báo lệnh `git checkout` xóa thay đổi) và mục "khi gặp lỗi gửi kèm gì".
+- Đã chạy thật Auto-Pilot để ghi kết quả: 6/6 bước, 38s, video 26,02s, QC đạt đúng Minh Anh. Mọi nhãn nút trong hướng dẫn đã đối chiếu với giao diện.
