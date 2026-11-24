@@ -15,6 +15,7 @@ Mọi thay đổi đều phải giữ nguyên dữ liệu sản phẩm gốc, v�
 
 ## Quy trình điều phối chung
 
+- Quy trình chung cho mọi dự án (phân cấp S/M/L, điểm dừng, nhãn trạng thái, báo cáo): đọc thêm `D:\AI\CLAUDE.md`. Khi mâu thuẫn, luật riêng của dự án này thắng.
 - Đọc tệp này, HANDOVER.md và task được giao trước khi làm.
 - Chỉ một agent được phép ghi vào repo tại một thời điểm; dùng nhánh task hiện hành.
 - Trước khi sửa, nêu kế hoạch và danh sách tệp rồi chờ chủ dự án duyệt.
