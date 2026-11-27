@@ -1267,3 +1267,33 @@ table.clean-table th {
   visibility: visible;
   transform: translateX(-50%) translateY(0);
 }
+
+/* Khối thu gọn tối giản giao diện */
+.compact-fold {
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: #FAF9F6;
+}
+
+.compact-fold > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-dark);
+  user-select: none;
+  list-style: none;
+}
+
+.compact-fold > summary::before {
+  content: '▸ ';
+  color: var(--orange);
+}
+
+.compact-fold[open] > summary::before {
+  content: '▾ ';
+}
+
+.compact-fold-body {
+  margin-top: 12px;
+}

@@ -73,9 +73,10 @@ test('normalizeCostSettings giữ giá trị hợp lệ và làm tròn ngân sá
 
 test('normalizeCostSettings giữ cấu hình cũ khi ô nhập trống hoặc sai', () => {
   const current = { selectiveAiCount: 2, maxCostUsdPerVideo: 0.3 };
-  assert.deepEqual(normalizeCostSettings({ selectiveAiCount: 3, maxCostUsdPerVideo: '' }, current), current);
+  assert.deepEqual(normalizeCostSettings({ selectiveAiCount: 99, maxCostUsdPerVideo: '' }, current), current);
   assert.deepEqual(normalizeCostSettings({ maxCostUsdPerVideo: -1 }, current), current);
   assert.deepEqual(normalizeCostSettings({ maxCostUsdPerVideo: 'abc' }, current), current);
+  assert.equal(normalizeCostSettings({ selectiveAiCount: 6, maxCostUsdPerVideo: '3.5' }, current).selectiveAiCount, 6);
 });
 
 test('normalizeCostSettings dùng mặc định 1 cảnh / $0.50 khi chưa có cấu hình', () => {

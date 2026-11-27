@@ -176,7 +176,12 @@ function prefersReducedMotion() {
 
 function scrollToSlide(id) {
   const el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  if (!el) return;
+  if (id === 'brain-settings-card') {
+    const details = document.getElementById('brain-settings-details');
+    if (details) details.open = true;
+  }
+  el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
 }
 
 // Thanh lệnh dính: đo chiều cao để các mục không bị che khi nhảy tới, và tô sáng bước đang xem.
@@ -1564,11 +1569,7 @@ async function runVeo3PackGeneration() {
 
 function renderScenesTable() {
   const tbody = document.getElementById('scenes-tbody');
-  const mode = getSelectedMode();
-  const typeOptions =
-    mode === 'real-footage'
-      ? ['real-footage', 'real-product-closeup', 'offer-cta']
-      : ['ai-lifestyle', 'ai-experience', 'real-product-closeup', 'offer-cta'];
+  const typeOptions = ['ai-lifestyle', 'ai-experience', 'real-footage', 'real-product-closeup', 'offer-cta'];
 
   tbody.innerHTML = scenesList
     .map(
@@ -1636,6 +1637,54 @@ function addSceneRow() {
   });
   renderScenesTable();
   updatePhonePreview();
+}
+
+function generateManyAiScenes() {
+  const count = Math.min(12, Math.max(2, Number(document.getElementById('inp-multi-scene-count')?.value || 6)));
+  const modeEl = document.getElementById('inp-mode');
+  if (modeEl && modeEl.value === 'real-footage') {
+    modeEl.value = 'hybrid-ai';
+  }
+  const p = getSelectedProduct();
+  const c = getSelectedCharacter();
+  const pName = p?.name || 'Sản phẩm';
+  const cName = c?.name || 'Nhân vật';
+  const highlights = Array.isArray(p?.highlights) && p.highlights.length > 0 ? p.highlights : [pName];
+  const salePrice = p?.salePrice || p?.price || '';
+
+  const templates = [
+    { type: 'ai-lifestyle', cam: 'hook-eye-level', dur: 4, action: `${cName} cầm ${pName} trực diện trước camera, ánh sáng studio tự nhiên.`, sub: `Xem ngay ${pName} đang được quan tâm!` },
+    { type: 'ai-experience', cam: 'ugc-handheld', dur: 5, action: `${cName} mở và thao tác thực tế với ${pName} trên bàn làm việc.`, sub: highlights[0] || `Trải nghiệm thực tế ${pName}.` },
+    { type: 'ai-experience', cam: 'macro-product', dur: 4, action: `Cận cảnh bề mặt, chất liệu và logo nguyên bản của ${pName}.`, sub: highlights[1] || `Giữ nguyên từng chi tiết ${pName}.` },
+    { type: 'ai-lifestyle', cam: 'split-comparison', dur: 4, action: `${cName} sử dụng ${pName} trong bối cảnh sinh hoạt hằng ngày.`, sub: highlights[2] || `Tiện lợi cho nhu cầu hằng ngày.` },
+    { type: 'real-product-closeup', cam: 'macro-product', dur: 4, action: `Ảnh gốc độ phân giải cao ${pName} kèm thông số chuẩn từ product.json.`, sub: `Chi tiết thật 100% từ nhà sản xuất.` },
+    { type: 'offer-cta', cam: 'cta-hero', dur: 4, action: `Thẻ giá ${salePrice} và nút kêu gọi đặt hàng chính hãng.`, sub: salePrice ? `Giá ưu đãi ${salePrice} — Đặt ngay!` : `Đặt hàng chính hãng ngay hôm nay!` }
+  ];
+
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const base = templates[i % templates.length];
+    const isLast = i === count - 1;
+    const picked = isLast ? templates[templates.length - 1] : base;
+    out.push({
+      id: `scene-${i + 1}-${picked.type === 'offer-cta' ? 'cta' : picked.cam}`,
+      type: picked.type,
+      durationSec: picked.dur,
+      cameraPreset: picked.cam,
+      footageId: '',
+      trimStartSec: 0,
+      trimEndSec: picked.dur,
+      subtitle: picked.sub,
+      visualAction: picked.action,
+      qcStatus: 'pending'
+    });
+  }
+
+  scenesList = out;
+  renderScenesTable();
+  renderVeo3StudioCards();
+  updatePhonePreview();
+  logConsole(`Đã tạo nhanh ${count} phân cảnh quay (chế độ Hybrid AI) cho "${pName}".`);
 }
 
 function removeSceneRow(i) {

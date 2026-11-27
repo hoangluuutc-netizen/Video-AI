@@ -7,13 +7,17 @@ export const PRICE_TABLE_USD = {
   // LLM ($0 / video hoặc theo token)
   'local-ecommerce-director': 0,
   'ollama:qwen3.5:9b': 0,
+  'gemini-3.5-flash-lite': 0.0005,
   'gemini-3-flash-preview': 0.001,
+  'gemini-4-hydrogen': 0.002,
   'gemini-3.1-pro-preview': 0.01,
+  'gemini-4-argon': 0.015,
 
   // Image (USD / ảnh)
   'ffmpeg-real-composite': 0,
   'photoroom-bg-remove': 0.02,
   'fal-flux-kontext': 0.04,
+  'gemini-3.1-flash-image': 0.04,
   'claid-ai-studio': 0.06,
   'gemini-nano-banana-2.1': 0.08,
   'gemini-3-pro-image': 0.15,
@@ -23,6 +27,7 @@ export const PRICE_TABLE_USD = {
   'fal-wan-i2v': 0.05,
   'fal-kling-turbo': 0.07,
   'fal-seedance-pro': 0.15,
+  'veo-3.1-fast-generate-001': 0.15,
   'fal-kling-pro': 0.24,
   'gemini-omni-1.2-flash': 0.25,
   'veo-3.1-generate-001': 0.40,
@@ -122,9 +127,9 @@ export function normalizeCostSettings(input = {}, current = {}) {
   const rawBudget = input.maxCostUsdPerVideo;
   const budget = rawBudget === '' || rawBudget === null || rawBudget === undefined ? NaN : Number(rawBudget);
   return {
-    selectiveAiCount: count === 1 || count === 2 ? count : (current.selectiveAiCount ?? 1),
+    selectiveAiCount: Number.isInteger(count) && count >= 1 && count <= 8 ? count : (current.selectiveAiCount ?? 1),
     maxCostUsdPerVideo:
-      Number.isFinite(budget) && budget >= 0 && budget <= 5
+      Number.isFinite(budget) && budget >= 0 && budget <= 20
         ? Math.round(budget * 100) / 100
         : (current.maxCostUsdPerVideo ?? 0.5)
   };

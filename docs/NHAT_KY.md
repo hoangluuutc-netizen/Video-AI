@@ -366,3 +366,21 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
   - Lip-Sync bị chặn khi cấu hình $0.
 - Thêm phần dọn dữ liệu sau test (có cảnh báo lệnh `git checkout` xóa thay đổi) và mục "khi gặp lỗi gửi kèm gì".
 - Đã chạy thật Auto-Pilot để ghi kết quả: 6/6 bước, 38s, video 26,02s, QC đạt đúng Minh Anh. Mọi nhãn nút trong hướng dẫn đã đối chiếu với giao diện.
+
+## 2026-11-27 — Antigravity: Sửa lỗi `/api/ai-remake`, dọn trùng lặp & tối giản giao diện
+- **Sửa lỗi `POST /api/ai-remake` (`scripts/dashboard-server.mjs`):** Bổ sung xử lý chuẩn cho `local-ecommerce-director`, fallback mượt về `templateRemake(...)` khi Ollama chưa bật trên máy, và sửa đúng chữ ký gọi `aiRemake(apiKey, xray, breakdown, product, { model })` → `smoke-test.mjs` đạt 100%.
+- **Dọn trùng lặp & tối giản giao diện (`dashboard/index.html`, `dashboard/styles.css`, `dashboard/app.js`, `dashboard/kol-studio.html`):**
+  - Xóa các nút trùng lặp tại Mục 05 (`runVeo3PackGeneration`), Mục 06 (`Mở File Âm Thanh .mp3`), Mục 07 (`Mở reel-sheet.json`), Khu Bộ não (`Preset tiết kiệm`), và KOL Studio Tab 3 (`Duyệt kịch bản KOL`).
+  - Thu gọn khối cài đặt chi tiết `#brain-settings-details` (tự động mở khi bấm `⚙️ Bộ não & chi phí`) và khối nâng cao `MUSE AI × WHISK × VEO 3.1` vào `<details class="compact-fold">` mặc định đóng, giữ nguyên toàn bộ ID điều khiển.
+- **Kiểm định:** `node --check`, `node --test scripts/tests/*.test.mjs`, `node scripts/validate-assets.mjs`, `node scripts/smoke-test.mjs`, `studio` `tsc --noEmit` đều đạt 100%.
+
+## 2026-11-27 — Antigravity: Mở rộng nhiều phân cảnh quay AI & bổ sung lựa chọn Google Gemini API
+- **Bổ sung Google Gemini API vào Bộ não AI (`dashboard/index.html`, `scripts/lib/cost-ledger.mjs`):**
+  - LLM: thêm `gemini-3.5-flash-lite`, `gemini-4-hydrogen`, `gemini-4-argon` (bên cạnh `gemini-3-flash-preview`, `gemini-3.1-pro-preview`).
+  - Ảnh: thêm `gemini-3.1-flash-image` (Nano Banana 2 GA).
+  - Video: thêm `veo-3.1-fast-generate-001` (Veo 3.1 Fast).
+  - Giữ nguyên lựa chọn mặc định `$0` đứng đầu theo chuẩn Gói 6.
+- **Mở rộng tạo nhiều phân cảnh quay & tạo bằng AI (`dashboard/index.html`, `dashboard/app.js`, `scripts/generate-media.mjs`, `scripts/lib/cost-ledger.mjs`):**
+  - Nâng giới hạn số cảnh AI từ `1–2` lên **`1–8` cảnh** (`#cfg-ai-scene-count`, `normalizeCostSettings`, `generate-media.mjs`) và nâng trần ngân sách tối đa lên `$20`.
+  - Bổ sung công cụ **`🤖 Tạo nhiều phân cảnh AI`** (chọn 4 / 6 / 8 / 12 phân cảnh) tại Mục 05 (`generateManyAiScenes()`), và mở chọn đầy đủ các loại cảnh (`ai-lifestyle`, `ai-experience`, `real-footage`, `real-product-closeup`, `offer-cta`) trực tiếp trên từng dòng.
+- **Kiểm định:** `node --check`, `node --test scripts/tests/*.test.mjs`, `node scripts/validate-assets.mjs`, `node scripts/smoke-test.mjs` đều đạt 100%.

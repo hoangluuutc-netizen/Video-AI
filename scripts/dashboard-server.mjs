@@ -783,27 +783,32 @@ const server = http.createServer(async (req, res) => {
         pain: ''
       };
 
-      const chosenLlm = aiCfg.llmModel || DEFAULT_MODEL;
+      const chosenLlm = aiCfg.llmModel || 'local-ecommerce-director';
       const useOllama = String(chosenLlm).startsWith('ollama:');
       let remake;
       let engineLabel = 'Template chuẩn';
-      if (useOllama) {
-        remake = await ollamaRemake({
-          model: chosenLlm,
-          xray: ana.xray || { shots: [] },
-          breakdown: ana.breakdown || null,
-          product: productInput,
-          baseUrl: aiCfg.ollamaBaseUrl
-        });
-        engineLabel = `Ollama Local (${chosenLlm})`;
+      if (chosenLlm === 'local-ecommerce-director') {
+        remake = templateRemake(ana.xray || { shots: [] }, ana.breakdown || null, productInput);
+      } else if (useOllama) {
+        try {
+          remake = await ollamaRemake({
+            model: chosenLlm,
+            xray: ana.xray || { shots: [] },
+            breakdown: ana.breakdown || null,
+            product: productInput,
+            baseUrl: aiCfg.ollamaBaseUrl
+          });
+          engineLabel = `Ollama Local (${chosenLlm})`;
+        } catch (ollamaErr) {
+          console.warn(`[ai-remake fallback] Ollama (${chosenLlm}) không khả dụng: ${ollamaErr.message}`);
+          remake = templateRemake(ana.xray || { shots: [] }, ana.breakdown || null, productInput);
+          engineLabel = 'Template chuẩn (Ollama chưa bật)';
+        }
       } else if (apiKey) {
-        remake = await aiRemake(apiKey, {
-          model: chosenLlm,
-          xray: ana.xray || { shots: [] },
-          breakdown: ana.breakdown || null,
-          product: productInput
+        remake = await aiRemake(apiKey, ana.xray || { shots: [] }, ana.breakdown || null, productInput, {
+          model: chosenLlm
         });
-        engineLabel = 'Gemini AI';
+        engineLabel = `Gemini AI (${chosenLlm})`;
       } else {
         remake = templateRemake(ana.xray || { shots: [] }, ana.breakdown || null, productInput);
       }

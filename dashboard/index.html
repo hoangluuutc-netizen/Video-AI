@@ -74,21 +74,27 @@
         <span style="color:#64748B;">Đang kiểm tra độ sẵn sàng...</span>
       </div>
 
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 14px;padding:10px 12px;background:#FFF7ED;border:1px solid #FDBA74;border-radius:10px;">
-        <strong style="font-size:12px;color:#9A3412;">⚡ Chọn nhanh chế độ (1 chạm):</strong>
-        <button type="button" class="icon-pill-btn" onclick="applyBrainPreset('free')">🆓 $0 Hoàn Toàn</button>
-        <button type="button" class="icon-pill-btn" style="background:#EA580C;color:#FFF;border-color:#EA580C;" onclick="applyBrainPreset('plan1')">⚡ Hướng 1: Giọng Việt + Highlight Từng Từ</button>
-        <button type="button" class="icon-pill-btn" onclick="applyBrainPreset('cloud')">🚀 Studio Cloud AI (Veo / Gemini)</button>
-      </div>
+      <details id="brain-settings-details" class="compact-fold">
+        <summary>⚙️ Mở/Đóng cài đặt chi tiết Bộ não AI, API Key &amp; Kiểm soát chi phí</summary>
+        <div class="compact-fold-body">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 14px;padding:10px 12px;background:#FFF7ED;border:1px solid #FDBA74;border-radius:10px;">
+            <strong style="font-size:12px;color:#9A3412;">⚡ Chọn nhanh chế độ (1 chạm):</strong>
+            <button type="button" class="icon-pill-btn" onclick="applyBrainPreset('free')">🆓 $0 Hoàn Toàn</button>
+            <button type="button" class="icon-pill-btn" style="background:#EA580C;color:#FFF;border-color:#EA580C;" onclick="applyBrainPreset('plan1')">⚡ Hướng 1: Giọng Việt + Highlight Từng Từ</button>
+            <button type="button" class="icon-pill-btn" onclick="applyBrainPreset('cloud')">🚀 Studio Cloud AI (Veo / Gemini)</button>
+          </div>
 
-      <div class="idea-box">
+          <div class="idea-box">
         <div class="field-group">
           <label>🧠 Bộ não Kịch bản &amp; Chấm Hook <span class="tip-badge" tabindex="0" data-tip="Rule Engine hoặc Ollama chạy miễn phí ($0) trên máy. Chọn Gemini 3 Flash/Pro khi cần phân tích sâu hơn (cần GEMINI_API_KEY).">?</span></label>
           <select id="cfg-llm-model">
             <option value="local-ecommerce-director">Rule Engine Nội Bộ — Không tốn token ($0 / video)</option>
             <option value="ollama:qwen3.5:9b">Ollama Local (qwen3.5:9b) — Không tốn token API ($0 / video, chạy trên máy)</option>
-            <option value="gemini-3-flash-preview">Gemini 3 Flash — Nhanh, tiết kiệm (~$0.001 / video)</option>
-            <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro — Phân tích sâu TMĐT (~$0.01 / video)</option>
+            <option value="gemini-3.5-flash-lite">Google Gemini 3.5 Flash-Lite — Siêu nhanh, tiết kiệm (~$0.0005 / video)</option>
+            <option value="gemini-3-flash-preview">Google Gemini 3 Flash — Nhanh, tiết kiệm (~$0.001 / video)</option>
+            <option value="gemini-4-hydrogen">Google Gemini 4 Hydrogen — Cân bằng, mới nhất (~$0.002 / video)</option>
+            <option value="gemini-3.1-pro-preview">Google Gemini 3.1 Pro — Phân tích sâu TMĐT (~$0.01 / video)</option>
+            <option value="gemini-4-argon">Google Gemini 4 Argon — Suy luận sâu đa bước (~$0.015 / video)</option>
           </select>
           <p class="cost-hint" data-hint-for="cfg-llm-model"></p>
         </div>
@@ -98,9 +104,10 @@
             <option value="ffmpeg-real-composite">FFmpeg Studio Composite — Không tốn token ($0 / ảnh, giữ 100% pixel gốc)</option>
             <option value="photoroom-bg-remove">Photoroom API Tách nền — 1.000 ảnh free, sau đó (~$0.02 / ảnh)</option>
             <option value="fal-flux-kontext">Fal.ai FLUX Kontext — Ghép người cầm SP chuẩn (~$0.04 / ảnh)</option>
+            <option value="gemini-3.1-flash-image">Google Gemini 3.1 Flash Image (Nano Banana 2) — Nhanh, tiết kiệm (~$0.04 / ảnh)</option>
             <option value="claid-ai-studio">Claid.ai Virtual Photoshoot — Ánh sáng &amp; bối cảnh (~$0.06 / ảnh)</option>
-            <option value="gemini-nano-banana-2.1">Gemini Nano Banana 2.1 — Khóa Reference Image (~$0.04–$0.08 / ảnh)</option>
-            <option value="gemini-3-pro-image">Gemini 3 Pro Image — 4K Studio cao cấp (~$0.10–$0.15 / ảnh)</option>
+            <option value="gemini-nano-banana-2.1">Google Gemini Nano Banana 2.1 — Khóa Reference Image (~$0.04–$0.08 / ảnh)</option>
+            <option value="gemini-3-pro-image">Google Gemini 3 Pro Image — 4K Studio cao cấp (~$0.10–$0.15 / ảnh)</option>
           </select>
           <p class="cost-hint" data-hint-for="cfg-image-model"></p>
         </div>
@@ -111,8 +118,9 @@
             <option value="fal-wan-i2v">Fal.ai Wan 2.2/2.5 I2V — Giữ khối SP chắc (~$0.05 / giây ≈ $0.25/5s)</option>
             <option value="fal-kling-turbo">Fal.ai Kling 2.5 Turbo — Người cầm SP mượt (~$0.04–$0.07 / giây)</option>
             <option value="fal-seedance-pro">ByteDance Seedance 2.0/2.5 — Đa tham chiếu + Audio (~$0.08–$0.15 / giây)</option>
+            <option value="veo-3.1-fast-generate-001">Google Veo 3.1 Fast — Tạo clip AI nhanh, tiết kiệm (~$0.15 / giây)</option>
             <option value="fal-kling-pro">Fal.ai Kling 3.0/4.0 Elements — 1080p chi tiết cao (~$0.14–$0.24 / giây)</option>
-            <option value="gemini-omni-1.2-flash">Gemini Omni 1.2 Flash — R2V + Clip Mẫu 3s (~$0.15–$0.25 / giây)</option>
+            <option value="gemini-omni-1.2-flash">Google Gemini Omni 1.2 Flash — R2V + Clip Mẫu 3s (~$0.15–$0.25 / giây)</option>
             <option value="veo-3.1-generate-001">Google Veo 3.1 — Ingredients-to-Video + Native Audio (~$0.20–$0.40 / giây)</option>
           </select>
           <p class="cost-hint" data-hint-for="cfg-video-model"></p>
@@ -205,11 +213,15 @@
               <select id="cfg-ai-scene-count">
                 <option value="1">1 cảnh (~5s AI)</option>
                 <option value="2">2 cảnh (~10s AI)</option>
+                <option value="3">3 cảnh (~15s AI)</option>
+                <option value="4">4 cảnh (~20s AI)</option>
+                <option value="6">6 cảnh (~30s AI)</option>
+                <option value="8">8 cảnh (~40s AI)</option>
               </select>
             </div>
             <div class="field-group">
               <label for="cfg-max-cost">Ngân sách tối đa (USD)</label>
-              <input type="number" id="cfg-max-cost" min="0" max="5" step="0.05" value="0.50" inputmode="decimal" />
+              <input type="number" id="cfg-max-cost" min="0" max="20" step="0.05" value="0.50" inputmode="decimal" />
             </div>
           </div>
         </div>
@@ -220,10 +232,11 @@
           <ul class="cost-breakdown" id="cost-breakdown"></ul>
         </div>
         <div class="cost-actions">
-          <button class="btn btn-outline" onclick="applyBudgetPreset()">⚡ Preset tiết kiệm (≤ $0.50/video)</button>
-          <button class="btn btn-orange" onclick="saveAiConfigFromUi()">💾 Lưu cấu hình bộ não & công cụ</button>
+          <button class="btn btn-orange" onclick="saveAiConfigFromUi()">💾 Lưu cấu hình bộ não &amp; công cụ</button>
         </div>
       </div>
+        </div>
+      </details>
     </section>
 
     <!-- SLIDE 01/08: ĐỘI LÀM VIDEO A.I. -->
@@ -627,6 +640,15 @@
         <button class="btn" onclick="triggerBackendAction('build-keyframes')">🖼️ 2. Ghép Keyframe Chuẩn Từ Ảnh Người Thật + SP Thật</button>
         <button class="btn btn-outline" onclick="triggerBackendAction('run-veo3-cloud', 15)">🚀 3. Chạy Cloud Veo 3.1 / Omni 1.2</button>
         <button class="btn btn-outline" onclick="addSceneRow()">+ Thêm cảnh quay</button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <select id="inp-multi-scene-count" style="width:auto;padding:7px 10px;border-radius:999px;font-size:12px;font-weight:700;">
+            <option value="4">4 phân cảnh</option>
+            <option value="6" selected>6 phân cảnh</option>
+            <option value="8">8 phân cảnh</option>
+            <option value="12">12 phân cảnh</option>
+          </select>
+          <button class="btn btn-outline" onclick="generateManyAiScenes()">🤖 Tạo nhiều phân cảnh AI</button>
+        </div>
         <span id="footage-count-badge" style="font-size:12px;color:var(--orange);font-weight:800;margin-left:auto;">0 clip trong sổ</span>
       </div>
 
@@ -649,32 +671,34 @@
         </table>
       </div>
 
-      <!-- BẢNG MUSE AI × WHISK 3-SLOT × VEO 3.1 STUDIO (KHUNG ĐẦU/CUỐI + KHÓA NHÂN VẬT & SẢN PHẨM + COPY 1-CLICK) -->
-      <div class="scene-table-wrap" style="border:2px solid var(--orange);background:#FFFDF9;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-          <div>
-            <strong style="font-size:14px;color:var(--orange);text-transform:uppercase;">🎨🎬 MUSE AI × WHISK 3-SLOT × VEO 3.1 STUDIO (TẠO ẢNH KHUNG ĐẦU/CUỐI & VIDEO HÀNG LOẠT)</strong>
-            <div style="font-size:12px;color:var(--text-muted);">
-              Kết hợp <strong>Whisk 3-Slot (Chủ thể + Bối cảnh + Phong cách)</strong> + <strong>Cặp Ảnh Khung Đầu → Khung Cuối (`-start.png` / `-end.png`)</strong> + <strong>Veo 3.1 Lip-Sync Tiếng Việt</strong>.
+      <!-- BẢNG MUSE AI × WHISK 3-SLOT × VEO 3.1 STUDIO (THU GỌN MẶC ĐỊNH) -->
+      <details class="compact-fold" style="margin-top:12px;">
+        <summary>🎨 Tùy chọn nâng cao: Tạo ảnh đầu/cuối &amp; Prompt Cloud AI (Whisk / Veo 3.1)</summary>
+        <div class="scene-table-wrap" style="border:2px solid var(--orange);background:#FFFDF9;margin-top:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+            <div>
+              <strong style="font-size:14px;color:var(--orange);text-transform:uppercase;">🎨🎬 MUSE AI × WHISK 3-SLOT × VEO 3.1 STUDIO</strong>
+              <div style="font-size:12px;color:var(--text-muted);">
+                Kết hợp <strong>Whisk 3-Slot (Chủ thể + Bối cảnh + Phong cách)</strong> + <strong>Cặp Ảnh Khung Đầu → Khung Cuối (`-start.png` / `-end.png`)</strong> + <strong>Veo 3.1 Lip-Sync Tiếng Việt</strong>.
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select id="inp-muse-style" onchange="onChangeMuseStyle(this.value)" style="padding:6px 10px;border-radius:8px;border:1px solid var(--orange);font-size:12px;font-weight:800;background:#FFF;">
+                <option value="tvc-studio-luxury">💎 Style: TVC Studio Sang Trọng (Bokeh Vàng Ấm)</option>
+                <option value="warm-lifestyle">☀️ Style: Lifestyle Đời Thường Tự Nhiên (Nắng Sớm)</option>
+                <option value="clean-shopee-mall">🛍️ Style: Shopee Mall Sắc Nét (Sáng Rõ Chi Tiết)</option>
+                <option value="tiktok-viral-contrast">🔥 Style: TikTok High-Retention (Tương Phản Ấn Tượng)</option>
+              </select>
+              <button class="icon-pill-btn" onclick="copyAllVeo3BatchJson()">📋 Copy Toàn Bộ JSON Batch</button>
+              <button class="icon-pill-btn" onclick="openCurrentCampaignFile('muse-ai-pack.json')">📂 Mở `muse-ai-pack.json`</button>
+              <button class="icon-pill-btn" onclick="openCurrentCampaignFile('veo3-prompts.json')">📂 Mở `veo3-prompts.json`</button>
+              <button class="icon-pill-btn" onclick="openCurrentCampaignFile('prompts.md')">📂 Mở `prompts.md`</button>
+              <button class="icon-pill-btn" onclick="downloadCampaignFile('prompts.md', 'sieu-lenh-prompts.md')">📥 Tải `.md`</button>
             </div>
           </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <select id="inp-muse-style" onchange="onChangeMuseStyle(this.value)" style="padding:6px 10px;border-radius:8px;border:1px solid var(--orange);font-size:12px;font-weight:800;background:#FFF;">
-              <option value="tvc-studio-luxury">💎 Style: TVC Studio Sang Trọng (Bokeh Vàng Ấm)</option>
-              <option value="warm-lifestyle">☀️ Style: Lifestyle Đời Thường Tự Nhiên (Nắng Sớm)</option>
-              <option value="clean-shopee-mall">🛍️ Style: Shopee Mall Sắc Nét (Sáng Rõ Chi Tiết)</option>
-              <option value="tiktok-viral-contrast">🔥 Style: TikTok High-Retention (Tương Phản Ấn Tượng)</option>
-            </select>
-            <button class="icon-pill-btn" style="background:var(--orange);color:#FFF;border-color:var(--orange);" onclick="runVeo3PackGeneration()">🎨 Tạo Cặp Ảnh Đầu/Cuối & Prompt 3-Slot</button>
-            <button class="icon-pill-btn" onclick="copyAllVeo3BatchJson()">📋 Copy Toàn Bộ JSON Batch</button>
-            <button class="icon-pill-btn" onclick="openCurrentCampaignFile('muse-ai-pack.json')">📂 Mở `muse-ai-pack.json`</button>
-            <button class="icon-pill-btn" onclick="openCurrentCampaignFile('veo3-prompts.json')">📂 Mở `veo3-prompts.json`</button>
-            <button class="icon-pill-btn" onclick="openCurrentCampaignFile('prompts.md')">📂 Mở `prompts.md`</button>
-            <button class="icon-pill-btn" onclick="downloadCampaignFile('prompts.md', 'sieu-lenh-prompts.md')">📥 Tải `.md`</button>
-          </div>
+          <div id="veo3-studio-cards" class="source-grid" style="grid-template-columns:repeat(auto-fit,minmax(310px,1fr));"></div>
         </div>
-        <div id="veo3-studio-cards" class="source-grid" style="grid-template-columns:repeat(auto-fit,minmax(310px,1fr));"></div>
-      </div>
+      </details>
 
       <!-- 3 Phương án bìa -->
       <div class="source-grid" id="covers-container"></div>
@@ -738,7 +762,6 @@
           <div class="spec-row" style="flex-direction:column;align-items:stretch;gap:8px;border-color:var(--orange);background:var(--orange-soft);">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <strong style="color:var(--orange);">🎙️ TRÌNH PHÁT GIỌNG ĐỌC & LỜI THOẠI TIẾNG VIỆT (`voiceover-full.mp3`)</strong>
-              <button class="icon-pill-btn" onclick="openCurrentCampaignFile('media/audio/voiceover-full.mp3', true)">📂 Mở file âm thanh</button>
             </div>
             <audio id="voiceover-audio-player" controls style="width:100%;height:38px;"></audio>
             <div style="font-size:12px;color:var(--text-muted);">Giọng đọc thuyết minh khớp từng cảnh trong kịch bản + nhạc nền ấm chuẩn 48kHz Stereo.</div>
@@ -865,7 +888,6 @@
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
           <strong style="font-size:14px;text-transform:uppercase;">📒 SỔ VẬN HÀNH REEL (<span id="sheet-total-count">0</span> REEL ĐÃ GHI)</strong>
           <div style="display:flex;gap:8px;">
-            <button class="icon-pill-btn" onclick="openProjectFile('campaigns/reel-sheet.json')">📂 Mở `reel-sheet.json`</button>
             <button class="btn btn-outline" onclick="exportSheetCsv()">⬇️ Xuất CSV Sổ Vận Hành</button>
           </div>
         </div>

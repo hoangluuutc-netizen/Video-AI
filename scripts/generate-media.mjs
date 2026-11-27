@@ -307,7 +307,7 @@ async function main() {
     return sceneFilter ? s.id === sceneFilter : true;
   });
 
-  const selectiveAiCount = Math.min(2, Math.max(1, Number(aiCfg.selectiveAiCount ?? 1)));
+  const selectiveAiCount = Math.min(8, Math.max(1, Number(aiCfg.selectiveAiCount ?? 1)));
   if ((selective || aiCfg.selectiveAiOnly) && !sceneFilter && targets.length > selectiveAiCount) {
     console.log(`[Selective AI] Giới hạn chỉ sinh AI cho ${selectiveAiCount} cảnh đầu (${targets.slice(0, selectiveAiCount).map((t) => t.id).join(', ')}), các cảnh sau giữ nguyên ảnh thật.`);
     targets = targets.slice(0, selectiveAiCount);

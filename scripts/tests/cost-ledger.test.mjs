@@ -15,10 +15,13 @@ import {
   putCachedAi
 } from '../lib/ai-cache.mjs';
 
-test('PRICE_TABLE_USD có đủ model trên Dashboard', () => {
+test('PRICE_TABLE_USD có đủ model trên Dashboard và model Google API mới', () => {
   assert.equal(PRICE_TABLE_USD['ffmpeg-real-composite'], 0);
   assert.equal(PRICE_TABLE_USD['fal-flux-kontext'], 0.04);
   assert.equal(PRICE_TABLE_USD['fal-wan-i2v'], 0.05);
+  assert.equal(PRICE_TABLE_USD['gemini-4-hydrogen'], 0.002);
+  assert.equal(PRICE_TABLE_USD['gemini-3.1-flash-image'], 0.04);
+  assert.equal(PRICE_TABLE_USD['veo-3.1-fast-generate-001'], 0.15);
 });
 
 test('1 cảnh Wan 5s + 1 keyframe = $0.29', () => {
