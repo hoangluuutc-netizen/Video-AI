@@ -486,11 +486,14 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         ...estimateVideoCost({
+          llmModel: body.llmModel,
           imageModel: body.imageModel,
           videoModel: body.videoModel,
           ttsModel: body.ttsModel,
           aiSceneCount: body.aiSceneCount,
-          maxUsd: body.maxCostUsdPerVideo
+          sceneSec: body.sceneSec,
+          maxUsd: body.maxCostUsdPerVideo,
+          usdToVndRate: body.usdToVnd
         })
       });
     } catch (e) {

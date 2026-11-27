@@ -384,3 +384,8 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
   - Nâng giới hạn số cảnh AI từ `1–2` lên **`1–8` cảnh** (`#cfg-ai-scene-count`, `normalizeCostSettings`, `generate-media.mjs`) và nâng trần ngân sách tối đa lên `$20`.
   - Bổ sung công cụ **`🤖 Tạo nhiều phân cảnh AI`** (chọn 4 / 6 / 8 / 12 phân cảnh) tại Mục 05 (`generateManyAiScenes()`), và mở chọn đầy đủ các loại cảnh (`ai-lifestyle`, `ai-experience`, `real-footage`, `real-product-closeup`, `offer-cta`) trực tiếp trên từng dòng.
 - **Kiểm định:** `node --check`, `node --test scripts/tests/*.test.mjs`, `node scripts/validate-assets.mjs`, `node scripts/smoke-test.mjs` đều đạt 100%.
+- **Điều chỉnh lựa chọn thời lượng cảnh quay (`5s/cảnh` và `8s/cảnh`)**:
+  - Thêm `#inp-scene-dur-preset` (`5s / cảnh` | `8s / cảnh`) cạnh nút tạo nhiều phân cảnh trên `dashboard/index.html`, đổi cột `Dài (s)` trong `renderScenesTable()` thành `<select>` chuẩn `5s` / `8s` (giữ giá trị cũ nếu khác), và đồng bộ `sceneSec` vào `readCostInputs()` + `/api/cost-estimate`.
+- **Bộ dự trù API theo từng tác vụ (Token + VNĐ) (`scripts/lib/cost-ledger.mjs`, `scripts/dashboard-server.mjs`, `dashboard/app.js`):**
+  - Bổ sung `DEFAULT_USD_TO_VND` (`25500`), `usdToVnd()`, `estimateTaskTokens()`, mở rộng `estimateAiCost()` và `estimateVideoCost()` trả chi tiết 4 tác vụ (`llm`, `keyframe`, `video`, `tts`) kèm số token ước tính, giá USD & VNĐ.
+  - Cập nhật bảng dự trù trên Dashboard hiển thị tổng `$USD (~VNĐ)`, tổng token và chi tiết từng tác vụ theo đúng `5s/cảnh` hoặc `8s/cảnh`.

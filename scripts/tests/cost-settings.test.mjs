@@ -82,3 +82,21 @@ test('normalizeCostSettings giữ cấu hình cũ khi ô nhập trống hoặc s
 test('normalizeCostSettings dùng mặc định 1 cảnh / $0.50 khi chưa có cấu hình', () => {
   assert.deepEqual(normalizeCostSettings({}, {}), { selectiveAiCount: 1, maxCostUsdPerVideo: 0.5 });
 });
+
+test('estimateVideoCost trả đủ token, giá VNĐ và chi tiết từng tác vụ', () => {
+  const r = estimateVideoCost({
+    llmModel: 'gemini-4-hydrogen',
+    imageModel: 'gemini-3.1-flash-image',
+    videoModel: 'veo-3.1-fast-generate-001',
+    ttsModel: 'gemini-3.8-flash-tts',
+    aiSceneCount: 1,
+    sceneSec: 5,
+    maxUsd: 2,
+    usdToVndRate: 25500
+  });
+  assert.equal(r.items.length, 4);
+  assert.ok(r.totalTokens > 0);
+  assert.equal(r.totalVnd, Math.round(r.totalUsd * 25500));
+  assert.equal(r.items[0].step, 'llm');
+  assert.equal(r.items[0].tokens, 5000);
+});

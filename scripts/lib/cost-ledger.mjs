@@ -44,52 +44,105 @@ export const PRICE_TABLE_USD = {
   'elevenlabs-v3': 0.05
 };
 
+export const DEFAULT_USD_TO_VND = Number(process.env.USD_TO_VND) || 25500;
+
 function roundUsd(v) {
   return Math.round(Number(v || 0) * 100) / 100;
 }
 
+export function usdToVnd(usd, rate = DEFAULT_USD_TO_VND) {
+  return Math.round(Number(usd || 0) * Number(rate || DEFAULT_USD_TO_VND));
+}
+
+export function estimateTaskTokens({ step, model = '', units = 1 } = {}) {
+  const m = String(model || '').toLowerCase();
+  if (!m || m.startsWith('local-') || m.startsWith('ollama:') || m.startsWith('ffmpeg-') || m.startsWith('windows-') || m.startsWith('google-vi-') || m.startsWith('sidecar-') || m.startsWith('voicestudio-')) {
+    return 0;
+  }
+  if (step === 'llm') return 5000;
+  if (step === 'keyframe') return m.includes('gemini') ? Math.round(units * 1500) : 0;
+  if (step === 'video') return m.includes('gemini') || m.includes('veo') ? Math.round(units * 260) : 0;
+  if (step === 'tts') return 450;
+  return 0;
+}
+
 export function estimateAiCost({
+  llmModel = '',
   imageModel = 'ffmpeg-real-composite',
   videoModel = 'ffmpeg-bokeh-cinema',
   ttsModel = 'google-vi-natural',
   aiScenes = [],
-  keyframes = 0
+  keyframes = 0,
+  usdToVndRate = DEFAULT_USD_TO_VND
 } = {}) {
   const items = [];
+  const rate = Number(usdToVndRate) || DEFAULT_USD_TO_VND;
+
+  if (llmModel) {
+    const unitPrice = PRICE_TABLE_USD[llmModel] ?? 0;
+    const usd = roundUsd(unitPrice);
+    items.push({
+      step: 'llm',
+      label: 'Kịch bản & Hook (LLM)',
+      model: llmModel,
+      units: 1,
+      unitLabel: '1 lần',
+      tokens: estimateTaskTokens({ step: 'llm', model: llmModel, units: 1 }),
+      usd,
+      vnd: usdToVnd(usd, rate)
+    });
+  }
 
   if (keyframes > 0) {
     const unitPrice = PRICE_TABLE_USD[imageModel] ?? 0;
+    const usd = roundUsd(keyframes * unitPrice);
     items.push({
       step: 'keyframe',
+      label: 'Tạo/Ghép ảnh Keyframe',
       model: imageModel,
       units: keyframes,
-      usd: roundUsd(keyframes * unitPrice)
+      unitLabel: `${keyframes} ảnh`,
+      tokens: estimateTaskTokens({ step: 'keyframe', model: imageModel, units: keyframes }),
+      usd,
+      vnd: usdToVnd(usd, rate)
     });
   }
 
   const totalSec = (aiScenes || []).reduce((sum, s) => sum + Math.max(0, Number(s?.durationSec || 0)), 0);
   if (totalSec > 0) {
     const unitPrice = PRICE_TABLE_USD[videoModel] ?? 0;
+    const usd = roundUsd(totalSec * unitPrice);
     items.push({
       step: 'video',
+      label: 'Tạo chuyển động Video AI',
       model: videoModel,
       units: totalSec,
-      usd: roundUsd(totalSec * unitPrice)
+      unitLabel: `${totalSec}s`,
+      tokens: estimateTaskTokens({ step: 'video', model: videoModel, units: totalSec }),
+      usd,
+      vnd: usdToVnd(usd, rate)
     });
   }
 
   if (ttsModel) {
     const unitPrice = PRICE_TABLE_USD[ttsModel] ?? 0;
+    const usd = roundUsd(unitPrice);
     items.push({
       step: 'tts',
+      label: 'Sinh giọng đọc (TTS)',
       model: ttsModel,
       units: 1,
-      usd: roundUsd(unitPrice)
+      unitLabel: '1 video',
+      tokens: estimateTaskTokens({ step: 'tts', model: ttsModel, units: 1 }),
+      usd,
+      vnd: usdToVnd(usd, rate)
     });
   }
 
   const totalUsd = roundUsd(items.reduce((sum, it) => sum + it.usd, 0));
-  return { items, totalUsd };
+  const totalVnd = usdToVnd(totalUsd, rate);
+  const totalTokens = items.reduce((sum, it) => sum + Number(it.tokens || 0), 0);
+  return { items, totalUsd, totalVnd, totalTokens, usdToVnd: rate };
 }
 
 // Số giây Fal thực sự tính tiền cho 1 clip: Kling làm tròn 5s/10s (cùng quy tắc fal-client.mjs),
@@ -101,24 +154,35 @@ export function falBilledSeconds(durationSec, modelKey = 'fal-kling-turbo') {
 
 // Ước tính chi phí 1 video cho Dashboard: N cảnh AI, mỗi cảnh 1 keyframe + clip Fal (Fal tính tròn 5s/clip).
 export function estimateVideoCost({
+  llmModel = '',
   imageModel = 'ffmpeg-real-composite',
   videoModel = 'ffmpeg-bokeh-cinema',
   ttsModel = 'google-vi-natural',
   aiSceneCount = 1,
   sceneSec = 5,
-  maxUsd = 0.5
+  maxUsd = 0.5,
+  usdToVndRate = DEFAULT_USD_TO_VND
 } = {}) {
   const n = Math.min(8, Math.max(0, Math.round(Number(aiSceneCount) || 0)));
   const sec = Math.max(1, Number(sceneSec) || 5);
   const est = estimateAiCost({
+    llmModel,
     imageModel,
     videoModel,
     ttsModel,
     aiScenes: Array.from({ length: n }, () => ({ durationSec: sec })),
-    keyframes: n
+    keyframes: n,
+    usdToVndRate
   });
   const limit = Number.isFinite(Number(maxUsd)) ? Number(maxUsd) : 0.5;
-  return { ...est, aiSceneCount: n, maxUsd: limit, withinBudget: est.totalUsd <= limit };
+  return {
+    ...est,
+    aiSceneCount: n,
+    sceneSec: sec,
+    maxUsd: limit,
+    maxVnd: usdToVnd(limit, est.usdToVnd),
+    withinBudget: est.totalUsd <= limit
+  };
 }
 
 // Chuẩn hóa 2 trường kiểm soát chi phí gửi từ Dashboard; giá trị trống/sai thì giữ cấu hình cũ.

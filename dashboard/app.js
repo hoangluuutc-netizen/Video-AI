@@ -1586,8 +1586,12 @@ function renderScenesTable() {
               .join('')}
           </select>
         </td>
-        <td style="width:72px;min-width:68px;">
-          <input type="number" min="1" max="15" value="${s.durationSec}" onchange="scenesList[${i}].durationSec=Number(this.value);renderVeo3StudioCards();updatePhonePreview();" />
+        <td style="width:82px;min-width:78px;">
+          <select onchange="scenesList[${i}].durationSec=Number(this.value);scenesList[${i}].trimEndSec=Number(scenesList[${i}].trimStartSec||0)+Number(this.value);renderScenesTable();renderVeo3StudioCards();updatePhonePreview();" style="padding:6px 8px;font-size:12px;font-weight:700;">
+            ${[5, 8, ...(Number(s.durationSec) && Number(s.durationSec) !== 5 && Number(s.durationSec) !== 8 ? [Number(s.durationSec)] : [])]
+              .map((d) => `<option value="${d}" ${Number(s.durationSec) === d ? 'selected' : ''}>${d}s</option>`)
+              .join('')}
+          </select>
         </td>
         <td style="min-width:255px;">
           <div style="display:flex;flex-direction:column;gap:4px;">
@@ -1624,14 +1628,15 @@ function renderScenesTable() {
 
 function addSceneRow() {
   const mode = getSelectedMode();
+  const dur = Number(document.getElementById('inp-scene-dur-preset')?.value || 5);
   const idx = scenesList.length + 1;
   scenesList.push({
     id: `scene-${idx}`,
     type: mode === 'real-footage' ? 'real-footage' : 'ai-experience',
-    durationSec: 4,
+    durationSec: dur,
     footageId: mode === 'real-footage' ? 'clip-quay-that-01' : '',
     trimStartSec: 0,
-    trimEndSec: 4,
+    trimEndSec: dur,
     subtitle: 'Phụ đề cảnh mới...',
     visualAction: 'Mô tả hành động hình ảnh...'
   });
@@ -1641,6 +1646,7 @@ function addSceneRow() {
 
 function generateManyAiScenes() {
   const count = Math.min(12, Math.max(2, Number(document.getElementById('inp-multi-scene-count')?.value || 6)));
+  const dur = Number(document.getElementById('inp-scene-dur-preset')?.value || 5);
   const modeEl = document.getElementById('inp-mode');
   if (modeEl && modeEl.value === 'real-footage') {
     modeEl.value = 'hybrid-ai';
@@ -1653,12 +1659,12 @@ function generateManyAiScenes() {
   const salePrice = p?.salePrice || p?.price || '';
 
   const templates = [
-    { type: 'ai-lifestyle', cam: 'hook-eye-level', dur: 4, action: `${cName} cầm ${pName} trực diện trước camera, ánh sáng studio tự nhiên.`, sub: `Xem ngay ${pName} đang được quan tâm!` },
-    { type: 'ai-experience', cam: 'ugc-handheld', dur: 5, action: `${cName} mở và thao tác thực tế với ${pName} trên bàn làm việc.`, sub: highlights[0] || `Trải nghiệm thực tế ${pName}.` },
-    { type: 'ai-experience', cam: 'macro-product', dur: 4, action: `Cận cảnh bề mặt, chất liệu và logo nguyên bản của ${pName}.`, sub: highlights[1] || `Giữ nguyên từng chi tiết ${pName}.` },
-    { type: 'ai-lifestyle', cam: 'split-comparison', dur: 4, action: `${cName} sử dụng ${pName} trong bối cảnh sinh hoạt hằng ngày.`, sub: highlights[2] || `Tiện lợi cho nhu cầu hằng ngày.` },
-    { type: 'real-product-closeup', cam: 'macro-product', dur: 4, action: `Ảnh gốc độ phân giải cao ${pName} kèm thông số chuẩn từ product.json.`, sub: `Chi tiết thật 100% từ nhà sản xuất.` },
-    { type: 'offer-cta', cam: 'cta-hero', dur: 4, action: `Thẻ giá ${salePrice} và nút kêu gọi đặt hàng chính hãng.`, sub: salePrice ? `Giá ưu đãi ${salePrice} — Đặt ngay!` : `Đặt hàng chính hãng ngay hôm nay!` }
+    { type: 'ai-lifestyle', cam: 'hook-eye-level', action: `${cName} cầm ${pName} trực diện trước camera, ánh sáng studio tự nhiên.`, sub: `Xem ngay ${pName} đang được quan tâm!` },
+    { type: 'ai-experience', cam: 'ugc-handheld', action: `${cName} mở và thao tác thực tế với ${pName} trên bàn làm việc.`, sub: highlights[0] || `Trải nghiệm thực tế ${pName}.` },
+    { type: 'ai-experience', cam: 'macro-product', action: `Cận cảnh bề mặt, chất liệu và logo nguyên bản của ${pName}.`, sub: highlights[1] || `Giữ nguyên từng chi tiết ${pName}.` },
+    { type: 'ai-lifestyle', cam: 'split-comparison', action: `${cName} sử dụng ${pName} trong bối cảnh sinh hoạt hằng ngày.`, sub: highlights[2] || `Tiện lợi cho nhu cầu hằng ngày.` },
+    { type: 'real-product-closeup', cam: 'macro-product', action: `Ảnh gốc độ phân giải cao ${pName} kèm thông số chuẩn từ product.json.`, sub: `Chi tiết thật 100% từ nhà sản xuất.` },
+    { type: 'offer-cta', cam: 'cta-hero', action: `Thẻ giá ${salePrice} và nút kêu gọi đặt hàng chính hãng.`, sub: salePrice ? `Giá ưu đãi ${salePrice} — Đặt ngay!` : `Đặt hàng chính hãng ngay hôm nay!` }
   ];
 
   const out = [];
@@ -1669,11 +1675,11 @@ function generateManyAiScenes() {
     out.push({
       id: `scene-${i + 1}-${picked.type === 'offer-cta' ? 'cta' : picked.cam}`,
       type: picked.type,
-      durationSec: picked.dur,
+      durationSec: dur,
       cameraPreset: picked.cam,
       footageId: '',
       trimStartSec: 0,
-      trimEndSec: picked.dur,
+      trimEndSec: dur,
       subtitle: picked.sub,
       visualAction: picked.action,
       qcStatus: 'pending'
@@ -1989,8 +1995,17 @@ async function refreshLocalToolsStatus() {
   refreshBrainSummary();
 }
 
-const COST_STEP_LABELS = { keyframe: 'Ảnh keyframe', video: 'Video AI', tts: 'Giọng đọc' };
+const COST_STEP_LABELS = {
+  llm: 'Kịch bản (LLM)',
+  keyframe: 'Ảnh keyframe',
+  video: 'Video AI',
+  tts: 'Giọng đọc'
+};
 let costEstimateTimer = null;
+
+function formatVnd(vnd) {
+  return `${new Intl.NumberFormat('vi-VN').format(Math.round(Number(vnd || 0)))}đ`;
+}
 
 function scheduleCostEstimate() {
   clearTimeout(costEstimateTimer);
@@ -2002,11 +2017,13 @@ function readCostInputs() {
   const count = Number(document.getElementById('cfg-ai-scene-count')?.value || 1);
   const budget = Number(document.getElementById('cfg-max-cost')?.value);
   return {
+    llmModel: document.getElementById('cfg-llm-model')?.value,
     imageModel: document.getElementById('cfg-image-model')?.value,
     videoModel: document.getElementById('cfg-video-model')?.value,
     ttsModel: document.getElementById('cfg-tts-model')?.value,
     // Không giới hạn thì giả định mọi cảnh của chiến dịch 4 cảnh đều dùng AI.
     aiSceneCount: selective ? count : 4,
+    sceneSec: Number(document.getElementById('inp-scene-dur-preset')?.value || 5),
     selective,
     maxCostUsdPerVideo: Number.isFinite(budget) ? budget : 0.5
   };
@@ -2037,19 +2054,22 @@ async function refreshCostEstimate() {
     });
     const data = await res.json();
     if (!data.ok) throw new Error(data.output || 'Không tính được chi phí');
-    totalEl.textContent = `$${data.totalUsd.toFixed(2)}`;
+    totalEl.textContent = `$${data.totalUsd.toFixed(2)} (~${formatVnd(data.totalVnd)})`;
     box.classList.toggle('is-over', !data.withinBudget);
-    const scope = input.selective ? `${data.aiSceneCount} cảnh AI × 5s` : 'mọi cảnh dùng AI (giả định 4 × 5s)';
+    const secPerScene = Number(data.sceneSec || input.sceneSec || 5);
+    const scope = input.selective ? `${data.aiSceneCount} cảnh AI × ${secPerScene}s` : `mọi cảnh dùng AI (giả định 4 × ${secPerScene}s)`;
+    const tokSummary = data.totalTokens > 0 ? ` • ~${new Intl.NumberFormat('vi-VN').format(data.totalTokens)} tokens` : ' • 0 token API';
     verdictEl.textContent = data.withinBudget
-      ? `Trong ngân sách $${data.maxUsd.toFixed(2)} — ${scope}`
-      : `Vượt ngân sách $${data.maxUsd.toFixed(2)} — giảm số cảnh AI hoặc chọn công cụ rẻ hơn. Lệnh chạy thật sẽ bị chặn.`;
+      ? `Trong ngân sách $${data.maxUsd.toFixed(2)} (${formatVnd(data.maxVnd)}) — ${scope}${tokSummary}`
+      : `Vượt ngân sách $${data.maxUsd.toFixed(2)} (${formatVnd(data.maxVnd)}) — giảm số cảnh AI hoặc chọn công cụ rẻ hơn. Lệnh chạy thật sẽ bị chặn.`;
     listEl.textContent = '';
     for (const it of data.items || []) {
       const li = document.createElement('li');
       const label = document.createElement('span');
-      label.textContent = COST_STEP_LABELS[it.step] || it.step;
+      const tokInfo = it.tokens > 0 ? ` • ~${new Intl.NumberFormat('vi-VN').format(it.tokens)} tok` : '';
+      label.textContent = `${it.label || COST_STEP_LABELS[it.step] || it.step} (${it.unitLabel || it.units}${tokInfo})`;
       const val = document.createElement('span');
-      val.textContent = `$${Number(it.usd).toFixed(2)}`;
+      val.textContent = `$${Number(it.usd).toFixed(2)} (${formatVnd(it.vnd)})`;
       li.append(label, val);
       listEl.appendChild(li);
     }

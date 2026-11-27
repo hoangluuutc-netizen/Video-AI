@@ -647,6 +647,10 @@
             <option value="8">8 phân cảnh</option>
             <option value="12">12 phân cảnh</option>
           </select>
+          <select id="inp-scene-dur-preset" onchange="scheduleCostEstimate()" style="width:auto;padding:7px 10px;border-radius:999px;font-size:12px;font-weight:700;" title="Thời lượng chuẩn mỗi phân cảnh">
+            <option value="5" selected>5s / cảnh</option>
+            <option value="8">8s / cảnh</option>
+          </select>
           <button class="btn btn-outline" onclick="generateManyAiScenes()">🤖 Tạo nhiều phân cảnh AI</button>
         </div>
         <span id="footage-count-badge" style="font-size:12px;color:var(--orange);font-weight:800;margin-left:auto;">0 clip trong sổ</span>
