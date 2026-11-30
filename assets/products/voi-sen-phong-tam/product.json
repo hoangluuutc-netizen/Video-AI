@@ -1,0 +1,18 @@
+{
+  "id": "voi-sen-phong-tam",
+  "name": "Vòi sen phòng tắm",
+  "sku": "VOI-SEN-PHONG-TAM",
+  "category": "home",
+  "price": "1899000",
+  "salePrice": "849000",
+  "discountBadge": "",
+  "highlights": [
+    "Phong cách phím đàn"
+  ],
+  "immutableFeatures": [
+    "chất liệu Lõi đồng và thép không rỉ. màu sắc titan sang trọng"
+  ],
+  "referenceImages": {
+    "front": "assets/products/voi-sen-phong-tam/1795686667361_5752289625678755806_5752289625678755806_c064ca5dfbd0fee411a244970facdf20.jpg"
+  }
+}

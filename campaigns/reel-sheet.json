@@ -2,32 +2,27 @@
   "reels": [
     {
       "code": "REEL-04",
-      "campaignId": "sample-campaign",
-      "type": "Veo3.1 + Bokeh Cinema (16s)",
-      "hook": "Đừng mua Bình Giữ Nhiệt Inox 304 Cao Cấp 750ml nếu bạn chưa kiểm tra 3 chi tiết sống còn này!",
-      "durationSec": 16,
+      "id": "sample-campaign",
       "mode": "real-footage",
-      "status": "PASS (100% Gốc + Có Tiếng)",
-      "videoLink": "campaigns/sample-campaign/out/ffmpeg-9x16.mp4",
-      "updatedAt": "2026-11-16 17:37"
+      "productName": "Vòi sen phòng tắm",
+      "hook": "Đừng mua Vòi sen phòng tắm nếu chưa xem 3 điều này!",
+      "durationSec": 20,
+      "qcStatus": "PASS (100% Gốc + Có Tiếng)",
+      "outputPath": "campaigns/sample-campaign/out/ffmpeg-9x16.mp4",
+      "type": "Veo3.1 + Bokeh Cinema (20s)",
+      "updatedAt": "2026-11-27 08:11"
     },
     {
+      "code": "",
       "id": "xe đạp thể thao",
       "mode": "hybrid-ai",
       "productName": "Bình Giữ Nhiệt Inox 304 Cao Cấp 750ml",
       "hook": "Đừng mua Bình Giữ Nhiệt Inox 304 Cao Cấp 750ml nếu bạn chưa kiểm tra 3 chi tiết sống còn này!",
       "durationSec": 16,
       "qcStatus": "PASS",
-      "outputPath": "studio/out/tiktok-9x16.mp4"
-    },
-    {
-      "id": "sample-campaign",
-      "mode": "real-footage",
-      "productName": "Bình Giữ Nhiệt Inox 304 Cao Cấp 750ml",
-      "hook": "Đừng mua Bình Giữ Nhiệt Inox 304 Cao Cấp 750ml nếu bạn chưa kiểm tra 3 chi tiết sống còn này!",
-      "durationSec": 16,
-      "qcStatus": "PASS",
-      "outputPath": "campaigns/sample-campaign/out/ffmpeg-9x16.mp4"
+      "outputPath": "studio/out/tiktok-9x16.mp4",
+      "type": "",
+      "updatedAt": ""
     }
   ]
 }
