@@ -1,9 +1,9 @@
 # HANDOVER — Tạo video AI
 
 - **Ngày:** 2026-12-01
-- **Agent:** Claude
-- **Mã task:** TOIUU-V0 — Vòng 0 chu trình tối ưu: **XONG**
-- **Trạng thái:** TOIUU-V0-E2E (Codex) đã nghiệm thu và gộp `main` (`b0d1ccf`; Claude commit thay vì sandbox của Codex chặn ghi `.git`). Sẵn sàng Vòng 1. Chỉ số gốc: `docs/toi-uu/CHI_SO.md` · sổ quyết định: `docs/toi-uu/SO_QUYET_DINH.md` · đo chỉ số: `node scripts/do-chi-so.mjs`.
+- **Agent:** Codex
+- **Mã task:** TOIUU-V1-QC — Vòng 1 / P1: Vision QC trung thực (TASK: `D:\AI\_DIEU_PHOI\TASK_TOIUU-V1-QC.md`)
+- **Trạng thái:** Đã giao Codex trên nhánh `task/TOIUU-V1-QC`. Vòng 0 xong; đề xuất Vòng 1: `docs/toi-uu/VONG_1.md` (P1 → P2 → P3). Chỉ số: `docs/toi-uu/CHI_SO.md` · sổ quyết định: `docs/toi-uu/SO_QUYET_DINH.md`.
 
 ## Đã làm
 
