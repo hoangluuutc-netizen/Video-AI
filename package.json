@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --import ./scripts/tests/setup-chan-mang-ngoai.mjs --test scripts/tests/*.test.mjs",
     "test:e2e": "playwright test",
+    "test:e2e:nhanh": "playwright test --grep-invert @cham",
     "validate": "node scripts/validate-assets.mjs"
   },
   "devDependencies": {

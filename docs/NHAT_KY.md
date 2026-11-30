@@ -450,3 +450,6 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 - Commit Gói 8 của Antigravity (đang dở từ 27-11) cùng Playwright và 2 kịch bản e2e. Commit riêng dữ liệu làm việc của chủ dự án: sản phẩm "Vòi sen phòng tắm", chiến dịch mẫu 6 cảnh, ảnh Linh Đan mới, video tham khảo.
 - Sửa `scripts/lib/vision-qc.mjs`: truyền `apiKey: ''` vẫn tự lấy `GEMINI_API_KEY` trong `.env`, nên **unit test gọi Gemini Vision có tính phí** và trượt trên máy có key. Thêm `scripts/tests/setup-chan-mang-ngoai.mjs` để chặn mạng ngoài trong mọi unit test (`npm test`).
 - Kiểm định: `npm test` 176/176 (đã chặn mạng ngoài), validate 100%, smoke 100%, typecheck 0 lỗi. e2e chưa chạy vì đang ghi vào dữ liệu thật; việc này giao Codex.
+
+## 2026-12-01 — Codex: TOIUU-V0-E2E trên bản sao dữ liệu
+- Chuyển Playwright sang .e2e-tmp/data, chặn mạng ngoài và dọn bản sao sau chạy; thêm 9 luồng A–I và bài kiểm tra giọng/video giả lập. E2E 17/17, unit 176/176, validate và smoke đạt; không có thay đổi trong ssets/, campaigns/, studio/.

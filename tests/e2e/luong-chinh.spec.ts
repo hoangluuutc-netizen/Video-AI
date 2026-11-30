@@ -1,0 +1,266 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { test, expect } from './fixture';
+import { normalizeViForTts } from '../../scripts/lib/vi-text-normalize.mjs';
+import { putCachedVoice, voiceCacheKey } from '../../scripts/lib/voice-cache.mjs';
+
+const dataRoot = path.resolve(process.env.E2E_DATA_ROOT || path.join(process.cwd(), '.e2e-tmp', 'data'));
+
+async function openDashboard(page) {
+  await page.goto('/');
+  await expect(page.getByTestId('stepper-tab-1')).toBeVisible();
+  await expect(page.locator('#server-status')).toContainText('Đã kết nối');
+  await page.getByTestId('stepper-tab-2').click();
+  await expect(page.getByTestId('product-select')).toBeVisible();
+  await expect
+    .poll(() => page.getByTestId('product-select').locator('option').count(), { timeout: 15000 })
+    .toBeGreaterThan(1);
+}
+
+function campaignPath(id: string) {
+  return path.join(dataRoot, 'campaigns', id, 'campaign.json');
+}
+
+test('A — Tải trang: đã kết nối, không có lỗi JavaScript', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().includes('favicon')) {
+      errors.push(`console.error: ${message.text()}`);
+    }
+  });
+
+  await openDashboard(page);
+  expect(errors).toEqual([]);
+});
+
+test('B — Giữ đúng sản phẩm và nhân vật sau hai thao tác máy chủ', async ({ page }) => {
+  await openDashboard(page);
+  const products = page.getByTestId('product-select');
+  const characters = page.getByTestId('character-select');
+  const productOptions = await products.locator('option').evaluateAll((items) => items.map((item) => (item as HTMLOptionElement).value));
+  const characterOptions = await characters.locator('option').evaluateAll((items) => items.map((item) => (item as HTMLOptionElement).value));
+  expect(productOptions.length).toBeGreaterThan(1);
+  expect(characterOptions.length).toBeGreaterThan(1);
+
+  const productId = productOptions[1];
+  const characterId = characterOptions[1];
+  const id = 'e2e-giu-dung-sp-kol';
+  const calls = new Set<string>();
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith('/api/')) calls.add(url.pathname);
+  });
+
+  await products.selectOption(productId);
+  await characters.selectOption(characterId);
+  await page.getByTestId('campaign-id-input').fill(id);
+  await page.getByTestId('save-campaign-step2-btn').click();
+  await expect.poll(() => fs.existsSync(campaignPath(id))).toBe(true);
+
+  await page.getByTestId('stepper-tab-3').click();
+  await page.getByTestId('btn-pipe-1').click();
+  await expect(page.getByTestId('pipe-status-1')).toHaveText('Done', { timeout: 60000 });
+
+  await page.getByTestId('stepper-tab-2').click();
+  await expect(products).toHaveValue(productId);
+  await expect(characters).toHaveValue(characterId);
+  expect(calls.has('/api/save-campaign')).toBe(true);
+  expect(calls.has('/api/run-action')).toBe(true);
+
+  const campaign = JSON.parse(fs.readFileSync(campaignPath(id), 'utf8'));
+  expect(campaign.productId).toBe(productId);
+  expect(campaign.characterId).toBe(characterId);
+});
+
+test('C — Sửa một khối kịch bản cập nhật đúng phân cảnh', async ({ page }) => {
+  await openDashboard(page);
+  await page.getByTestId('execution-mode-select').selectOption('real-footage');
+  const updatedText = 'E2E xác nhận khối bằng chứng thứ tư được đồng bộ chính xác sang phân cảnh tương ứng.';
+  const scriptBlock = page.getByTestId('script-blocks-container').locator('textarea').nth(3);
+  await scriptBlock.fill(updatedText);
+  await scriptBlock.blur();
+
+  await page.getByTestId('stepper-tab-4').click();
+  const sceneSubtitle = page.locator('#scenes-tbody tr').nth(2).locator('td').nth(5).locator('textarea').first();
+  await expect(sceneSubtitle).toHaveValue(updatedText);
+});
+
+test('D — @cham Tạo giọng và dựng MP4 không cắt lời trên bản sao', async ({ page }) => {
+  test.setTimeout(180000);
+  await openDashboard(page);
+
+  const id = 'e2e-thu-giong-va-dung';
+  const longLine = 'Đây là câu thoại kiểm thử dài để cố ý vượt thời lượng cảnh ban đầu, xác nhận hệ thống kéo dài cảnh thay vì cắt mất phần cuối của lời nói khi tạo video quảng cáo trên bản sao dữ liệu.';
+  await page.getByTestId('campaign-id-input').fill(id);
+  await page.getByTestId('execution-mode-select').selectOption('real-footage');
+  await page.getByTestId('stepper-tab-4').click();
+
+  const firstRow = page.locator('#scenes-tbody tr').first();
+  const subtitle = firstRow.locator('td').nth(5).locator('textarea').first();
+  await subtitle.fill(longLine);
+  await subtitle.blur();
+  const shortDuration = page.locator('#scenes-tbody tr').first().locator('td').nth(3).locator('select');
+  await shortDuration.evaluate((element) => {
+    const select = element as HTMLSelectElement;
+    select.add(new Option('1s (kiểm thử)', '1'));
+    select.value = '1';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  await page.getByTestId('stepper-tab-2').click();
+  await page.getByTestId('save-campaign-step2-btn').click();
+  await expect.poll(() => fs.existsSync(campaignPath(id))).toBe(true);
+  expect(JSON.parse(fs.readFileSync(campaignPath(id), 'utf8')).scenes[0].durationSec).toBe(1);
+
+  // Dùng âm thanh PCM tổng hợp 8s chỉ trong voice-cache của bản sao để ép thử nhánh kéo dài cảnh,
+  // không gọi Google TTS hay bất kỳ dịch vụ mạng nào.
+  const savedForVoice = JSON.parse(fs.readFileSync(campaignPath(id), 'utf8'));
+  const cacheDir = path.join(dataRoot, 'assets', 'voice-cache');
+  const fixtureWav = path.join(dataRoot, '.e2e-tmp-tts-fixture.wav');
+  execFileSync('ffmpeg', [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=7.5',
+    '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000:d=0.5',
+    '-filter_complex', '[0:a][1:a]concat=n=2:v=0:a=1[a]', '-map', '[a]',
+    '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', fixtureWav
+  ], { stdio: 'ignore' });
+  const fixtureWavBytes = fs.readFileSync(fixtureWav);
+  for (const scene of savedForVoice.scenes) {
+    const cleanText = String(scene.subtitle || '')
+      .replace(/^\[[^\]]+\]\s*/g, '')
+      .replace(/[—–]/g, ', ')
+      .trim();
+    const { spoken } = normalizeViForTts(cleanText);
+    const cacheKey = voiceCacheKey({
+      engine: 'google-vi-natural',
+      model: 'google-vi-natural',
+      voiceId: 'Kore',
+      text: spoken,
+      refAudioHash: ''
+    });
+    putCachedVoice(cacheKey, fixtureWavBytes, {
+      cacheDir,
+      characterId: 'e2e-fixture',
+      meta: { kind: 'raw-pcm-v2' }
+    });
+  }
+  fs.rmSync(fixtureWav, { force: true });
+
+  await page.getByTestId('stepper-tab-3').click();
+  await page.getByTestId('btn-pipe-3').click();
+  await expect(page.getByTestId('pipe-status-3')).toHaveText('Done', { timeout: 120000 });
+
+  const savedCampaignPath = campaignPath(id);
+  const campaign = JSON.parse(fs.readFileSync(savedCampaignPath, 'utf8'));
+  const manifestPath = path.join(dataRoot, 'campaigns', id, 'media', 'audio', 'voice-manifest.json');
+  expect(fs.existsSync(manifestPath)).toBe(true);
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const scenesById = new Map(campaign.scenes.map((scene: { id: string; durationSec: number }) => [scene.id, scene]));
+  expect(campaign.scenes[0].durationSec).toBeGreaterThan(1);
+  expect(manifest.length).toBe(campaign.scenes.length);
+  for (const entry of manifest) {
+    const scene = scenesById.get(entry.sceneId);
+    expect(scene, `không tìm thấy cảnh ${entry.sceneId}`).toBeTruthy();
+    expect(Number.isFinite(entry.speechEnd)).toBe(true);
+    expect(entry.speechEnd).toBeLessThan(scene.durationSec);
+  }
+
+  await page.getByTestId('btn-pipe-4').click();
+  await expect(page.getByTestId('pipe-status-4')).toHaveText('Done', { timeout: 120000 });
+  const mp4Path = path.join(dataRoot, 'campaigns', id, 'out', 'ffmpeg-9x16.mp4');
+  expect(fs.existsSync(mp4Path)).toBe(true);
+
+  const duration = Number(execFileSync('ffprobe', [
+    '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', mp4Path
+  ], { encoding: 'utf8' }).trim());
+  const expectedDuration = campaign.scenes.reduce((total: number, scene: { durationSec: number }) => total + Number(scene.durationSec), 0);
+  expect(Math.abs(duration - expectedDuration)).toBeLessThanOrEqual(0.5);
+});
+
+test('E — Ghi Reel tạo đúng một dòng có mã hợp lệ', async ({ page }) => {
+  await openDashboard(page);
+  const id = 'e2e-so-van-hanh';
+  await page.getByTestId('campaign-id-input').fill(id);
+  await page.getByTestId('save-campaign-step2-btn').click();
+  await page.getByTestId('stepper-tab-6').click();
+
+  const checks = page.locator('.qc-cb');
+  await expect(checks).toHaveCount(5);
+  for (let index = 0; index < 5; index++) await checks.nth(index).check({ force: true });
+  await page.getByTestId('record-reel-btn').click();
+
+  const row = page.locator('#sheet-tbody tr').filter({ hasText: id });
+  await expect(row).toHaveCount(1);
+  const sheetPath = path.join(dataRoot, 'campaigns', 'reel-sheet.json');
+  await expect.poll(() => fs.existsSync(sheetPath)).toBe(true);
+  const sheet = JSON.parse(fs.readFileSync(sheetPath, 'utf8'));
+  const ids = sheet.reels.map((reel: { id?: string }) => reel.id);
+  expect(ids.every((value: unknown) => typeof value === 'string' && value.length > 0 && value !== 'undefined')).toBe(true);
+  expect(new Set(ids).size).toBe(ids.length);
+  await expect(page.getByTestId('sheet-tbody')).not.toContainText('undefined');
+});
+
+test('F — Nhập CSV thêm SKU mới nhưng giữ nguyên sản phẩm đang chọn', async ({ page }) => {
+  await openDashboard(page);
+  const products = page.getByTestId('product-select');
+  const selectedBefore = await products.inputValue();
+  await page.getByTestId('stepper-tab-6').click();
+  const batchDetails = page.locator('#step-6-export details.compact-fold').first();
+  if ((await batchDetails.getAttribute('open')) === null) await batchDetails.locator('> summary').click();
+
+  const csvInput = page.locator('#batch-csv-input');
+  const csv = await page.evaluate(async () => {
+    const response = await fetch('/api/batch/status');
+    const data = await response.json();
+    return data.csvText as string;
+  });
+  expect(csv).toContain('binh-giu-nhiet-750');
+  const newId = 'e2e-sku-20261201';
+  const newSku = 'E2E-SKU-20261201';
+  const csvWithNewId = csv
+    .replace('binh-giu-nhiet-750', newId)
+    .replace('BGN-304-750-BLK', newSku);
+  await csvInput.fill(csvWithNewId);
+  await page.locator('#slide-08-batch button').filter({ hasText: 'Nhập SKU từ CSV' }).click();
+
+  await expect(products.locator(`option[value="${newId}"]`)).toHaveCount(1, { timeout: 30000 });
+  await expect(products).toHaveValue(selectedBefore);
+  const productJson = path.join(dataRoot, 'assets', 'products', newId, 'product.json');
+  expect(fs.existsSync(productJson)).toBe(true);
+});
+
+test('G — KOL Studio chặn Lip-Sync khi chưa gắn sản phẩm', async ({ page }) => {
+  await page.goto('/kol-studio.html');
+  await expect(page.locator('#kol-id')).not.toHaveValue('', { timeout: 15000 });
+  await page.locator('button[data-tab="tab-video"]').click();
+  await page.locator('#kol-product-select').selectOption('');
+
+  const responsePromise = page.waitForResponse((response) => response.url().includes('/api/kol/lipsync-ai'));
+  await page.getByRole('button', { name: /Tạo Clip Lip-Sync AI/ }).click();
+  const response = await responsePromise;
+  expect(response.status()).toBeGreaterThanOrEqual(400);
+  await expect(page.locator('#kol-status')).toContainText(/sản phẩm/i);
+  expect(fs.existsSync(path.join(dataRoot, 'campaigns', 'kol-linh-dan-lipsync'))).toBe(false);
+});
+
+test('H — Endpoint cấu hình bí mật và thư mục private đều trả 404', async ({ page }) => {
+  await openDashboard(page);
+  const config = await page.request.get('/assets/brand-kit/ai-config.json');
+  const privateReadme = await page.request.get('/assets/private/README.md');
+  expect(config.status()).toBe(404);
+  expect(privateReadme.status()).toBe(404);
+});
+
+test('I — Điện thoại 390px không cuộn ngang', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByTestId('stepper-tab-1')).toBeVisible();
+  await expect(page.locator('#server-status')).toContainText('Đã kết nối');
+  const dimensions = await page.evaluate(() => ({
+    width: document.documentElement.scrollWidth,
+    viewport: document.documentElement.clientWidth
+  }));
+  expect(dimensions.width).toBeLessThanOrEqual(dimensions.viewport);
+});

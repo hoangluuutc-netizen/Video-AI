@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixture';
 
 async function openDashboardWithConsoleWatch(page) {
   const errors = [];
@@ -120,7 +120,8 @@ test('Nghiệm thu Slug mới — Nhập Slug có chữ hoa, chuyển Bước 3 
   test.setTimeout(60000);
   const testSlugRaw = 'Voisen-linhdan-849k-E2E';
   const expectedSlug = 'voisen-linhdan-849k-e2e';
-  const campDir = path.join(process.cwd(), 'campaigns', expectedSlug);
+  const dataRoot = process.env.E2E_DATA_ROOT || path.join(process.cwd(), '.e2e-tmp', 'data');
+  const campDir = path.join(dataRoot, 'campaigns', expectedSlug);
 
   try {
     fs.rmSync(campDir, { recursive: true, force: true });
