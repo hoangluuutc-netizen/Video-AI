@@ -1,0 +1,22 @@
+# Sổ quyết định — chu trình tối ưu 5 vòng
+
+Mục đích: vòng sau **không lật lại** vòng trước khi chưa có bằng chứng mới. Mỗi đề xuất (được làm hay bị loại) ghi một dòng. Mới nhất ở cuối.
+
+## Nguyên tắc cố định (chủ dự án duyệt 01/12/2026)
+
+1. **Dữ liệu thật bất khả xâm phạm:** `product.json`, ảnh sản phẩm/nhân vật gốc, `assets/private/`, `.env`, chiến dịch đang làm. Mọi thử nghiệm chạy trên bản sao (e2e đã làm sẵn).
+2. **Không gọi API tính phí** khi test hay khi tối ưu. Giọng/hình người thật cần văn bản đồng ý → luôn hỏi.
+3. **Tối giản ngang hàng với thêm mới:** xóa mã thừa, gộp nút, bớt bước bấm cũng là đột phá. Mỗi đề xuất phải nêu "xóa được gì".
+4. **Không ép đột phá:** vòng nào không có đề xuất đạt ngưỡng thì ghi "không có" và dừng là kết quả tốt. 2 vòng liên tiếp không có → dừng chu trình.
+5. **Cổng không hồi quy:** `npm test` + `npm run test:e2e` + validate + smoke + typecheck đạt; không chỉ số nào xấu đi mà không có lý do; diff nằm trong phạm vi TASK.
+6. **Vẫn hỏi chủ dự án:** chi phí, người thật, thêm thư viện, đổi kiến trúc/stack, xóa dữ liệu.
+7. Phạm vi được tự sửa trong chu trình: `scripts/`, `dashboard/`, `studio/src`, `tests/`, `docs/`. Đạt cổng → tự gộp `main` và đẩy (ROUTING.md mục 7).
+
+## Nhật ký quyết định
+
+| Mã | Vòng | Quyết định | Lý do / bằng chứng | Trạng thái |
+|---|---|---|---|---|
+| D0-1 | 0 | Unit test luôn chặn mạng ngoài (`scripts/tests/setup-chan-mang-ngoai.mjs`) | `vision-qc` từng tự lấy key thật → mỗi lần chạy test là một lần gọi Gemini có tính phí | Đã làm |
+| D0-2 | 0 | e2e chạy trên bản sao `.e2e-tmp/data`, không key, chặn mạng cả máy chủ lẫn tiến trình con và trình duyệt | 2 kịch bản cũ ghi đè `ai-config.json` + `campaigns/` thật | Đã làm |
+| D0-3 | 0 | Đo chỉ số bằng `scripts/do-chi-so.mjs`, ghi `CHI_SO.md` mỗi vòng | so sánh khách quan, tránh đột phá cảm tính | Đã làm |
+| D0-4 | 0 | Kịch bản B và D phải giữ: chọn mục thứ 2 (không phải mục đầu) và cảnh 1 giây có lời 8 giây | khẳng định đúng chỗ 2 lỗi cũ (đổi ngầm nhân vật, cắt lời) | Đã làm |

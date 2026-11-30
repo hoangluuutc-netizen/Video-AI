@@ -453,3 +453,4 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 
 ## 2026-12-01 — Codex: TOIUU-V0-E2E trên bản sao dữ liệu
 - Chuyển Playwright sang .e2e-tmp/data, chặn mạng ngoài và dọn bản sao sau chạy; thêm 9 luồng A–I và bài kiểm tra giọng/video giả lập. E2E 17/17, unit 176/176, validate và smoke đạt; không có thay đổi trong ssets/, campaigns/, studio/.
+- (Claude, 01-12) Nghiệm thu TOIUU-V0-E2E: e2e 17/17 (81s), mã băm dữ liệu thật và cấu hình AI giống hệt trước/sau; gộp `main` (`b0d1ccf`). Thêm `scripts/do-chi-so.mjs` (đo chỉ số, chỉ đọc), `docs/toi-uu/CHI_SO.md` (mốc gốc) và `docs/toi-uu/SO_QUYET_DINH.md`. **Vòng 0 xong.**

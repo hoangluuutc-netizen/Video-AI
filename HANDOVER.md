@@ -1,10 +1,9 @@
 # HANDOVER — Tạo video AI
 
 - **Ngày:** 2026-12-01
-- **Agent:** Codex
-- **Mã task:** TOIUU-V0-E2E — Playwright E2E trên bản sao dữ liệu
-- **Nhánh:** `task/TOIUU-V0-E2E`
-- **Trạng thái:** Kiểm tra và triển khai hoàn tất trên nhánh `task/TOIUU-V0-E2E`; chưa commit vì quyền hiện tại chặn ghi vào `.git` (`git add` không tạo được `.git/index.lock`); không push.
+- **Agent:** Claude
+- **Mã task:** TOIUU-V0 — Vòng 0 chu trình tối ưu: **XONG**
+- **Trạng thái:** TOIUU-V0-E2E (Codex) đã nghiệm thu và gộp `main` (`b0d1ccf`; Claude commit thay vì sandbox của Codex chặn ghi `.git`). Sẵn sàng Vòng 1. Chỉ số gốc: `docs/toi-uu/CHI_SO.md` · sổ quyết định: `docs/toi-uu/SO_QUYET_DINH.md` · đo chỉ số: `node scripts/do-chi-so.mjs`.
 
 ## Đã làm
 
