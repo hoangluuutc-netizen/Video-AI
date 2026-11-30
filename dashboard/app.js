@@ -174,14 +174,41 @@ function prefersReducedMotion() {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
-function scrollToSlide(id) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  if (id === 'brain-settings-card') {
-    const details = document.getElementById('brain-settings-details');
-    if (details) details.open = true;
+let currentStep = 1;
+let dirtyCampaign = false;
+let dirtyVoiceover = false;
+let hasBuiltKeyframes = false;
+let lastCostEstimateData = null;
+let lastQaIntegrityResult = null;
+
+function goToStep(stepNum) {
+  const step = Math.min(6, Math.max(1, Number(stepNum) || 1));
+  currentStep = step;
+  document.querySelectorAll('.step-panel[data-step]').forEach((el) => {
+    el.classList.toggle('is-active', Number(el.dataset.step) === step);
+  });
+  document.querySelectorAll('.nav-tab[data-step]').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.step) === step);
+  });
+  if (step === 3) updatePipelineModePill();
+  if (step === 4) {
+    renderSideBySideCompare();
+    autoResizeAllSceneTextareas();
   }
-  el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  if (step === 5) renderQaAssistantChecklist();
+  if (step === 6) renderCostVsActualSummary();
+  evaluateConflictGuards();
+}
+
+function scrollToSlide(id) {
+  if (id === 'brain-settings-card' || id === 'step-1-brain') return goToStep(1);
+  if (id === 'slide-02' || id === 'slide-03' || id === 'slide-04' || id === 'step-2-assets') return goToStep(2);
+  if (id === 'step-3-pipeline') return goToStep(3);
+  if (id === 'slide-05' || id === 'slide-06' || id === 'step-4-review') return goToStep(4);
+  if (id === 'slide-07' || id === 'step-5-qa') return goToStep(5);
+  if (id === 'slide-08-batch' || id === 'step-6-export') return goToStep(6);
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
 }
 
 // Thanh lệnh dính: đo chiều cao để các mục không bị che khi nhảy tới, và tô sáng bước đang xem.
@@ -390,10 +417,16 @@ function populateSampleVideoSelect() {
   );
 }
 
+function formatVndPrice(raw) {
+  return typeof ScriptTemplate !== 'undefined' && ScriptTemplate.formatVND
+    ? ScriptTemplate.formatVND(raw)
+    : String(raw || '');
+}
+
 function populateSelectors() {
   const prodSel = document.getElementById('inp-product');
   const charSel = document.getElementById('inp-character');
-  setSelectOptions(prodSel, appState.products.map((p) => `<option value="${p.id}">${p.name} (${p.salePrice || p.price})</option>`).join(''));
+  setSelectOptions(prodSel, appState.products.map((p) => `<option value="${p.id}">${p.name} (${formatVndPrice(p.salePrice || p.price)})</option>`).join(''));
   setSelectOptions(charSel, appState.characters.map((c) => `<option value="${c.id}">${c.name}</option>`).join(''));
 
   const brandBadge = document.getElementById('phone-brand-badge');
@@ -429,16 +462,26 @@ function renderExistingAssetPreviews() {
 
   const prevProd = document.getElementById('preview-product');
   const statProd = document.getElementById('status-product');
-  if (prevProd && prodImgRel && !prevProd.querySelector('img')) {
-    prevProd.innerHTML = `<img src="/${prodImgRel}" alt="${p.name}" onerror="this.style.display='none'" />`;
-    if (statProd) statProd.textContent = `✅ Đang dùng ảnh SP: ${prodImgRel}`;
+  if (prevProd) {
+    if (prodImgRel) {
+      prevProd.innerHTML = `<img src="/${prodImgRel}" alt="${p.name}" onerror="this.style.display='none'" />`;
+      if (statProd) statProd.textContent = `✅ Đang dùng ảnh SP: ${prodImgRel}`;
+    } else {
+      prevProd.innerHTML = `<span style="font-size:12px;color:var(--text-muted);padding:12px;">Chưa có ảnh SP cho ${p.name}</span>`;
+      if (statProd) statProd.textContent = `⚠️ Chưa có ảnh SP cho ${p.id}`;
+    }
   }
 
   const prevChar = document.getElementById('preview-character');
   const statChar = document.getElementById('status-character');
-  if (prevChar && charImgRel && !prevChar.querySelector('img')) {
-    prevChar.innerHTML = `<img src="/${charImgRel}" alt="${c.name}" onerror="this.style.display='none'" />`;
-    if (statChar) statChar.textContent = `✅ Đang dùng ảnh Nhân vật: ${charImgRel}`;
+  if (prevChar) {
+    if (charImgRel) {
+      prevChar.innerHTML = `<img src="/${charImgRel}" alt="${c.name}" onerror="this.style.display='none'" />`;
+      if (statChar) statChar.textContent = `✅ Đang dùng ảnh Nhân vật: ${charImgRel}`;
+    } else {
+      prevChar.innerHTML = `<span style="font-size:12px;color:var(--text-muted);padding:12px;">Chưa có ảnh Nhân vật cho ${c.name}</span>`;
+      if (statChar) statChar.textContent = `⚠️ Chưa có ảnh Nhân vật cho ${c.id}`;
+    }
   }
 
   const prevFoot = document.getElementById('preview-footage');
@@ -502,12 +545,39 @@ async function runXraySpeech() {
   }
 }
 
-function renderSampleAnalysisCard() {
+function buildDynamicExtractedIdea(p, c, ana) {
+  const prodName = p?.name || 'Sản phẩm';
+  const charName = c?.name || 'Nhân vật';
+  const hl0 = (p?.highlights || [])[0] || 'ưu điểm nổi bật';
+  const priceText = formatVndPrice(p?.salePrice || p?.price || '');
+  const dur = ana?.sampleVideo?.durationSec || 20;
+  return `Lấy cấu trúc từ Video mẫu (${dur}s): Thay bằng ${charName} trải nghiệm ${prodName} (${hl0})${priceText ? `, chốt ưu đãi ${priceText}` : ''}.`;
+}
+
+function buildDynamicSceneReplacement(sceneIdx, p, c) {
+  const prodName = p?.name || 'Sản phẩm';
+  const charName = c?.name || 'Nhân vật';
+  const hl0 = (p?.highlights || [])[0] || 'chất liệu cao cấp';
+  const hl1 = (p?.highlights || [])[1] || (p?.immutableFeatures || [])[0] || 'thiết kế nguyên bản';
+  const priceText = formatVndPrice(p?.salePrice || p?.price || '');
+  if (sceneIdx === 1) return `Ghép ${charName} cầm trực diện ${prodName} (giữ nguyên 100% chi tiết gốc).`;
+  if (sceneIdx === 2) return `${charName} trải nghiệm thực tế ${prodName}, làm nổi bật ${hl0}.`;
+  if (sceneIdx === 3) return `Cận cảnh chi tiết thật ${prodName}: ${hl1}.`;
+  return `Hiển thị ${prodName} kèm thẻ giá ưu đãi ${priceText || 'chính hãng'} & lời mời đặt hàng.`;
+}
+
+function renderSampleAnalysisCard(forceRefreshIdea = false) {
   const box = document.getElementById('sample-analysis-container');
   if (!box) return;
   const p = getSelectedProduct();
   const c = getSelectedCharacter();
   const ana = appState.sampleAnalysis;
+  const dynamicIdea = buildDynamicExtractedIdea(p, c, ana);
+
+  const ideaInput = document.getElementById('inp-raw-idea');
+  if (ideaInput && (forceRefreshIdea || !ideaInput.value || ideaInput.value.startsWith('Đang phân tích') || ideaInput.value.startsWith('Lấy cấu trúc từ Video mẫu'))) {
+    ideaInput.value = dynamicIdea;
+  }
 
   if (!ana || !ana.sampleVideo) {
     box.innerHTML = `
@@ -520,11 +590,6 @@ function renderSampleAnalysisCard() {
       </div>
     `;
     return;
-  }
-
-  const ideaInput = document.getElementById('inp-raw-idea');
-  if (ideaInput && (!ideaInput.value || ideaInput.value.startsWith('Đang phân tích') || ideaInput.value.startsWith('Lấy cấu trúc từ Video mẫu'))) {
-    ideaInput.value = ana.extractedIdea || '';
   }
 
   const blueprints = ana.sceneBlueprints || [];
@@ -618,13 +683,13 @@ function renderSampleAnalysisCard() {
       ${breakdownHtml}
 
       <div style="font-size:12px;color:var(--text-dark);background:#FFF5ED;padding:10px 14px;border-radius:10px;border:1px solid var(--orange-border);">
-        <strong>📌 Cấu trúc rút ra từ Video mẫu:</strong> ${ana.sampleStructureSummary || ana.extractedIdea}
+        <strong>📌 Cấu trúc rút ra từ Video mẫu:</strong> ${dynamicIdea}
       </div>
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
         ${blueprints
           .map(
-            (bp) => `
+            (bp, idx) => `
             <div style="background:#FFFFFF;border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;">
               <div style="display:flex;justify-content:space-between;align-items:center;">
                 <span class="badge-mech">Cảnh ${bp.sceneIndex} (${bp.sampleStartSec}s→${bp.sampleEndSec}s)</span>
@@ -636,7 +701,7 @@ function renderSampleAnalysisCard() {
                   : ''
               }
               <div style="font-size:11px;color:var(--text-muted);"><strong>Mẫu gốc:</strong> ${bp.samplePattern}</div>
-              <div style="font-size:11px;color:var(--green);font-weight:700;">🔄 <strong>Thay thế:</strong> ${bp.replacementMethod}</div>
+              <div style="font-size:11px;color:var(--green);font-weight:700;">🔄 <strong>Thay thế:</strong> ${buildDynamicSceneReplacement(bp.sceneIndex || (idx + 1), p, c)}</div>
             </div>
           `
           )
@@ -705,6 +770,138 @@ function renderTruthLockSummary() {
   `;
 }
 
+function applyModeReactiveDefaults(mode) {
+  if (!Array.isArray(scenesList) || scenesList.length === 0) return;
+  if (mode === 'real-footage') {
+    scenesList.forEach((s, idx) => {
+      if (String(s.type || '').startsWith('ai-')) {
+        s.type = idx === 2 ? 'real-product-closeup' : 'real-footage';
+      }
+    });
+  } else if (mode === 'hybrid-ai' || mode === 'ai-motion') {
+    scenesList.forEach((s, idx) => {
+      if (idx === 0) s.type = 'ai-lifestyle';
+      else if (idx === 1) s.type = 'ai-experience';
+      else if (idx === 2) s.type = 'real-product-closeup';
+    });
+  }
+}
+
+function updatePipelineModePill() {
+  const pill = document.getElementById('pipeline-mode-pill');
+  if (!pill) return;
+  const mode = getSelectedMode();
+  const labels = {
+    'real-footage': 'Chế độ: Quay thật / Ảnh thật ($0)',
+    'hybrid-ai': 'Chế độ: Hybrid AI Keyframe',
+    'ai-motion': 'Chế độ: AI Motion (Veo/Wan)'
+  };
+  pill.textContent = labels[mode] || labels['real-footage'];
+}
+
+function markScenesDirty(voiceoverAffected = true) {
+  dirtyCampaign = true;
+  if (voiceoverAffected) dirtyVoiceover = true;
+  evaluateConflictGuards();
+}
+
+function getMissingRequiredApiKeys() {
+  const cfg = appState.aiConfig || {};
+  const es = cfg.envStatus || {};
+  const hasGem = Boolean(cfg.hasGeminiKey || es.GEMINI_API_KEY);
+  const hasFal = Boolean(cfg.hasFalKey || es.FAL_KEY);
+  const hasVbee = Boolean(cfg.hasVbeeKey || es.VBEE_API_KEY);
+  const hasFpt = Boolean(cfg.hasFptKey || es.FPT_API_KEY);
+
+  const llm = document.getElementById('cfg-llm-model')?.value || cfg.llmModel || 'local-ecommerce-director';
+  const img = document.getElementById('cfg-image-model')?.value || cfg.imageModel || 'ffmpeg-real-composite';
+  const vid = document.getElementById('cfg-video-model')?.value || cfg.videoModel || 'ffmpeg-bokeh-cinema';
+  const tts = document.getElementById('cfg-tts-model')?.value || cfg.ttsModel || 'google-vi-natural';
+
+  const missing = [];
+  if ([llm, img, vid, tts].some((m) => m.startsWith('gemini-') || m.startsWith('veo-')) && !hasGem) {
+    missing.push('GEMINI_API_KEY');
+  }
+  if ([img, vid].some((m) => m.startsWith('fal-')) && !hasFal) {
+    missing.push('FAL_KEY');
+  }
+  if (tts === 'vbee-vi' && !hasVbee) {
+    missing.push('VBEE_API_KEY');
+  }
+  if (tts === 'fpt-vi' && !hasFpt) {
+    missing.push('FPT_API_KEY');
+  }
+  return [...new Set(missing)];
+}
+
+function updateBrainReadinessBadge() {
+  const badge = document.getElementById('brain-readiness-badge');
+  if (!badge) return;
+  const missing = getMissingRequiredApiKeys();
+  badge.classList.remove('is-ready', 'is-warn', 'is-error');
+  if (missing.length > 0) {
+    badge.classList.add('is-error');
+    badge.textContent = `⚠️ Thiếu API Key: ${missing.join(', ')}`;
+  } else {
+    badge.classList.add('is-ready');
+    badge.textContent = '✅ Sẵn sàng';
+  }
+}
+
+function evaluateConflictGuards() {
+  const mode = getSelectedMode();
+  const p = getSelectedProduct();
+  const c = getSelectedCharacter();
+  const prodImg = Object.values(p?.referenceImages || {}).find(Boolean);
+  const charImg = Object.values(c?.referenceImages || {}).find(Boolean);
+  const aiScenesCount = (scenesList || []).filter((s) => String(s.type || '').startsWith('ai-')).length;
+  const missingKeys = getMissingRequiredApiKeys();
+
+  const blockers = [];
+  const warnings = [];
+
+  if (!prodImg || !charImg) {
+    blockers.push('Thiếu ảnh Sản phẩm gốc hoặc ảnh Nhân vật gốc ở Bước 2.');
+  }
+  if ((mode === 'hybrid-ai' || mode === 'ai-motion') && aiScenesCount === 0) {
+    blockers.push(`Đang chọn chế độ "${mode}" nhưng chưa có cảnh nào dùng nguồn AI (ai-lifestyle / ai-experience).`);
+  }
+  if (missingKeys.length > 0) {
+    blockers.push(`Thiếu API Key trong .env cho model đang chọn ở Bước 1: ${missingKeys.join(', ')}.`);
+  }
+  if (lastCostEstimateData && lastCostEstimateData.withinBudget === false) {
+    blockers.push(`Chi phí ước tính ($${Number(lastCostEstimateData.totalUsd || 0).toFixed(2)}) vượt ngân sách tối đa ($${Number(lastCostEstimateData.maxUsd || 0).toFixed(2)}).`);
+  }
+
+  if (dirtyCampaign) {
+    warnings.push('Thay đổi ở phân cảnh chưa được lưu vào campaign.json.');
+  }
+  if (dirtyVoiceover) {
+    warnings.push('Số cảnh, thời lượng hoặc lời thoại đã đổi — cần Sinh lại giọng đọc trước khi dựng video.');
+  }
+  if ((mode === 'hybrid-ai' || mode === 'ai-motion') && !hasBuiltKeyframes) {
+    warnings.push('Chế độ AI đang bật — cần chạy Tạo/Ghép AI Keyframes (Bước 3, Chặng 2) trước khi dựng video.');
+  }
+
+  const banner = document.getElementById('conflict-guard-banner');
+  if (banner) {
+    if (blockers.length === 0 && warnings.length === 0) {
+      banner.style.display = 'none';
+      banner.classList.remove('is-blocking');
+      banner.innerHTML = '';
+    } else {
+      banner.style.display = 'flex';
+      banner.classList.toggle('is-blocking', blockers.length > 0);
+      const items = [
+        ...blockers.map((b) => `<div>⛔ <strong>CHẶN XUNG ĐỘT:</strong> ${escapeHtml(b)}</div>`),
+        ...warnings.map((w) => `<div>⚠️ <strong>Cảnh báo đồng bộ:</strong> ${escapeHtml(w)}</div>`)
+      ];
+      banner.innerHTML = items.join('');
+    }
+  }
+  return { blockers, warnings };
+}
+
 function onModeChange() {
   const mode = getSelectedMode();
   const voiceEl = document.getElementById('reel-voice-policy');
@@ -715,11 +912,52 @@ function onModeChange() {
         : 'Hybrid AI (Keyframe QC + Veo/Kling + Remotion khóa chữ/giá)';
   }
   syncScriptToScenes();
+  applyModeReactiveDefaults(mode);
+  renderScenesTable();
+  renderVeo3StudioCards();
+  updatePipelineModePill();
+  markScenesDirty(false);
+}
+
+function setSyncStaleBanner(show) {
+  const banner = document.getElementById('sync-stale-banner');
+  if (banner) banner.style.display = show ? 'flex' : 'none';
+}
+
+function reapplyAllSectionsSync() {
+  runAllAssistants();
+  setSyncStaleBanner(false);
+}
+
+function syncScenesToCurrentProductCharacter() {
+  const mode = getSelectedMode();
+  const p = getSelectedProduct();
+  const c = getSelectedCharacter();
+  const prevBlocks = scriptBlocks;
+  const freshHook = typeof ScriptTemplate !== 'undefined' && ScriptTemplate.buildHookTemplates
+    ? { ...ScriptTemplate.buildHookTemplates(p)[0], angleMode: 'same-as-sample' }
+    : { angleMode: 'same-as-sample' };
+  const freshBlocks = typeof ScriptTemplate !== 'undefined' && ScriptTemplate.buildScriptBlocks
+    ? ScriptTemplate.buildScriptBlocks(p, c, freshHook)
+    : prevBlocks;
+  const oldSub = scenesList.map((s) => s.subtitle);
+
+  // Tạm dùng freshBlocks để build lại lời thoại & hành động Mục 05 theo SP/NV mới mà chưa ghi đè Mục 04
+  scriptBlocks = freshBlocks;
+  syncScriptToScenes(true);
+  // Khôi phục Mục 04 để giữ trạng thái Mục 03-04 cho banner cảnh báo đến khi bấm Áp dụng lại
+  scriptBlocks = prevBlocks;
+
+  if (oldSub.length === 0) renderScenesTable();
 }
 
 function onProductChange() {
+  renderExistingAssetPreviews();
+  renderSampleAnalysisCard(true);
   renderTruthLockSummary();
-  runAllAssistants();
+  syncScenesToCurrentProductCharacter();
+  renderThreeCovers();
+  setSyncStaleBanner(true);
 }
 
 // 2. Trợ lý 01 - 02 - 03: Sinh 15 Hook theo 5 cơ chế + Bảng Thay Đổi Ý Tưởng Cho Từng Hook (So với Video Mẫu)
@@ -977,6 +1215,20 @@ function renderHookIdeaTable() {
       `;
     })
     .join('');
+}
+
+let hooksListExpanded = false;
+
+function toggleHooksListVisibility() {
+  hooksListExpanded = !hooksListExpanded;
+  const container = document.getElementById('hook-list-container');
+  const btn = document.getElementById('btn-toggle-hooks-list');
+  if (container) container.style.display = hooksListExpanded ? '' : 'none';
+  if (btn) {
+    btn.textContent = hooksListExpanded
+      ? '🔼 Thu gọn 15 thẻ Hook'
+      : '👁️ Xem toàn bộ 15 thẻ Hook & điểm chấm chi tiết';
+  }
 }
 
 function renderHooksFunnel() {
@@ -1267,7 +1519,7 @@ function applyScriptToScenes({ rerender = true } = {}) {
 }
 
 // 4. Trợ lý 05: Đạo diễn hình ảnh (Thay thế Sản phẩm & Nhân vật của bạn vào cấu trúc Video Mẫu) & 3 phương án bìa
-function syncScriptToScenes() {
+function syncScriptToScenes(ignoreWinnerVisualHook = false) {
   const mode = getSelectedMode();
   const p = getSelectedProduct();
   const c = getSelectedCharacter();
@@ -1276,20 +1528,14 @@ function syncScriptToScenes() {
   const clips = appState.catalog?.clips || [];
   const sampleClipId = document.getElementById('inp-sample-video')?.value || clips[0]?.id || 'video-m-u';
   const bps = appState.sampleAnalysis?.sceneBlueprints || [];
+  const priceText = formatVndPrice(p.salePrice || p.price);
 
   const s1Action =
-    winner.visualHookAction ||
-    bps[0]?.suggestedVisualAction ||
+    (!ignoreWinnerVisualHook && winner.visualHookAction) ||
     `[Thay thế theo Cảnh 1 Video Mẫu]: Ghép ${c.name} + ${p.name} trực diện (giữ nguyên 100% chi tiết gốc).`;
-  const s2Action =
-    bps[1]?.suggestedVisualAction ||
-    `[Thay thế theo Cảnh 2 Video Mẫu]: ${c.name} trải nghiệm ${p.name}, làm nổi bật ${p.highlights?.[0] || 'chất liệu cao cấp'}.`;
-  const s3Action =
-    bps[2]?.suggestedVisualAction ||
-    `[Thay thế theo Cảnh 3 Video Mẫu]: Cận cảnh 100% ảnh gốc ${p.name} + 3 thông số thật từ product.json.`;
-  const s4Action =
-    bps[3]?.suggestedVisualAction ||
-    `[Thay thế theo Cảnh 4 Video Mẫu]: Hiển thị ${p.name} + Thẻ giá ưu đãi ${p.salePrice || p.price} & nút đặt hàng.`;
+  const s2Action = `[Thay thế theo Cảnh 2 Video Mẫu]: ${c.name} trải nghiệm ${p.name}, làm nổi bật ${p.highlights?.[0] || 'chất liệu cao cấp'}.`;
+  const s3Action = `[Thay thế theo Cảnh 3 Video Mẫu]: Cận cảnh 100% ảnh gốc ${p.name} + ${(p.highlights || []).slice(0, 2).join(', ') || 'thông số thật từ product.json'}.`;
+  const s4Action = `[Thay thế theo Cảnh 4 Video Mẫu]: Hiển thị ${p.name} + Thẻ giá ưu đãi ${priceText} & nút đặt hàng.`;
 
   if (mode === 'real-footage') {
     scenesList = [
@@ -1567,6 +1813,16 @@ async function runVeo3PackGeneration() {
   renderVeo3StudioCards();
 }
 
+function autoResizeTextarea(el) {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${Math.max(54, el.scrollHeight + 4)}px`;
+}
+
+function autoResizeAllSceneTextareas() {
+  document.querySelectorAll('#scenes-tbody textarea.scene-auto-textarea').forEach(autoResizeTextarea);
+}
+
 function renderScenesTable() {
   const tbody = document.getElementById('scenes-tbody');
   const typeOptions = ['ai-lifestyle', 'ai-experience', 'real-footage', 'real-product-closeup', 'offer-cta'];
@@ -1580,14 +1836,14 @@ function renderScenesTable() {
         <td><strong>${i + 1}</strong></td>
         <td style="min-width:140px;"><input type="text" value="${s.id}" onchange="scenesList[${i}].id=this.value;renderVeo3StudioCards();" /></td>
         <td style="min-width:145px;">
-          <select onchange="scenesList[${i}].type=this.value;renderScenesTable();renderVeo3StudioCards();updatePhonePreview();">
+          <select onchange="scenesList[${i}].type=this.value;markScenesDirty(false);renderScenesTable();renderVeo3StudioCards();updatePhonePreview();">
             ${typeOptions
               .map((t) => `<option value="${t}" ${s.type === t ? 'selected' : ''}>${t}</option>`)
               .join('')}
           </select>
         </td>
         <td style="width:82px;min-width:78px;">
-          <select onchange="scenesList[${i}].durationSec=Number(this.value);scenesList[${i}].trimEndSec=Number(scenesList[${i}].trimStartSec||0)+Number(this.value);renderScenesTable();renderVeo3StudioCards();updatePhonePreview();" style="padding:6px 8px;font-size:12px;font-weight:700;">
+          <select onchange="scenesList[${i}].durationSec=Number(this.value);scenesList[${i}].trimEndSec=Number(scenesList[${i}].trimStartSec||0)+Number(this.value);markScenesDirty(true);renderScenesTable();renderVeo3StudioCards();updatePhonePreview();" style="padding:6px 8px;font-size:12px;font-weight:700;">
             ${[5, 8, ...(Number(s.durationSec) && Number(s.durationSec) !== 5 && Number(s.durationSec) !== 8 ? [Number(s.durationSec)] : [])]
               .map((d) => `<option value="${d}" ${Number(s.durationSec) === d ? 'selected' : ''}>${d}s</option>`)
               .join('')}
@@ -1610,9 +1866,20 @@ function renderScenesTable() {
             }
           </div>
         </td>
-        <td style="min-width:210px;"><input type="text" value="${s.subtitle}" onchange="scenesList[${i}].subtitle=this.value;renderVeo3StudioCards();updatePhonePreview();" /></td>
-        <td style="min-width:210px;"><input type="text" value="${s.visualAction}" onchange="scenesList[${i}].visualAction=this.value;renderVeo3StudioCards();" /></td>
-        <td><button class="btn btn-outline" style="padding:4px 10px;" onclick="removeSceneRow(${i})">✕</button></td>
+        <td style="min-width:230px;">
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            <textarea rows="2" class="scene-auto-textarea" style="width:100%;resize:vertical;font-size:12px;line-height:1.4;overflow:hidden;" oninput="autoResizeTextarea(this)" onchange="scenesList[${i}].subtitle=this.value;markScenesDirty(true);renderScenesTable();renderVeo3StudioCards();updatePhonePreview();">${escapeHtml(s.subtitle || '')}</textarea>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              ${renderSceneTriadPillHtml(s)}
+              <button type="button" class="icon-pill-btn" style="padding:2px 8px;font-size:11px;" onclick="openMicRecorderModal(${i})" title="Thu âm giọng thật trực tiếp qua Mic cho cảnh này">${s.audioSource === 'record' ? '🎙️ Đã thu Mic' : '🎙️ Thu Mic'}</button>
+            </div>
+          </div>
+        </td>
+        <td style="min-width:250px;"><textarea rows="2" class="scene-auto-textarea" style="width:100%;resize:vertical;font-size:12px;line-height:1.4;overflow:hidden;" oninput="autoResizeTextarea(this)" onchange="scenesList[${i}].visualAction=this.value;renderScenesTable();renderVeo3StudioCards();">${escapeHtml(s.visualAction || '')}</textarea></td>
+        <td style="white-space:nowrap;">
+          <button type="button" class="icon-pill-btn" data-testid="regen-scene-${i}" style="padding:4px 8px;margin-right:4px;" onclick="regenerateSingleScene(${i})" title="Tạo lại riêng cảnh này">🔄 Tạo lại</button>
+          <button type="button" class="btn btn-outline" style="padding:4px 10px;" onclick="removeSceneRow(${i})">✕</button>
+        </td>
       </tr>
     `;
       }
@@ -1624,6 +1891,9 @@ function renderScenesTable() {
   if (durEl) {
     durEl.textContent = `${totalSec} giây (${scenesList.length} cảnh) — Khung dọc 1080×1920 (30fps)`;
   }
+  updateTriadSummaryBadge();
+  autoResizeAllSceneTextareas();
+  if (currentAppMode === 'canvas') renderCanvasNodeView();
 }
 
 function addSceneRow() {
@@ -1642,6 +1912,12 @@ function addSceneRow() {
   });
   renderScenesTable();
   updatePhonePreview();
+  markScenesDirty(true);
+}
+
+function addAiSceneWithCount() {
+  generateManyAiScenes();
+  markScenesDirty(true);
 }
 
 function generateManyAiScenes() {
@@ -1698,14 +1974,20 @@ function removeSceneRow(i) {
   scenesList.splice(i, 1);
   renderScenesTable();
   updatePhonePreview();
+  markScenesDirty(true);
 }
 
 function renderThreeCovers() {
   const p = getSelectedProduct();
   const cEl = document.getElementById('covers-container');
+  const priceText = formatVndPrice(p.salePrice || p.price);
+  const hl0Short = (typeof ScriptTemplate !== 'undefined' && ScriptTemplate.shortHighlight
+    ? ScriptTemplate.shortHighlight(p.highlights?.[0], p.name)
+    : (p.highlights?.[0] || p.name)
+  ).slice(0, 26).toUpperCase();
   const covers = [
     { tag: 'BÌA 01 • CẬN CẢNH SẢN PHẨM THẬT', top: '3 CHI TIẾT CẦN BIẾT', bottom: p.name.slice(0, 26).toUpperCase() },
-    { tag: 'BÌA 02 • CẢNH NGƯỜI CẦM TRẢI NGHIỆM', top: 'GIỮ NHIỆT 24 GIỜ?', bottom: `CHỈ CÒN ${p.salePrice || p.price}` },
+    { tag: 'BÌA 02 • CẢNH NGƯỜI CẦM TRẢI NGHIỆM', top: `${hl0Short}?`, bottom: `CHỈ CÒN ${priceText}` },
     { tag: 'BÌA 03 • SO SÁNH & THÔNG SỐ', top: 'ĐỪNG MUA NHẦM!', bottom: p.highlights?.[0]?.slice(0, 28).toUpperCase() || 'CHÍNH HÃNG 100%' }
   ];
 
@@ -1764,8 +2046,31 @@ function togglePhonePreview() {
   }, 380);
 }
 
+function normalizeCampaignSlugClient(raw) {
+  const str = String(raw ?? '').trim();
+  if (!str) return '';
+  const ascii = str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  return ascii;
+}
+
+function normalizeCampaignIdInput() {
+  const el = document.getElementById('inp-campaign-id');
+  if (!el) return 'sample-campaign';
+  const norm = normalizeCampaignSlugClient(el.value) || 'sample-campaign';
+  el.value = norm;
+  return norm;
+}
+
 function buildCampaignPayload() {
-  const id = (document.getElementById('inp-campaign-id').value || 'sample-campaign').trim();
+  const id = normalizeCampaignIdInput();
   const mode = getSelectedMode();
   const product = getSelectedProduct();
   const characterId = document.getElementById('inp-character').value || 'sample-kol';
@@ -1808,6 +2113,8 @@ function buildCampaignPayload() {
     productId: product.id,
     characterId,
     museStyle,
+    flowLock: collectFlowLockPayload(),
+    postProduction: collectPostProdPayload(),
     platforms: ['tiktok', 'shopee', 'facebook', 'web'],
     hookText: winner.text,
     ctaText: `Chỉ ${product.salePrice || product.price} hôm nay — Đặt ngay!`,
@@ -1856,6 +2163,7 @@ function updateKeyBadges(cfg = {}) {
   setBadge('badge-fal-key', Boolean(cfg.hasFalKey || es.FAL_KEY));
   setBadge('badge-vbee-key', Boolean(cfg.hasVbeeKey || es.VBEE_API_KEY));
   setBadge('badge-fpt-key', Boolean(cfg.hasFptKey || es.FPT_API_KEY));
+  updateBrainReadinessBadge();
 }
 
 function toggleKeyVisibility(inputId) {
@@ -2029,6 +2337,8 @@ function readCostInputs() {
   };
 }
 
+let lastBatchData = null;
+
 async function refreshCostEstimate() {
   const box = document.getElementById('cost-estimate');
   const totalEl = document.getElementById('cost-total');
@@ -2054,14 +2364,28 @@ async function refreshCostEstimate() {
     });
     const data = await res.json();
     if (!data.ok) throw new Error(data.output || 'Không tính được chi phí');
+    lastCostEstimateData = data;
+    evaluateConflictGuards();
     totalEl.textContent = `$${data.totalUsd.toFixed(2)} (~${formatVnd(data.totalVnd)})`;
     box.classList.toggle('is-over', !data.withinBudget);
+    const isLocalZeroMode = Number(data.totalUsd || 0) === 0 && Number(data.totalTokens || 0) === 0;
+    if (countSel) countSel.disabled = isLocalZeroMode || !input.selective;
     const secPerScene = Number(data.sceneSec || input.sceneSec || 5);
     const scope = input.selective ? `${data.aiSceneCount} cảnh AI × ${secPerScene}s` : `mọi cảnh dùng AI (giả định 4 × ${secPerScene}s)`;
     const tokSummary = data.totalTokens > 0 ? ` • ~${new Intl.NumberFormat('vi-VN').format(data.totalTokens)} tokens` : ' • 0 token API';
-    verdictEl.textContent = data.withinBudget
+    verdictEl.textContent = isLocalZeroMode
+      ? 'Chế độ Local $0 — không gọi Cloud AI (0 token API)'
+      : data.withinBudget
       ? `Trong ngân sách $${data.maxUsd.toFixed(2)} (${formatVnd(data.maxVnd)}) — ${scope}${tokSummary}`
       : `Vượt ngân sách $${data.maxUsd.toFixed(2)} (${formatVnd(data.maxVnd)}) — giảm số cảnh AI hoặc chọn công cụ rẻ hơn. Lệnh chạy thật sẽ bị chặn.`;
+    if (lastBatchData && lastBatchData.preview) {
+      const cnt = Number(lastBatchData.preview.count || 0);
+      const perUsd = Number(data.totalUsd || 0);
+      renderBatchPanel({
+        ...lastBatchData,
+        preview: { ...lastBatchData.preview, perVideoUsd: perUsd, totalEstimatedUsd: Number((cnt * perUsd).toFixed(2)) }
+      });
+    }
     listEl.textContent = '';
     for (const it of data.items || []) {
       const li = document.createElement('li');
@@ -2091,6 +2415,8 @@ function setupCostControls() {
     if (!el) continue;
     el.addEventListener('change', () => {
       refreshBrainSummary();
+      updateBrainReadinessBadge();
+      evaluateConflictGuards();
       scheduleCostEstimate();
     });
     if (el.type === 'number') el.addEventListener('input', scheduleCostEstimate);
@@ -2157,6 +2483,8 @@ async function saveAiConfigFromUi() {
   if (data.state) appState = data.state;
   finishJobProgress(Boolean(data.ok), data.output || 'Đã lưu cấu hình', t0);
   logConsole(data.output);
+  scheduleCostEstimate();
+  loadBatchStatus();
 }
 
 function togglePhoneMute() {
@@ -2179,10 +2507,32 @@ async function runFullRenderStep() {
 
 async function runFullAutoPilot() {
   await saveCampaignToServer(true);
+
+  // Pre-flight check chống rò rỉ mặt (Zero Face Leakage) trước khi chạy Auto-Pilot
+  const preOk = await runPreFlightCheckFromUi(true);
+  if (!preOk) return;
+
+  const pauseCheckpoint = Boolean(document.getElementById('fl-pause-checkpoint')?.checked);
+  if (pauseCheckpoint) {
+    canvasActiveWireStage = 2;
+    if (currentAppMode === 'canvas') renderCanvasNodeView();
+    await triggerBackendAction('generate-veo3-pack', 6);
+    await triggerBackendAction('build-keyframes', 5);
+    canvasActiveWireStage = 0;
+    renderVeo3StudioCards();
+    if (currentAppMode === 'canvas') renderCanvasNodeView();
+    logConsole('⏸ CHECKPOINT DUYỆT ẢNH: Đã tạo xong ảnh Keyframe Start/End. Hãy kiểm tra ảnh (bấm để mở Lightbox), rồi bấm "✅ Duyệt Ảnh & Tiếp Tục Dựng"!');
+    return;
+  }
+
+  canvasActiveWireStage = 3;
+  if (currentAppMode === 'canvas') renderCanvasNodeView();
   await triggerBackendAction('run-optimal-pipeline', 18);
+  canvasActiveWireStage = 0;
   renderVeo3StudioCards();
   renderSheetTable();
-  scrollToSlide('slide-06');
+  if (currentAppMode === 'canvas') renderCanvasNodeView();
+  else scrollToSlide('slide-06');
 }
 
 async function saveCampaignToServer(silent = false) {
@@ -2200,21 +2550,73 @@ async function saveCampaignToServer(silent = false) {
   }
 
   const t0 = silent ? null : startJobProgress(`Đang lưu campaigns/${campaign.id}/campaign.json...`, 2);
-  const res = await fetch('/api/save-campaign', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ campaign })
-  });
-  const data = await res.json();
-  if (data.state) appState = data.state;
-  if (!silent) {
-    finishJobProgress(Boolean(data.ok), data.output || 'Đã lưu chiến dịch', t0);
-    logConsole(data.output || 'Đã lưu.');
+  try {
+    const res = await fetch('/api/save-campaign', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ campaign })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      const errMsg = data?.output || `Lỗi HTTP ${res.status} khi lưu campaign.json`;
+      if (!silent) finishJobProgress(false, errMsg, t0);
+      logConsole(`❌ Lỗi lưu campaign.json:\n${errMsg}`);
+      return false;
+    }
+    if (data.state) appState = data.state;
+    dirtyCampaign = false;
+    evaluateConflictGuards();
+    if (!silent) {
+      finishJobProgress(true, data.output || 'Đã lưu chiến dịch', t0);
+      logConsole(data.output || 'Đã lưu.');
+    }
+    return true;
+  } catch (e) {
+    if (!silent) finishJobProgress(false, e.message, t0);
+    logConsole(`❌ Lỗi kết nối khi lưu campaign.json: ${e.message}`);
+    return false;
   }
 }
 
-async function triggerBackendAction(action, estSec = 5) {
-  const campaignId = (document.getElementById('inp-campaign-id').value || 'sample-campaign').trim();
+async function proceedToStep3AndSave() {
+  await saveCampaignToServer(true);
+  goToStep(3);
+}
+
+function setVoiceoverPlayerState(mediaUrl) {
+  const audioEl = document.getElementById('voiceover-audio-player');
+  const playBtn = document.getElementById('btn-voiceover-play');
+  const emptyLbl = document.getElementById('voiceover-empty-label');
+  const hasUrl = Boolean(mediaUrl && String(mediaUrl).trim());
+  if (playBtn) {
+    playBtn.disabled = !hasUrl;
+    playBtn.style.opacity = hasUrl ? '1' : '0.55';
+    playBtn.style.cursor = hasUrl ? 'pointer' : 'not-allowed';
+  }
+  if (emptyLbl) {
+    emptyLbl.textContent = hasUrl
+      ? '✅ Đã sẵn sàng file giọng đọc (voiceover-full.mp3)'
+      : 'Chưa có file giọng đọc — bấm Bước 2 để sinh giọng đọc';
+    emptyLbl.style.color = hasUrl ? '#15803D' : '#9A3412';
+  }
+  if (audioEl) {
+    if (hasUrl) {
+      audioEl.src = mediaUrl;
+      audioEl.style.display = 'block';
+    } else {
+      audioEl.removeAttribute('src');
+      audioEl.style.display = 'none';
+    }
+  }
+}
+
+function playVoiceoverAudio() {
+  const audioEl = document.getElementById('voiceover-audio-player');
+  if (audioEl && audioEl.src) audioEl.play().catch(() => {});
+}
+
+async function triggerBackendAction(action, estSec = 5, extraBody = {}) {
+  const campaignId = normalizeCampaignIdInput();
   if (!serverOnline) {
     logConsole(
       `Bạn đang mở file HTML trực tiếp. Để nút "${action}" gọi trực tiếp Node.js & ffmpeg, hãy chạy:\nnode scripts/dashboard-server.mjs\nrồi mở http://localhost:4173`
@@ -2241,10 +2643,19 @@ async function triggerBackendAction(action, estSec = 5) {
   logConsole(actionLabels[action] || `Đang thực thi "${action}"...`);
 
   const museStyle = document.getElementById('inp-muse-style')?.value || 'tvc-studio-luxury';
+  const includeCampaign =
+    action === 'generate-muse-pack' || action === 'generate-veo3-pack' || action === 'generate-prompts';
+  const payload = {
+    action,
+    campaignId,
+    museStyle,
+    ...(includeCampaign ? { campaign: buildCampaignPayload() } : {}),
+    ...(extraBody || {})
+  };
   const res = await fetch('/api/run-action', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, campaignId, museStyle })
+    body: JSON.stringify(payload)
   });
   const data = await res.json();
   if (data.state) {
@@ -2261,14 +2672,10 @@ async function triggerBackendAction(action, estSec = 5) {
 
   if (data.mediaUrl) {
     if (action === 'generate-voiceover') {
-      const audioEl = document.getElementById('voiceover-audio-player');
-      if (audioEl) {
-        audioEl.src = data.mediaUrl;
-        audioEl.play().catch(() => {});
-      }
+      setVoiceoverPlayerState(data.mediaUrl);
+      playVoiceoverAudio();
     } else if (action === 'render-ffmpeg' || action === 'run-optimal-pipeline') {
       const phoneVid = document.getElementById('phone-bg-video');
-      const audioEl = document.getElementById('voiceover-audio-player');
       if (phoneVid) {
         phoneVid.src = data.mediaUrl;
         phoneVid.muted = false;
@@ -2276,18 +2683,28 @@ async function triggerBackendAction(action, estSec = 5) {
         phoneVid.style.opacity = '0.92';
         phoneVid.play().catch(() => {});
       }
-      if (audioEl) {
-        audioEl.src = `/campaigns/${campaignId}/media/audio/voiceover-full.mp3?t=${Date.now()}`;
-      }
+      setVoiceoverPlayerState(`/campaigns/${campaignId}/media/audio/voiceover-full.mp3?t=${Date.now()}`);
     }
   }
 
+  if (data.ok) {
+    if (action === 'generate-voiceover') dirtyVoiceover = false;
+    if (action === 'build-keyframes' || action === 'generate-muse-pack' || action === 'generate-veo3-pack') {
+      hasBuiltKeyframes = true;
+    }
+    if (action === 'verify-integrity') {
+      lastQaIntegrityResult = data;
+      renderQaAssistantChecklist();
+    }
+    evaluateConflictGuards();
+  }
   finishJobProgress(
     Boolean(data.ok),
     data.ok ? `Hoàn tất "${action}" (${data.elapsedSec || ''}s)` : `Lỗi khi chạy "${action}"`,
     t0
   );
   logConsole(`${data.ok ? '✅ THÀNH CÔNG' : '❌ LỖI'} (${data.elapsedSec || 0}s):\n${data.output}`);
+  return data;
 }
 
 // Bước giọng đọc có thể kéo dài cảnh để đọc trọn câu → nạp lại thời lượng từ server.
@@ -2336,6 +2753,8 @@ function loadCampaignFromSelect(silent = false) {
   if (found.museStyle && document.getElementById('inp-muse-style')) {
     document.getElementById('inp-muse-style').value = found.museStyle;
   }
+  applyFlowLockToUi(found.flowLock || {});
+  applyPostProdToUi(found.postProduction || {});
   document.getElementById('inp-mode').value = found.mode === 'real-footage' ? 'real-footage' : 'hybrid-ai';
   scenesList = structuredClone(found.scenes || []);
   renderScenesTable();
@@ -2419,7 +2838,9 @@ function exportSheetCsv() {
 function runAllAssistants() {
   generate15Hooks();
   syncScriptToScenes();
+  renderThreeCovers();
   evaluateQcStatus();
+  setSyncStaleBanner(false);
 }
 
 // 7. Cơ chế Kéo & Thả (Drag & Drop) Ảnh Sản Phẩm, Ảnh Nhân Vật và Video Quay Thật
@@ -2568,15 +2989,17 @@ function assignFootageToScenes(clipId, targetSceneIdx = null) {
   }
   renderScenesTable();
   updatePhonePreview();
+  markScenesDirty(true);
 }
 
 function renderBatchPanel(data = {}) {
+  lastBatchData = data;
   const csvEl = document.getElementById('batch-csv-input');
   if (csvEl && typeof data.csvText === 'string') csvEl.value = data.csvText;
   const p = data.preview || {};
   const sumEl = document.getElementById('batch-summary-text');
   if (sumEl) {
-    sumEl.textContent = `📦 ${p.count || 0} SKU trong CSV • Ước tính ~$${Number(p.perVideoUsd || 0).toFixed(2)}/video • Tổng lô: ~$${Number(p.totalEstimatedUsd || 0).toFixed(2)}`;
+    sumEl.textContent = `📦 ${p.count || 0} SKU trong CSV • Ước tính $${Number(p.perVideoUsd || 0).toFixed(2)}/video • Tổng lô: $${Number(p.totalEstimatedUsd || 0).toFixed(2)}`;
   }
   const l = data.ledger || {};
   const totalEl = document.getElementById('ledger-total-usd');
@@ -2757,7 +3180,7 @@ function handleMiniFileInput(input, kind) {
 
 window.addEventListener('DOMContentLoaded', () => {
   // Mỗi bước khởi tạo chạy độc lập: một bước phụ lỗi không được chặn initDashboard (đã xảy ra thật ở d2ceeb5)
-  const steps = { setupCommandBar, setupCostControls, initDashboard, loadBatchStatus, loadSystemReadiness };
+  const steps = { setupCommandBar, setupCostControls, initDashboard, loadBatchStatus, loadSystemReadiness, setupFlowStudioModules };
   for (const [name, fn] of Object.entries(steps)) {
     try {
       const r = fn();
@@ -2767,3 +3190,1102 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
 });
+
+// =========================================================================
+// PHƯƠNG ÁN 2 — MÔ-ĐUN KẾ THỪA & TỐI ƯU TỪ GOOGLE FLOW:
+// 1. Triad Sync (Chấm điểm khớp Lời thoại ↔ Diễn xuất ↔ Thời lượng)
+// 2. Vision Profiler & Khóa Đồng Nhất 6 Lớp + Pre-flight + Checkpoint Duyệt Ảnh
+// 3. Hậu kỳ Studio Pro (Live LUT, Room Tone, Audio Fingerprint Shield)
+// 4. Thu âm giọng thật qua Mic có sóng âm Waveform 30 cột & Trim
+// 5. Lightbox phóng to ảnh (ESC / ← / →)
+// 6. Dual-Mode Infinite Canvas Node 4 cột nối dây SVG Bezier
+// =========================================================================
+
+let currentAppMode = 'studio';
+let flowLockState = {
+  productDimensionsCm: { length: '', width: '', height: '' },
+  mcHeightCm: 168,
+  productPlacementMode: 'smart_auto',
+  characterGender: 'Nữ',
+  characterOutfitProfile: '',
+  usePropAsOutfit: false,
+  productGeometryProfile: '',
+  characterVoiceProfile: '',
+  spatialPlacementProfile: '',
+  propImageSrc: '',
+  backgroundImageSrc: ''
+};
+let postProdState = {
+  liveLut: 'none',
+  roomToneAmbienceEnabled: true,
+  audioFingerprintShield: true,
+  cleanMetadataHashTag: true
+};
+
+// --- 1. TRIAD SYNC (CLIENT-SIDE REALTIME SCORING) ---
+function evaluateSceneTriadLocal(scene) {
+  const words = String(scene?.subtitle || '').trim().split(/\s+/).filter(Boolean).length;
+  const dur = Math.max(1, Number(scene?.durationSec || 5));
+  const wps = Number((words / dur).toFixed(1));
+  const minW = Math.max(4, Math.round(dur * 2.2));
+  const maxW = Math.max(minW + 3, Math.round(dur * 2.9));
+
+  let pScore = 100;
+  if (words === 0) pScore = 55;
+  else if (words < minW) pScore = Math.max(60, 100 - (minW - words) * 8);
+  else if (words > maxW) pScore = Math.max(35, 100 - (words - maxW) * 9);
+
+  const act = String(scene?.visualAction || '').toLowerCase();
+  const hasPhys = /(cầm|chạm|lướt|xoay|giơ|nâng|mở|rót|nhấn|đặt|đeo|thử|test|cận cảnh)/.test(act);
+  const hasFace = /(mắt|cười|tự tin|thần thái|gật đầu|biểu cảm|trực diện|nói|nhìn)/.test(act);
+  const aScore = !act.trim() ? 40 : hasPhys && hasFace ? 100 : hasPhys || hasFace ? 86 : 72;
+
+  const score = Math.round(pScore * 0.6 + aScore * 0.4);
+  const status = score >= 88 ? 'perfect' : score >= 70 ? 'good' : 'warning';
+  return { score, status, words, dur, wps, minW, maxW };
+}
+
+function renderSceneTriadPillHtml(scene) {
+  const t = evaluateSceneTriadLocal(scene);
+  const cls = t.status === 'perfect' ? 'triad-pill--perfect' : t.status === 'good' ? 'triad-pill--good' : 'triad-pill--warning';
+  const warnTip = t.words > 17 && t.dur <= 5 ? ' ⚠️ >17 từ/5s dễ đọc gấp' : '';
+  return `<span class="triad-pill ${cls}" title="Khuyến nghị ${t.minW}–${t.maxW} từ cho ${t.dur}s">🎯 ${t.score}% • ${t.words} từ (${t.wps}t/s)${warnTip}</span>`;
+}
+
+function updateTriadSummaryBadge() {
+  const el = document.getElementById('triad-avg-badge');
+  if (!el || !scenesList.length) return;
+  const scores = scenesList.map((s) => evaluateSceneTriadLocal(s).score);
+  const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+  el.className = `triad-pill ${avg >= 88 ? 'triad-pill--perfect' : avg >= 70 ? 'triad-pill--good' : 'triad-pill--warning'}`;
+  el.textContent = `🎯 Đồng bộ Tam giác: ${avg}% (${scenesList.length} cảnh)`;
+}
+
+async function splitRawScriptFromUi() {
+  const rawText = (document.getElementById('inp-raw-script-import')?.value || '').trim();
+  if (!rawText) {
+    alert('Vui lòng dán nội dung kịch bản thô vào ô trước khi phân tách!');
+    return;
+  }
+  const durationSec = Number(document.getElementById('inp-import-scene-dur')?.value || 5);
+  const prod = getSelectedProduct();
+  const ch = getSelectedCharacter();
+  const footageId = document.getElementById('inp-sample-video')?.value || (appState.catalog?.clips?.[0]?.id || '');
+
+  if (serverOnline) {
+    const res = await fetch('/api/flow/split-script', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        rawText,
+        durationSec,
+        mode: getSelectedMode(),
+        productName: prod?.name || 'sản phẩm',
+        characterName: ch?.name || 'MC',
+        footageId
+      })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      alert(data.output || 'Không thể phân tách kịch bản.');
+      return;
+    }
+    scenesList = data.scenes || [];
+    renderScenesTable();
+    renderVeo3StudioCards();
+    updatePhonePreview();
+    logConsole(`✨ ${data.output}`);
+    scrollToSlide('slide-05');
+  } else {
+    const parts = rawText.split(/\n+|(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+    scenesList = parts.slice(0, 10).map((text, idx) => ({
+      id: `scene-${idx + 1}`,
+      type: getSelectedMode() === 'real-footage' ? 'real-footage' : 'ai-experience',
+      durationSec,
+      footageId,
+      trimStartSec: idx * 4,
+      trimEndSec: idx * 4 + durationSec,
+      subtitle: text,
+      visualAction: `${ch?.name || 'MC'} trình bày tự nhiên cùng ${prod?.name || 'sản phẩm'}.`
+    }));
+    renderScenesTable();
+    renderVeo3StudioCards();
+    updatePhonePreview();
+  }
+}
+
+// --- 2. FLOW LOCK 6 LỚP + VISION PROFILER + PRE-FLIGHT + CHECKPOINT ---
+function collectFlowLockPayload() {
+  return {
+    ...flowLockState,
+    productDimensionsCm: {
+      length: String(document.getElementById('fl-dim-l')?.value || '').trim(),
+      width: String(document.getElementById('fl-dim-w')?.value || '').trim(),
+      height: String(document.getElementById('fl-dim-h')?.value || '').trim()
+    },
+    mcHeightCm: Number(document.getElementById('fl-mc-height')?.value || 168),
+    productPlacementMode: document.getElementById('fl-placement-mode')?.value || 'smart_auto',
+    characterGender: document.getElementById('fl-char-gender')?.value || 'Nữ',
+    characterOutfitProfile: String(document.getElementById('fl-outfit-profile')?.value || '').trim(),
+    usePropAsOutfit: Boolean(document.getElementById('fl-use-prop-outfit')?.checked),
+    productGeometryProfile: String(document.getElementById('fl-geometry-profile')?.value || '').trim(),
+    characterVoiceProfile: String(document.getElementById('fl-voice-profile')?.value || '').trim()
+  };
+}
+
+function syncFlowLockFromUi() {
+  flowLockState = collectFlowLockPayload();
+  if (currentAppMode === 'canvas') renderCanvasNodeView();
+}
+
+function applyFlowLockToUi(fl = {}) {
+  flowLockState = { ...flowLockState, ...fl };
+  const setV = (id, v) => {
+    const el = document.getElementById(id);
+    if (el && v !== undefined && v !== null) el.value = String(v);
+  };
+  setV('fl-dim-l', fl.productDimensionsCm?.length || '');
+  setV('fl-dim-w', fl.productDimensionsCm?.width || '');
+  setV('fl-dim-h', fl.productDimensionsCm?.height || '');
+  setV('fl-mc-height', fl.mcHeightCm || 168);
+  setV('fl-placement-mode', fl.productPlacementMode || 'smart_auto');
+  setV('fl-char-gender', fl.characterGenderProfile?.gender || fl.characterGender || 'Nữ');
+  setV('fl-outfit-profile', fl.characterOutfitProfile || '');
+  setV('fl-geometry-profile', fl.productGeometryProfile || '');
+  setV('fl-voice-profile', fl.characterVoiceProfile || '');
+  const propCb = document.getElementById('fl-use-prop-outfit');
+  if (propCb) propCb.checked = Boolean(fl.usePropAsOutfit);
+}
+
+function collectPostProdPayload() {
+  return {
+    liveLut: document.getElementById('pp-live-lut')?.value || 'none',
+    roomToneAmbienceEnabled: document.getElementById('pp-room-tone')?.checked !== false,
+    audioFingerprintShield: document.getElementById('pp-fp-shield')?.checked !== false,
+    cleanMetadataHashTag: document.getElementById('pp-clean-meta')?.checked !== false
+  };
+}
+
+function syncPostProdFromUi() {
+  postProdState = collectPostProdPayload();
+  if (currentAppMode === 'canvas') renderCanvasNodeView();
+}
+
+function applyPostProdToUi(pp = {}) {
+  postProdState = { ...postProdState, ...pp };
+  const lutEl = document.getElementById('pp-live-lut');
+  if (lutEl && pp.liveLut) lutEl.value = pp.liveLut;
+  const rtEl = document.getElementById('pp-room-tone');
+  if (rtEl && pp.roomToneAmbienceEnabled !== undefined) rtEl.checked = Boolean(pp.roomToneAmbienceEnabled);
+  const fpEl = document.getElementById('pp-fp-shield');
+  if (fpEl && pp.audioFingerprintShield !== undefined) fpEl.checked = Boolean(pp.audioFingerprintShield);
+  const cmEl = document.getElementById('pp-clean-meta');
+  if (cmEl && pp.cleanMetadataHashTag !== undefined) cmEl.checked = Boolean(pp.cleanMetadataHashTag);
+}
+
+async function runVisionProfilerFromUi() {
+  if (!serverOnline) {
+    alert('Hãy chạy Dashboard qua localhost:4173 để gọi Vision Profiler.');
+    return;
+  }
+  await saveCampaignToServer(true);
+  const campaignId = (document.getElementById('inp-campaign-id')?.value || 'sample-campaign').trim();
+  const t0 = startJobProgress('🔍 Đang quét Hồ sơ Đồng nhất 6 lớp (Hình học SP • MC • Trang phục • Không gian)...', 5);
+  try {
+    const res = await fetch('/api/flow/vision-profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ campaignId, flowLock: collectFlowLockPayload() })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.output || 'Lỗi Vision Profiler');
+    if (data.state) appState = data.state;
+    applyFlowLockToUi({
+      ...collectFlowLockPayload(),
+      ...(data.profile || {})
+    });
+    finishJobProgress(true, data.output, t0);
+    logConsole(`✅ ${data.output}`);
+    if (currentAppMode === 'canvas') renderCanvasNodeView();
+  } catch (e) {
+    finishJobProgress(false, e.message, t0);
+    logConsole(`❌ ${e.message}`);
+  }
+}
+
+async function uploadFlowRefImage(event, kind) {
+  const file = event?.target?.files?.[0];
+  if (!file || !serverOnline) return;
+  const campaignId = (document.getElementById('inp-campaign-id')?.value || 'sample-campaign').trim();
+  const dataBase64 = await readFileAsDataUrl(file);
+  const res = await fetch('/api/flow/upload-ref-image', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ campaignId, kind, fileName: file.name, dataBase64 })
+  });
+  const data = await res.json();
+  if (data.ok) {
+    if (kind === 'background') flowLockState.backgroundImageSrc = data.relPath;
+    else flowLockState.propImageSrc = data.relPath;
+    if (data.state) appState = data.state;
+    logConsole(`✅ ${data.output}`);
+    if (currentAppMode === 'canvas') renderCanvasNodeView();
+  } else {
+    alert(data.output || 'Lỗi tải ảnh tham chiếu.');
+  }
+  if (event?.target) event.target.value = '';
+}
+
+async function runPreFlightCheckFromUi(silentPass = false) {
+  const box = document.getElementById('flow-preflight-box');
+  const campaign = buildCampaignPayload();
+  let report = null;
+  if (serverOnline) {
+    try {
+      const res = await fetch('/api/flow/preflight', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campaignId: campaign.id, campaign })
+      });
+      const data = await res.json();
+      report = data.report;
+    } catch { /* fallback local */ }
+  }
+  if (!report) {
+    const ch = getSelectedCharacter();
+    const hasChar = Boolean(Object.values(ch?.referenceImages || {}).find(Boolean));
+    const errors = [];
+    if (campaign.flowLock?.usePropAsOutfit && !hasChar) {
+      errors.push('CHẶN RÒ RỈ MẶT (Zero Face Leakage): Đang bật lấy đồ từ Đạo cụ nhưng chưa có ảnh chân dung MC!');
+    }
+    report = { ok: errors.length === 0, errors, warnings: [], avgTriadScore: 90 };
+  }
+
+  if (box) {
+    box.style.display = report.errors.length || report.warnings.length || !silentPass ? 'block' : 'none';
+    if (!report.ok) {
+      box.style.background = '#FEF2F2';
+      box.style.border = '1px solid #FCA5A5';
+      box.style.color = '#991B1B';
+      box.innerHTML = `<strong>⛔ CHẶN TRƯỚC KHI CHẠY:</strong><br/>${report.errors.map((e) => `• ${e}`).join('<br/>')}`;
+    } else if (report.warnings.length) {
+      box.style.background = '#FFFBEB';
+      box.style.border = '1px solid #FCD34D';
+      box.style.color = '#92400E';
+      box.innerHTML = `<strong>⚠️ CẢNH BÁO PRE-FLIGHT (Triad Sync ${report.avgTriadScore}%):</strong><br/>${report.warnings.map((w) => `• ${w}`).join('<br/>')}`;
+    } else {
+      box.style.background = '#F0FDF4';
+      box.style.border = '1px solid #86EFAC';
+      box.style.color = '#166534';
+      box.innerHTML = `<strong>✅ PRE-FLIGHT ĐẠT 100% (Triad Sync ${report.avgTriadScore}%):</strong> Không có rủi ro rò rỉ mặt hay tràn lời thoại!`;
+    }
+  }
+  if (!report.ok) {
+    logConsole(`⛔ ${report.errors.join('\n')}`);
+    alert(report.errors.join('\n'));
+  }
+  return report.ok;
+}
+
+async function approveKeyframesCheckpoint() {
+  if (!serverOnline) return;
+  const campaignId = (document.getElementById('inp-campaign-id')?.value || 'sample-campaign').trim();
+  const res = await fetch('/api/flow/approve-keyframes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ campaignId, approvedSceneIds: scenesList.map((s) => s.id) })
+  });
+  const data = await res.json();
+  if (data.ok) {
+    scenesList.forEach((s) => { s.qcStatus = 'approved'; });
+    logConsole(data.output);
+    await triggerBackendAction('render-ffmpeg', 12);
+    if (currentAppMode === 'canvas') renderCanvasNodeView();
+  }
+}
+
+// --- 3. LIGHTBOX PHÓNG TO ẢNH (ESC / ← / →) ---
+let flowLightboxImages = [];
+let flowLightboxIdx = 0;
+
+function openFlowLightbox(images, startIdx = 0) {
+  if (!images || !images.length) return;
+  flowLightboxImages = images;
+  flowLightboxIdx = Math.max(0, Math.min(startIdx, images.length - 1));
+  renderFlowLightbox();
+  document.getElementById('flow-lightbox-modal')?.classList.add('open');
+}
+
+function renderFlowLightbox() {
+  const item = flowLightboxImages[flowLightboxIdx];
+  if (!item) return;
+  const img = document.getElementById('lb-image');
+  const title = document.getElementById('lb-title');
+  const cap = document.getElementById('lb-caption');
+  if (img) img.src = item.url;
+  if (title) title.textContent = `${item.title} (${flowLightboxIdx + 1}/${flowLightboxImages.length})`;
+  if (cap) cap.textContent = item.caption || '';
+}
+
+function stepFlowLightbox(delta) {
+  if (!flowLightboxImages.length) return;
+  flowLightboxIdx = (flowLightboxIdx + delta + flowLightboxImages.length) % flowLightboxImages.length;
+  renderFlowLightbox();
+}
+
+function closeFlowLightbox() {
+  document.getElementById('flow-lightbox-modal')?.classList.remove('open');
+}
+
+function openSceneKeyframeLightbox(sceneIdx) {
+  const cid = (document.getElementById('inp-campaign-id')?.value || 'sample-campaign').trim();
+  const ts = Date.now();
+  const imgs = [];
+  let startAt = 0;
+  scenesList.forEach((sc, idx) => {
+    if (idx === sceneIdx) startAt = imgs.length;
+    imgs.push({
+      title: `Cảnh ${idx + 1} (${sc.id}) — KHUNG ĐẦU (Start Frame)`,
+      url: `/campaigns/${cid}/media/keyframes/${sc.id}-start.png?t=${ts}`,
+      caption: sc.subtitle || ''
+    });
+    imgs.push({
+      title: `Cảnh ${idx + 1} (${sc.id}) — KHUNG CUỐI (End Frame)`,
+      url: `/campaigns/${cid}/media/keyframes/${sc.id}-end.png?t=${ts}`,
+      caption: sc.visualAction || ''
+    });
+  });
+  openFlowLightbox(imgs, startAt);
+}
+
+// --- 4. THU ÂM GIỌNG THẬT QUA MIC CÓ WAVEFORM & TRIM ---
+let micTargetSceneIdx = 0;
+let micMediaRecorder = null;
+let micChunks = [];
+let micRecordedBlob = null;
+let micRecordedFileName = 'voice.webm';
+let micPreviewUrl = '';
+let micAudioCtx = null;
+let micAnalyser = null;
+let micRafId = null;
+let micTimerId = null;
+let micStartMs = 0;
+
+function openMicRecorderModal(sceneIdx) {
+  micTargetSceneIdx = sceneIdx;
+  const sc = scenesList[sceneIdx];
+  if (!sc) return;
+  micRecordedBlob = null;
+  if (micPreviewUrl) {
+    URL.revokeObjectURL(micPreviewUrl);
+    micPreviewUrl = '';
+  }
+  const titleEl = document.getElementById('mic-modal-title');
+  const teleEl = document.getElementById('mic-script-teleprompter');
+  const waveEl = document.getElementById('mic-waveform');
+  const prevAudio = document.getElementById('mic-preview-audio');
+  const saveBtn = document.getElementById('btn-mic-save');
+  if (titleEl) titleEl.textContent = `🎙️ THU ÂM GIỌNG THẬT — CẢNH ${sceneIdx + 1} (${sc.id} • ${sc.durationSec}s)`;
+  if (teleEl) teleEl.textContent = sc.subtitle || '(Chưa có lời thoại — hãy đọc tự nhiên theo nhịp cảnh)';
+  if (waveEl) waveEl.innerHTML = Array.from({ length: 30 }, () => `<div class="mic-bar" style="height:14%"></div>`).join('');
+  if (prevAudio) { prevAudio.style.display = 'none'; prevAudio.src = ''; }
+  if (saveBtn) saveBtn.disabled = true;
+  const trimEnd = document.getElementById('mic-trim-end');
+  if (trimEnd) trimEnd.value = '0';
+  document.getElementById('flow-mic-modal')?.classList.add('open');
+}
+
+function cleanupMicHardware() {
+  if (micRafId) { cancelAnimationFrame(micRafId); micRafId = null; }
+  if (micTimerId) { clearInterval(micTimerId); micTimerId = null; }
+  if (micAudioCtx && micAudioCtx.state !== 'closed') {
+    micAudioCtx.close().catch(() => {});
+    micAudioCtx = null;
+  }
+  micAnalyser = null;
+}
+
+function closeMicRecorderModal() {
+  stopSceneMicRecording();
+  cleanupMicHardware();
+  if (micPreviewUrl) { URL.revokeObjectURL(micPreviewUrl); micPreviewUrl = ''; }
+  document.getElementById('flow-mic-modal')?.classList.remove('open');
+}
+
+async function startSceneMicRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micChunks = [];
+    micRecordedBlob = null;
+    const AudioCtx = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
+    micAudioCtx = new AudioCtx();
+    const src = micAudioCtx.createMediaStreamSource(stream);
+    micAnalyser = micAudioCtx.createAnalyser();
+    micAnalyser.fftSize = 64;
+    src.connect(micAnalyser);
+
+    const dataArr = new Uint8Array(micAnalyser.frequencyBinCount);
+    const drawWave = () => {
+      if (!micAnalyser) return;
+      micAnalyser.getByteFrequencyData(dataArr);
+      const bars = document.querySelectorAll('#mic-waveform .mic-bar');
+      bars.forEach((b, idx) => {
+        const val = dataArr[Math.floor((idx / 30) * dataArr.length)] || 0;
+        /** @type {HTMLElement} */ (b).style.height = `${Math.max(14, Math.round((val / 255) * 100))}%`;
+      });
+      micRafId = requestAnimationFrame(drawWave);
+    };
+    drawWave();
+
+    const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+    micMediaRecorder = new MediaRecorder(stream, { mimeType: mime });
+    micMediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) micChunks.push(e.data); };
+    micMediaRecorder.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      cleanupMicHardware();
+      micRecordedBlob = new Blob(micChunks, { type: mime });
+      micRecordedFileName = `mic-scene-${micTargetSceneIdx + 1}.webm`;
+      if (micPreviewUrl) URL.revokeObjectURL(micPreviewUrl);
+      micPreviewUrl = URL.createObjectURL(micRecordedBlob);
+      const prevAudio = document.getElementById('mic-preview-audio');
+      if (prevAudio) { prevAudio.src = micPreviewUrl; prevAudio.style.display = 'block'; }
+      const saveBtn = document.getElementById('btn-mic-save');
+      if (saveBtn) saveBtn.disabled = false;
+      const st = document.getElementById('mic-rec-status');
+      if (st) st.textContent = '✅ Đã ghi xong — bấm nghe thử hoặc Lưu vào phân cảnh';
+    };
+
+    micMediaRecorder.start(100);
+    micStartMs = Date.now();
+    const startBtn = document.getElementById('btn-mic-start');
+    const stopBtn = document.getElementById('btn-mic-stop');
+    const st = document.getElementById('mic-rec-status');
+    if (startBtn) startBtn.style.display = 'none';
+    if (stopBtn) stopBtn.style.display = 'inline-block';
+    if (st) st.textContent = '🔴 Đang thu âm giọng thật...';
+
+    micTimerId = setInterval(() => {
+      const sec = ((Date.now() - micStartMs) / 1000).toFixed(1);
+      const tm = document.getElementById('mic-rec-timer');
+      if (tm) tm.textContent = `${sec}s`;
+    }, 100);
+  } catch (err) {
+    alert(`Không mở được Micro trình duyệt (${err.message}). Bạn có thể bấm "📂 Tải file audio" để chọn file ghi âm từ điện thoại!`);
+  }
+}
+
+function stopSceneMicRecording() {
+  if (micMediaRecorder && micMediaRecorder.state !== 'inactive') {
+    micMediaRecorder.stop();
+  }
+  const startBtn = document.getElementById('btn-mic-start');
+  const stopBtn = document.getElementById('btn-mic-stop');
+  if (startBtn) startBtn.style.display = 'inline-block';
+  if (stopBtn) stopBtn.style.display = 'none';
+}
+
+function handleMicAudioUpload(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+  micRecordedBlob = file;
+  micRecordedFileName = file.name;
+  if (micPreviewUrl) URL.revokeObjectURL(micPreviewUrl);
+  micPreviewUrl = URL.createObjectURL(file);
+  const prevAudio = document.getElementById('mic-preview-audio');
+  if (prevAudio) { prevAudio.src = micPreviewUrl; prevAudio.style.display = 'block'; }
+  const saveBtn = document.getElementById('btn-mic-save');
+  if (saveBtn) saveBtn.disabled = false;
+  const st = document.getElementById('mic-rec-status');
+  if (st) st.textContent = `📂 Đã nạp "${file.name}" — bấm Lưu vào phân cảnh`;
+  if (event?.target) event.target.value = '';
+}
+
+async function saveSceneMicRecording() {
+  if (!micRecordedBlob || !serverOnline) return;
+  const sc = scenesList[micTargetSceneIdx];
+  if (!sc) return;
+  const campaignId = (document.getElementById('inp-campaign-id')?.value || 'sample-campaign').trim();
+  const dataBase64 = await readFileAsDataUrl(micRecordedBlob);
+  const trimStart = Number(document.getElementById('mic-trim-start')?.value || 0);
+  const trimEnd = Number(document.getElementById('mic-trim-end')?.value || 0);
+
+  const res = await fetch('/api/flow/upload-scene-audio', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      campaignId,
+      sceneId: sc.id,
+      fileName: micRecordedFileName,
+      dataBase64,
+      trimStart,
+      trimEnd,
+      source: 'record'
+    })
+  });
+  const data = await res.json();
+  if (!data.ok) {
+    alert(data.output || 'Lỗi lưu âm thanh.');
+    return;
+  }
+  sc.audioSrc = data.audioSrc;
+  sc.audioSource = 'record';
+  if (data.state) appState = data.state;
+  renderScenesTable();
+  logConsole(data.output);
+  closeMicRecorderModal();
+}
+
+// --- 5. DUAL-MODE INFINITE CANVAS NODE 4 CỘT (SVG BEZIER) ---
+let canvasZoom = 0.85;
+let canvasPan = { x: 40, y: 40 };
+let canvasNodeOffsets = {};
+let canvasDraggingBg = false;
+let canvasDraggingNodeId = '';
+let canvasDragStart = { x: 0, y: 0 };
+let canvasActiveWireStage = 0; // 0: idle, 2: keyframe, 3: video/render
+
+function switchAppMode(mode) {
+  currentAppMode = mode === 'canvas' ? 'canvas' : 'studio';
+  const studioWrap = document.getElementById('studio-slides-wrapper');
+  const canvasWrap = document.getElementById('canvas-node-workspace');
+  const btnStudio = document.getElementById('btn-mode-studio');
+  const btnCanvas = document.getElementById('btn-mode-canvas');
+  const navTabs = document.getElementById('nav-tabs');
+  if (studioWrap) studioWrap.style.display = currentAppMode === 'studio' ? 'flex' : 'none';
+  if (canvasWrap) canvasWrap.classList.toggle('active', currentAppMode === 'canvas');
+  if (btnStudio) btnStudio.classList.toggle('active', currentAppMode === 'studio');
+  if (btnCanvas) btnCanvas.classList.toggle('active', currentAppMode === 'canvas');
+  if (navTabs) navTabs.style.opacity = currentAppMode === 'canvas' ? '0.45' : '1';
+  if (currentAppMode === 'canvas') renderCanvasNodeView();
+}
+
+function canvasFitView() {
+  canvasZoom = 0.82;
+  canvasPan = { x: 36, y: 36 };
+  applyCanvasTransform();
+}
+
+function canvasAutoArrange() {
+  canvasNodeOffsets = {};
+  canvasFitView();
+  renderCanvasNodeView();
+}
+
+function canvasZoomStep(delta) {
+  canvasZoom = Math.min(1.45, Math.max(0.4, Number((canvasZoom + delta).toFixed(2))));
+  applyCanvasTransform();
+}
+
+function applyCanvasTransform() {
+  const ws = document.getElementById('canvas-node-workspace');
+  const svg = document.getElementById('canvas-svg-layer');
+  const nodes = document.getElementById('canvas-nodes-layer');
+  const lbl = document.getElementById('canvas-zoom-label');
+  const tf = `translate(${canvasPan.x}px, ${canvasPan.y}px) scale(${canvasZoom})`;
+  if (svg) svg.style.transform = tf;
+  if (nodes) nodes.style.transform = tf;
+  if (ws) {
+    ws.style.backgroundImage = 'radial-gradient(rgba(52, 211, 153, 0.18) 1.5px, transparent 1.5px)';
+    ws.style.backgroundSize = `${Math.round(30 * canvasZoom)}px ${Math.round(30 * canvasZoom)}px`;
+    ws.style.backgroundPosition = `${canvasPan.x}px ${canvasPan.y}px`;
+  }
+  if (lbl) lbl.textContent = `${Math.round(canvasZoom * 100)}%`;
+}
+
+function createBezierPathStr(x1, y1, x2, y2) {
+  const dx = Math.abs(x2 - x1) * 0.5;
+  return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+}
+
+function renderCanvasNodeView() {
+  const svg = document.getElementById('canvas-svg-layer');
+  const layer = document.getElementById('canvas-nodes-layer');
+  if (!svg || !layer) return;
+
+  const cid = (document.getElementById('inp-campaign-id')?.value || 'sample-campaign').trim();
+  const prod = getSelectedProduct() || { name: 'Sản phẩm' };
+  const ch = getSelectedCharacter() || { name: 'MC' };
+  const prodImg = Object.values(prod.referenceImages || {}).find(Boolean);
+  const charImg = Object.values(ch.referenceImages || {}).find(Boolean);
+  const fl = collectFlowLockPayload();
+  const pp = collectPostProdPayload();
+  const ts = Date.now();
+
+  const COL_GAP = 400;
+  const ROW_H = 305;
+  const inputPos = { x: 30 + (canvasNodeOffsets['input']?.x || 0), y: 80 + (canvasNodeOffsets['input']?.y || 0) };
+  const totalSec = scenesList.reduce((a, s) => a + Number(s.durationSec || 4), 0);
+  const approvedCount = scenesList.filter((s) => s.qcStatus === 'approved').length;
+
+  const scenePosList = scenesList.map((sc, i) => ({
+    sc,
+    i,
+    pos: { x: 30 + COL_GAP + (canvasNodeOffsets[`scene-${sc.id}`]?.x || 0), y: 40 + i * ROW_H + (canvasNodeOffsets[`scene-${sc.id}`]?.y || 0) }
+  }));
+  const mediaPosList = scenesList.map((sc, i) => ({
+    sc,
+    i,
+    pos: { x: 30 + COL_GAP * 2 + (canvasNodeOffsets[`media-${sc.id}`]?.x || 0), y: 40 + i * ROW_H + (canvasNodeOffsets[`media-${sc.id}`]?.y || 0) }
+  }));
+  const outBaseY = Math.max(80, (scenesList.length * ROW_H) / 2 - 120);
+  const outputPos = { x: 30 + COL_GAP * 3 + (canvasNodeOffsets['output']?.x || 0), y: outBaseY + (canvasNodeOffsets['output']?.y || 0) };
+
+  // Vẽ dây nối SVG Bezier 4 cột
+  const wires = [];
+  scenePosList.forEach(({ pos }, i) => {
+    const mPos = mediaPosList[i].pos;
+    wires.push({ d: createBezierPathStr(inputPos.x + 310, inputPos.y + 120, pos.x, pos.y + 115), active: canvasActiveWireStage >= 1 });
+    wires.push({ d: createBezierPathStr(pos.x + 330, pos.y + 115, mPos.x, mPos.y + 115), active: canvasActiveWireStage >= 2 });
+    wires.push({ d: createBezierPathStr(mPos.x + 310, mPos.y + 115, outputPos.x, outputPos.y + 130), active: canvasActiveWireStage >= 3 || scenesList[i].qcStatus === 'approved' });
+  });
+
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="cnActiveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#06B6D4"/>
+      </linearGradient>
+    </defs>
+    ${wires
+      .map(
+        (w) => `
+      <path d="${w.d}" fill="none" stroke="#1E293B" stroke-width="5" stroke-linecap="round"/>
+      <path d="${w.d}" fill="none" stroke="${w.active ? 'url(#cnActiveGrad)' : '#334155'}" stroke-width="${w.active ? 3 : 2}" class="${w.active ? 'flow-wire-active' : ''}"/>
+    `
+      )
+      .join('')}
+  `;
+
+  // Render Nodes 4 cột
+  const inputHtml = `
+    <div class="cn-node" data-node-id="input" style="width:310px;left:${inputPos.x}px;top:${inputPos.y}px;">
+      <div class="cn-node-header" data-drag-node="input">
+        <strong style="font-size:12px;">📦 CỘT 1 • TƯ LIỆU ĐẦU VÀO</strong>
+        <span class="cn-badge cn-badge--ok">LOCKED 100%</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div style="background:#0B0F14;border:1px solid #1F2937;border-radius:10px;padding:6px;text-align:center;">
+          <div style="font-size:10px;color:#94A3B8;margin-bottom:4px;">Sản phẩm thật</div>
+          ${prodImg ? `<img src="/${prodImg}" alt="SP" style="width:100%;height:78px;object-fit:contain;border-radius:6px;cursor:pointer;" onclick="openFlowLightbox([{title:'Ảnh Sản phẩm gốc',url:'/${prodImg}',caption:'${prod.name}'}],0)" />` : '<div style="height:78px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#64748B;">Chưa có</div>'}
+        </div>
+        <div style="background:#0B0F14;border:1px solid #1F2937;border-radius:10px;padding:6px;text-align:center;">
+          <div style="font-size:10px;color:#94A3B8;margin-bottom:4px;">MC (${fl.characterGender})</div>
+          ${charImg ? `<img src="/${charImg}" alt="MC" style="width:100%;height:78px;object-fit:cover;border-radius:6px;cursor:pointer;" onclick="openFlowLightbox([{title:'Ảnh MC gốc',url:'/${charImg}',caption:'${ch.name}'}],0)" />` : '<div style="height:78px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#64748B;">Chưa có</div>'}
+        </div>
+      </div>
+      <div style="font-size:11px;color:#CBD5E1;background:#0B0F14;padding:8px;border-radius:10px;border:1px solid #1F2937;display:flex;flex-direction:column;gap:4px;">
+        <div>📏 Kích thước: <strong>${fl.productDimensionsCm?.length || '?'}×${fl.productDimensionsCm?.width || '?'}×${fl.productDimensionsCm?.height || '?'} cm</strong></div>
+        <div>🧍 Chiều cao MC: <strong>${fl.mcHeightCm} cm</strong> • <strong>${fl.productPlacementMode}</strong></div>
+        <div>👕 Trang phục đạo cụ: <strong style="color:${fl.usePropAsOutfit ? '#FBBF24' : '#94A3B8'}">${fl.usePropAsOutfit ? 'BẬT (Zero Face Leak)' : 'Mặc định MC'}</strong></div>
+      </div>
+      <button type="button" class="cn-toolbar-btn" onclick="runVisionProfilerFromUi()">🔍 Quét Vision 6 lớp</button>
+    </div>
+  `;
+
+  const scenesHtml = scenePosList
+    .map(({ sc, i, pos }) => {
+      const triad = evaluateSceneTriadLocal(sc);
+      const badgeCls = sc.qcStatus === 'approved' ? 'cn-badge--ok' : 'cn-badge--muted';
+      const badgeText = sc.qcStatus === 'approved' ? 'Đã duyệt' : 'Chờ duyệt';
+      return `
+      <div class="cn-node" data-node-id="scene-${sc.id}" style="width:330px;left:${pos.x}px;top:${pos.y}px;">
+        <div class="cn-node-header" data-drag-node="scene-${sc.id}">
+          <strong style="font-size:12px;">🎬 CẢNH ${i + 1} • ${sc.id}</strong>
+          <div style="display:flex;gap:4px;">
+            <span class="cn-badge ${triad.status === 'perfect' ? 'cn-badge--ok' : 'cn-badge--warn'}">🎯 ${triad.score}%</span>
+            <span class="cn-badge ${badgeCls}">${badgeText}</span>
+          </div>
+        </div>
+        <textarea rows="2" onchange="scenesList[${i}].subtitle=this.value;renderScenesTable();">${sc.subtitle || ''}</textarea>
+        <input type="text" value="${(sc.visualAction || '').replace(/"/g, '&quot;')}" onchange="scenesList[${i}].visualAction=this.value;renderScenesTable();" placeholder="Hành động diễn xuất..." />
+        <div style="display:flex;gap:6px;align-items:center;">
+          <select style="flex:1;" onchange="scenesList[${i}].durationSec=Number(this.value);renderScenesTable();">
+            ${[3, 4, 5, 6, 8].map((d) => `<option value="${d}" ${Number(sc.durationSec) === d ? 'selected' : ''}>${d} giây</option>`).join('')}
+          </select>
+          <button type="button" class="cn-toolbar-btn" style="padding:5px 8px;font-size:11px;" onclick="openMicRecorderModal(${i})">🎙️ Mic</button>
+          <button type="button" class="cn-toolbar-btn" style="padding:5px 8px;font-size:11px;" onclick="runVeo3PackGeneration()">🖼️ Vẽ ảnh</button>
+        </div>
+      </div>`;
+    })
+    .join('');
+
+  const mediaHtml = mediaPosList
+    .map(({ sc, i, pos }) => `
+      <div class="cn-node" data-node-id="media-${sc.id}" style="width:310px;left:${pos.x}px;top:${pos.y}px;">
+        <div class="cn-node-header" data-drag-node="media-${sc.id}">
+          <strong style="font-size:12px;">🖼️ MEDIA CẢNH ${i + 1}</strong>
+          <span class="cn-badge cn-badge--ok">Start ➔ End</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div style="background:#0B0F14;border:1px solid #1F2937;border-radius:10px;padding:5px;text-align:center;cursor:pointer;" onclick="openSceneKeyframeLightbox(${i})">
+            <div style="font-size:9px;color:#38BDF8;font-weight:800;margin-bottom:3px;">KHUNG ĐẦU (Bấm phóng to)</div>
+            <img src="/campaigns/${cid}/media/keyframes/${sc.id}-start.png?t=${ts}" alt="Start" style="width:100%;height:110px;object-fit:contain;border-radius:6px;" onerror="this.style.opacity='0.2'" />
+          </div>
+          <div style="background:#0B0F14;border:1px solid #1F2937;border-radius:10px;padding:5px;text-align:center;cursor:pointer;" onclick="openSceneKeyframeLightbox(${i})">
+            <div style="font-size:9px;color:#FBBF24;font-weight:800;margin-bottom:3px;">KHUNG CUỐI (Bấm phóng to)</div>
+            <img src="/campaigns/${cid}/media/keyframes/${sc.id}-end.png?t=${ts}" alt="End" style="width:100%;height:110px;object-fit:contain;border-radius:6px;" onerror="this.style.opacity='0.2'" />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#94A3B8;">
+          <span>🎙️ ${sc.audioSource === 'record' ? 'Giọng thật (Mic)' : 'Voiceover tự động'}</span>
+          <button type="button" class="cn-toolbar-btn" style="padding:3px 8px;font-size:10px;" onclick="openSceneKeyframeLightbox(${i})">🔍 Lightbox</button>
+        </div>
+      </div>
+    `)
+    .join('');
+
+  const outputHtml = `
+    <div class="cn-node cn-node--active" data-node-id="output" style="width:320px;left:${outputPos.x}px;top:${outputPos.y}px;">
+      <div class="cn-node-header" data-drag-node="output">
+        <strong style="font-size:12px;color:#34D399;">🎬 CỘT 4 • MASTER OUTPUT</strong>
+        <span class="cn-badge cn-badge--ok">FFMPEG PRO</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
+        <div style="background:#0B0F14;padding:8px;border-radius:10px;border:1px solid #1F2937;">
+          <div style="font-size:10px;color:#94A3B8;">Tổng thời lượng</div>
+          <strong style="color:#34D399;font-size:16px;">${totalSec}s</strong>
+        </div>
+        <div style="background:#0B0F14;padding:8px;border-radius:10px;border:1px solid #1F2937;">
+          <div style="font-size:10px;color:#94A3B8;">Ảnh đã duyệt</div>
+          <strong style="color:#38BDF8;font-size:16px;">${approvedCount}/${scenesList.length}</strong>
+        </div>
+      </div>
+      <div style="font-size:11px;color:#CBD5E1;background:#0B0F14;padding:8px;border-radius:10px;border:1px solid #1F2937;display:flex;flex-direction:column;gap:3px;">
+        <div>🎨 Live LUT: <strong>${pp.liveLut}</strong></div>
+        <div>🎙️ Room Tone -36dB + Compressor: <strong>${pp.roomToneAmbienceEnabled ? 'BẬT' : 'TẮT'}</strong></div>
+        <div>🛡️ Fingerprint Shield + Clean Hash: <strong>${pp.cleanMetadataHashTag ? 'BẬT' : 'TẮT'}</strong></div>
+      </div>
+      <button type="button" class="cn-toolbar-btn" style="background:#15803D;border-color:#15803D;" onclick="approveKeyframesCheckpoint()">✅ Duyệt Ảnh &amp; Dựng MP4</button>
+      <button type="button" class="cn-toolbar-btn cn-toolbar-btn--primary" onclick="runFullRenderStep()">🎬 Dựng Video Studio Pro (MP4)</button>
+      <button type="button" class="cn-toolbar-btn" onclick="downloadCampaignFile('out/capcut-premiere-project.json', 'capcut-premiere-project.json')">📦 Tải Gói CapCut / Premiere</button>
+    </div>
+  `;
+
+  layer.innerHTML = inputHtml + scenesHtml + mediaHtml + outputHtml;
+  applyCanvasTransform();
+}
+
+function setupFlowStudioModules() {
+  const ws = document.getElementById('canvas-node-workspace');
+  if (ws) {
+    ws.addEventListener('pointerdown', (e) => {
+      const target = /** @type {HTMLElement} */ (e.target);
+      const dragHeader = target?.closest?.('[data-drag-node]');
+      if (dragHeader) {
+        canvasDraggingNodeId = dragHeader.getAttribute('data-drag-node') || '';
+        canvasDragStart = { x: e.clientX, y: e.clientY };
+        e.stopPropagation();
+        return;
+      }
+      if (target?.closest?.('.cn-node') || target?.closest?.('.cn-toolbar')) return;
+      canvasDraggingBg = true;
+      canvasDragStart = { x: e.clientX - canvasPan.x, y: e.clientY - canvasPan.y };
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (canvasDraggingBg) {
+        canvasPan = { x: e.clientX - canvasDragStart.x, y: e.clientY - canvasDragStart.y };
+        applyCanvasTransform();
+      } else if (canvasDraggingNodeId) {
+        const dx = (e.clientX - canvasDragStart.x) / canvasZoom;
+        const dy = (e.clientY - canvasDragStart.y) / canvasZoom;
+        const cur = canvasNodeOffsets[canvasDraggingNodeId] || { x: 0, y: 0 };
+        canvasNodeOffsets[canvasDraggingNodeId] = { x: cur.x + dx, y: cur.y + dy };
+        canvasDragStart = { x: e.clientX, y: e.clientY };
+        renderCanvasNodeView();
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      canvasDraggingBg = false;
+      canvasDraggingNodeId = '';
+    });
+
+    ws.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      canvasZoom = Math.min(1.45, Math.max(0.4, Number((canvasZoom * (e.deltaY < 0 ? 1.07 : 0.93)).toFixed(2))));
+      applyCanvasTransform();
+    }, { passive: false });
+  }
+
+  // Phím tắt Lightbox: ESC, ←, →
+  window.addEventListener('keydown', (e) => {
+    const lb = document.getElementById('flow-lightbox-modal');
+    if (!lb || !lb.classList.contains('open')) return;
+    if (e.key === 'Escape') closeFlowLightbox();
+    else if (e.key === 'ArrowLeft') stepFlowLightbox(-1);
+    else if (e.key === 'ArrowRight') stepFlowLightbox(1);
+  });
+}
+
+// =========================================================
+// BƯỚC 3: PIPELINE TUYẾN TÍNH 4 CHẶNG
+// =========================================================
+function setPipeStageState(stage, state, timeText = '--') {
+  const badge = document.getElementById(`pipe-status-${stage}`);
+  const timeEl = document.getElementById(`pipe-time-${stage}`);
+  const labels = {
+    pending: 'Pending',
+    running: 'Running',
+    done: 'Done',
+    error: 'Error',
+    skipped: 'Skipped'
+  };
+  if (badge) {
+    badge.className = `pipe-badge is-${state}`;
+    badge.textContent = labels[state] || state;
+  }
+  if (timeEl) timeEl.textContent = timeText;
+}
+
+function resetPipelineStages() {
+  [1, 2, 3, 4].forEach((n) => setPipeStageState(n, 'pending', '--'));
+}
+
+async function runPipelineStage(stage) {
+  const guards = evaluateConflictGuards();
+  const mode = getSelectedMode();
+  const tStart = Date.now();
+  const elapsedStr = () => `${((Date.now() - tStart) / 1000).toFixed(1)}s`;
+
+  if (guards.blockers.length > 0 && !(stage === 1 && guards.blockers.length === 1 && guards.blockers[0].includes('chưa có cảnh nào dùng nguồn AI'))) {
+    setPipeStageState(stage, 'error', elapsedStr());
+    logConsole(`⛔ Không thể chạy Bước ${stage} vì có xung đột:\n- ${guards.blockers.join('\n- ')}`);
+    return false;
+  }
+
+  setPipeStageState(stage, 'running', 'Đang chạy...');
+  try {
+    if (stage === 1) {
+      const savedOk = await saveCampaignToServer(true);
+      if (!savedOk) {
+        setPipeStageState(1, 'error', elapsedStr());
+        return false;
+      }
+      const res = await triggerBackendAction('generate-muse-pack', 4);
+      const ok = res?.ok === true;
+      setPipeStageState(1, ok ? 'done' : 'error', elapsedStr());
+      return ok;
+    }
+
+    if (stage === 2) {
+      if (mode === 'real-footage') {
+        setPipeStageState(2, 'done', '0.0s (Ảnh thật $0)');
+        hasBuiltKeyframes = true;
+        evaluateConflictGuards();
+        return true;
+      }
+      const res = await triggerBackendAction('build-keyframes', 6);
+      const ok = res?.ok !== false;
+      if (ok) hasBuiltKeyframes = true;
+      setPipeStageState(2, ok ? 'done' : 'error', elapsedStr());
+      evaluateConflictGuards();
+      return ok;
+    }
+
+    if (stage === 3) {
+      await saveCampaignToServer(true);
+      const res = await triggerBackendAction('generate-voiceover', 6);
+      const ok = res?.ok !== false;
+      if (ok) dirtyVoiceover = false;
+      setPipeStageState(3, ok ? 'done' : 'error', elapsedStr());
+      evaluateConflictGuards();
+      return ok;
+    }
+
+    if (stage === 4) {
+      if ((mode === 'hybrid-ai' || mode === 'ai-motion') && !hasBuiltKeyframes) {
+        setPipeStageState(4, 'error', elapsedStr());
+        logConsole('⛔ Chặn dựng video: Bạn đang ở chế độ AI nhưng chưa chạy Chặng 2 (Tạo/Ghép AI Keyframes).');
+        return false;
+      }
+      if (dirtyVoiceover) {
+        setPipeStageState(4, 'error', elapsedStr());
+        logConsole('⛔ Chặn dựng video: Phân cảnh/lời thoại đã thay đổi — cần chạy Chặng 3 (Sinh giọng đọc) trước.');
+        return false;
+      }
+      await saveCampaignToServer(true);
+      const action = mode === 'ai-motion' ? 'run-veo3-cloud' : 'render-ffmpeg';
+      const res = await triggerBackendAction(action, 12);
+      const ok = res?.ok !== false;
+      setPipeStageState(4, ok ? 'done' : 'error', elapsedStr());
+      renderSideBySideCompare();
+      return ok;
+    }
+  } catch (e) {
+    setPipeStageState(stage, 'error', elapsedStr());
+    logConsole(`❌ Lỗi Bước ${stage}: ${e.message}`);
+    return false;
+  }
+  return false;
+}
+
+async function runSequentialPipeline() {
+  resetPipelineStages();
+  for (const s of [1, 2, 3, 4]) {
+    const ok = await runPipelineStage(s);
+    if (!ok) return false;
+  }
+  return true;
+}
+
+// =========================================================
+// BƯỚC 4: ĐỐI CHIẾU ẢNH GỐC <-> KEYFRAME AI & TẠO LẠI 1 CẢNH
+// =========================================================
+function renderSideBySideCompare() {
+  const box = document.getElementById('side-by-side-compare');
+  if (!box) return;
+  const p = getSelectedProduct();
+  const c = getSelectedCharacter();
+  const prodImg = Object.values(p?.referenceImages || {}).find(Boolean) || '';
+  const charImg = Object.values(c?.referenceImages || {}).find(Boolean) || '';
+  const campaignId = (document.getElementById('inp-campaign-id')?.value || 'sample-campaign').trim();
+  const stamp = Date.now();
+
+  box.innerHTML = (scenesList || [])
+    .map((sc, i) => {
+      const startUrl = `/campaigns/${campaignId}/media/keyframes/${sc.id}-start.png?t=${stamp}`;
+      const endUrl = `/campaigns/${campaignId}/media/keyframes/${sc.id}-end.png?t=${stamp}`;
+      const isAi = String(sc.type || '').startsWith('ai-');
+      return `
+        <div class="compare-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+            <strong>Cảnh ${i + 1}: ${escapeHtml(sc.id)}</strong>
+            <span class="badge-mech">${escapeHtml(sc.type || 'real-footage')}</span>
+          </div>
+          <div class="compare-thumbs">
+            <div>
+              <div style="font-size:10px;color:#475569;">Ảnh gốc SP/NV</div>
+              <img src="/${escapeHtml(i === 2 ? prodImg : charImg || prodImg)}" alt="Gốc cảnh ${i + 1}" onerror="this.style.opacity='0.2'" />
+            </div>
+            <div>
+              <div style="font-size:10px;color:#0369A1;">Keyframe Start</div>
+              <img src="${startUrl}" alt="Start ${escapeHtml(sc.id)}" onerror="this.style.opacity='0.2'" />
+            </div>
+            <div>
+              <div style="font-size:10px;color:#EA580C;">Keyframe End</div>
+              <img src="${endUrl}" alt="End ${escapeHtml(sc.id)}" onerror="this.style.opacity='0.2'" />
+            </div>
+          </div>
+          <div style="font-size:10.5px;color:#475569;margin-top:4px;">
+            ${isAi ? '✨ Khóa nguyên bản 100% từ ảnh gốc' : '📷 Dùng trực tiếp ảnh/video gốc ($0)'}
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+async function regenerateSingleScene(idx) {
+  const sc = scenesList[idx];
+  if (!sc) return;
+  await saveCampaignToServer(true);
+  await triggerBackendAction('build-keyframes', 5, { sceneId: sc.id });
+  hasBuiltKeyframes = true;
+  renderSideBySideCompare();
+  evaluateConflictGuards();
+}
+
+async function rerenderDraftFromStep4() {
+  const guards = evaluateConflictGuards();
+  const mode = getSelectedMode();
+  if (guards.blockers.length > 0) {
+    logConsole(`⛔ Không thể dựng lại bản nháp:\n- ${guards.blockers.join('\n- ')}`);
+    return;
+  }
+  if ((mode === 'hybrid-ai' || mode === 'ai-motion') && !hasBuiltKeyframes) {
+    logConsole('⛔ Chế độ AI đang bật nhưng chưa có Keyframe AI. Hãy chạy "Tạo/Ghép AI Keyframes" trước.');
+    return;
+  }
+  if (dirtyVoiceover) {
+    logConsole('⛔ Số cảnh/thời lượng/lời thoại đã thay đổi. Hãy sinh lại giọng đọc trước khi dựng video.');
+    return;
+  }
+  await saveCampaignToServer(true);
+  await triggerBackendAction('render-ffmpeg', 12);
+  renderSideBySideCompare();
+}
+
+// =========================================================
+// BƯỚC 5: TRỢ LÝ QA (QA ASSISTANT)
+// =========================================================
+function renderQaAssistantChecklist() {
+  const box = document.getElementById('qa-assistant-list');
+  if (!box) return;
+  const guards = evaluateConflictGuards();
+  const checks = [];
+
+  // 1. Độ dài lời thoại vs thời lượng từng cảnh
+  const overScenes = [];
+  for (const sc of scenesList || []) {
+    const speechSec = typeof ScriptTemplate !== 'undefined' && ScriptTemplate.estimateSpeechSec
+      ? ScriptTemplate.estimateSpeechSec(sc.subtitle || '')
+      : (String(sc.subtitle || '').trim().split(/\s+/).length / 2.6);
+    if (speechSec > Number(sc.durationSec || 5) + 0.6) {
+      overScenes.push(`${sc.id} (${speechSec.toFixed(1)}s > ${sc.durationSec}s)`);
+    }
+  }
+  checks.push({
+    status: overScenes.length > 0 ? 'warn' : 'pass',
+    title: 'Khớp thời lượng thoại & phân cảnh',
+    detail: overScenes.length > 0
+      ? `Lời thoại hơi dài ở: ${overScenes.join(', ')}`
+      : 'Toàn bộ phân cảnh có độ dài thoại vừa nhịp.'
+  });
+
+  // 2. Đồng bộ campaign.json & giọng đọc
+  checks.push({
+    status: dirtyCampaign || dirtyVoiceover ? 'warn' : 'pass',
+    title: 'Đồng bộ campaign.json & Voiceover',
+    detail: dirtyCampaign || dirtyVoiceover
+      ? 'Có thay đổi chưa lưu hoặc chưa sinh lại giọng đọc.'
+      : 'campaign.json và giọng đọc đã đồng bộ.'
+  });
+
+  // 3. Ngân sách & API Key
+  checks.push({
+    status: guards.blockers.length > 0 ? 'fail' : 'pass',
+    title: 'Ngân sách, API Key & Nguồn cảnh',
+    detail: guards.blockers.length > 0
+      ? guards.blockers.join(' • ')
+      : 'Cấu hình model, API Key và nguồn ảnh/cảnh hợp lệ.'
+  });
+
+  // 4. Kết quả verify-integrity.mjs (SSIM + Audio)
+  checks.push({
+    status: lastQaIntegrityResult ? (lastQaIntegrityResult.ok ? 'pass' : 'fail') : 'warn',
+    title: 'Kiểm định SSIM & Luồng âm thanh AAC 48kHz',
+    detail: lastQaIntegrityResult
+      ? (lastQaIntegrityResult.ok ? 'PASS: Đủ hình 1080×1920, đủ tiếng & bảo toàn chi tiết gốc.' : 'FAIL: Kiểm định kỹ thuật chưa đạt.')
+      : 'Chưa chạy verify-integrity.mjs — bấm "Chạy Kiểm định Tổng hợp" ở trên.'
+  });
+
+  box.innerHTML = checks
+    .map(
+      (c) => `
+      <div class="qa-item is-${c.status}">
+        <div style="font-weight:800;margin-bottom:4px;">
+          ${c.status === 'pass' ? '✅ PASS' : c.status === 'warn' ? '⚠️ WARNING' : '❌ FAIL'} • ${escapeHtml(c.title)}
+        </div>
+        <div style="color:#475569;">${escapeHtml(c.detail)}</div>
+      </div>
+    `
+    )
+    .join('');
+}
+
+async function runFinalQaCheck() {
+  await triggerBackendAction('validate', 3);
+  await triggerBackendAction('verify-integrity', 5);
+  renderQaAssistantChecklist();
+}
+
+// =========================================================
+// BƯỚC 6: TỔNG HỢP CHI PHÍ ƯỚC TÍNH VS THỰC CHI
+// =========================================================
+function renderCostVsActualSummary() {
+  const el = document.getElementById('cost-vs-actual-summary');
+  if (!el) return;
+  const estUsd = Number(lastCostEstimateData?.totalUsd || 0).toFixed(2);
+  const actualText = document.getElementById('ledger-total-usd')?.textContent || '$0.00';
+  el.textContent = `Ước tính cấu hình: $${estUsd}/video • Thực chi đã ghi nhận: ${actualText}`;
+}

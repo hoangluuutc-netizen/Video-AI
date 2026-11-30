@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { ROOT, VERTICAL_FILTER, loadCatalog } from './lib/footage.mjs';
-import { inferMuseStyle, readJson } from './lib/prompt-builder.mjs';
+import { inferLiveLut, inferMuseStyle, readJson } from './lib/prompt-builder.mjs';
 import { generateCampaignVoiceover } from './generate-voiceover.mjs';
 import { detectVideoEncoder, execFfmpegAsync, runWithConcurrency, hasFfmpegFilter } from './lib/ffmpeg-encoder.mjs';
 import { getApprovalState } from './lib/kol-consent.mjs';
@@ -162,7 +163,9 @@ export async function renderSceneSegmentAsync(scene, idx, ctx, tmpDir) {
   const hasOwnAssets = Boolean(productImgAbs || charImgAbs);
   const fontEsc = toFfmpegFontPath();
   const { assFilter, draftFilter } = buildSceneOverlays(scene, idx, ctx, tmpDir, fontEsc);
-  const simpleVf = `${VERTICAL_FILTER}${assFilter}${draftFilter}`;
+  const liveLutObj = inferLiveLut(ctx.postProduction?.liveLut || 'none');
+  const lutFilter = liveLutObj.ffmpegFilter ? `,${liveLutObj.ffmpegFilter}` : '';
+  const simpleVf = `${VERTICAL_FILTER}${lutFilter}${assFilter}${draftFilter}`;
   const veoClipAbs = scene.videoSrc && fs.existsSync(path.join(campaignDir, scene.videoSrc))
     ? path.join(campaignDir, scene.videoSrc)
     : fs.existsSync(path.join(campaignDir, 'media', 'clips', `${scene.id}.mp4`))
@@ -227,10 +230,14 @@ export async function renderSceneSegmentAsync(scene, idx, ctx, tmpDir) {
     const clipDur = Math.max(4, Number(clipMeta?.durationSec || 30));
     const sampleStart = Math.max(0, Number(scene.trimStartSec ?? idx * 4)) % clipDur;
     args.push('-stream_loop', '-1', '-ss', String(sampleStart.toFixed(2)), '-t', String(dur), '-i', clipAbs);
+    // Color-Safe Product Lock: áp Live LUT chỉ lên phông nền [bg0] để ảnh sản phẩm thật [prod] giữ 100% màu gốc!
     bgFilterPrefix =
-      `[0:v]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:3,scale=1080:1920,eq=${museStyle.ffmpegEq},setsar=1,fps=${fps}[bg0];[bg0]`;
+      `[0:v]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:3,scale=1080:1920,eq=${museStyle.ffmpegEq}${lutFilter},setsar=1,fps=${fps}[bg0];[bg0]`;
   } else {
     args.push('-f', 'lavfi', '-i', `color=c=${bgHex}:s=1080x1920:r=${fps}:d=${dur}`);
+    if (lutFilter) {
+      bgFilterPrefix = `[0:v]${lutFilter.replace(/^,/, '')}[bg0];[bg0]`;
+    }
   }
 
   // Tạo file text UTF-8 cho phụ đề & banner để không lỗi dấu tiếng Việt
@@ -258,7 +265,7 @@ export async function renderSceneSegmentAsync(scene, idx, ctx, tmpDir) {
       `,drawbox=x=56:y=1500:w=968:h=6:color=#FF5A1F@0.95:t=fill` +
       `,drawtext=fontfile='${fontEsc}':textfile='${subFileEsc}':expansion=none:fontcolor=white:fontsize=34:line_spacing=10:x=(w-text_w)/2:y=1532`
     : '';
-  // Phụ đề "từ đang đọc" (ASS) thay cho khung phụ đề cả câu; giữ thanh hook phía trên và dấu nháp
+  // Phụ đề "từ đang đọc" (ASS) thay cho khung phụ đề cả câu; Live LUT đã áp riêng vào phông nền [bg0] để bảo vệ 100% màu gốc [prod]
   const overlayGraphics = topGraphics + (assFilter || boxSubtitleGraphics) + draftFilter;
 
   const prodSrc = cleanProdAbs || productImgAbs;
@@ -344,20 +351,186 @@ function findBackgroundMusic(campaign) {
   return files.length > 0 ? path.join(musicDir, files[0]) : '';
 }
 
-function applyBgmAutoDucking(videoPath, bgmPath, tmpDir) {
-  if (!bgmPath || !fs.existsSync(bgmPath)) return;
-  const duckedTmp = path.join(tmpDir, 'master-ducked.mp4');
-  execFileSync('ffmpeg', [
-    '-y', '-v', 'error',
-    '-i', videoPath,
-    '-stream_loop', '-1', '-i', bgmPath,
+function generateUniqueVideoHash() {
+  const ts = Date.now().toString(36);
+  const salt = Math.random().toString(36).slice(2, 10);
+  return `VIDEOAI-SHIELD-${ts}-${salt}`.toUpperCase();
+}
+
+function formatSrtTimestamp(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const hh = Math.floor(s / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  const ss = Math.floor(s % 60);
+  const ms = Math.round((s % 1) * 1000);
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+}
+
+export function exportCapCutPremiereBundle({ campaign, dir, outDir, uniqueHash, postProduction = {} }) {
+  fs.mkdirSync(outDir, { recursive: true });
+  let cur = 0;
+  const srtBlocks = [];
+  const trackClips = (campaign.scenes || []).map((sc, i) => {
+    const dur = Math.max(1, Number(sc.durationSec || 4));
+    const start = cur;
+    const end = cur + dur;
+    cur = end;
+    srtBlocks.push(`${i + 1}\n${formatSrtTimestamp(start)} --> ${formatSrtTimestamp(end)}\n${(sc.subtitle || `[Phân cảnh ${i + 1}]`).trim()}\n`);
+    return {
+      clip_index: i + 1,
+      scene_id: sc.id,
+      type: sc.type,
+      camera_preset: sc.cameraPreset || 'auto',
+      duration_seconds: dur,
+      timeline_start_sec: start,
+      dialogue: sc.subtitle || '',
+      visual_action: sc.visualAction || '',
+      keyframe_start: sc.startKeyframeSrc || sc.keyframeSrc || '',
+      keyframe_end: sc.endKeyframeSrc || '',
+      audio_track: sc.audioSrc || '',
+      lut_applied: postProduction.liveLut || 'none'
+    };
+  });
+
+  const srtPath = path.join(outDir, 'subtitles.srt');
+  fs.writeFileSync(srtPath, srtBlocks.join('\n'), 'utf8');
+
+  const bundle = {
+    software_compatibility: ['CapCut Pro', 'Adobe Premiere Pro', 'DaVinci Resolve'],
+    campaign_id: campaign.id,
+    project_name: campaign.title,
+    created_at: new Date().toISOString(),
+    aspect_ratio: '9:16',
+    fps: 30,
+    unique_shield_hash: uniqueHash,
+    post_production: {
+      live_lut: postProduction.liveLut || 'none',
+      product_color_safe_lut: true,
+      transition: postProduction.transition || 'hard_cut',
+      room_tone_ambience_db: postProduction.roomToneAmbienceEnabled !== false ? -36 : null,
+      voice_compressor: 'threshold=-24dB ratio=4:1',
+      audio_fingerprint_shield: postProduction.audioFingerprintShield !== false,
+      clean_metadata: postProduction.cleanMetadataHashTag !== false
+    },
+    tracks: {
+      video_track_v1: trackClips,
+      audio_track_a1_voice: {
+        master_file: campaign.voiceoverSrc || 'media/audio/voiceover-full.mp3',
+        normalized_compressor: '-24dB / 4:1'
+      },
+      subtitle_track_s1: {
+        format: 'SubRip (.SRT)',
+        file_name: 'out/subtitles.srt'
+      }
+    }
+  };
+  const bundlePath = path.join(outDir, 'capcut-premiere-project.json');
+  fs.writeFileSync(bundlePath, JSON.stringify(bundle, null, 2) + '\n', 'utf8');
+  return { srtPath, bundlePath };
+}
+
+/**
+ * Hậu kỳ Âm thanh Studio Pro & Lá chắn Bản quyền (Kế thừa từ videoMergerService.ts của FLOW, chạy bằng FFmpeg):
+ * - Chuẩn hóa giọng MC bằng DynamicsCompressor (-24dB, ratio 4:1)
+ * - Lót Room Tone Ambience (-36dB pink noise) xóa cảm giác "chết tiếng AI"
+ * - Trộn BGM Auto-Ducking (-18dB) + Audio Fingerprint Micro-Shift (atempo=1.012)
+ * - Làm sạch Metadata & gán Unique Shield Hash chống quét trùng lặp
+ */
+function applyStudioAudioAndShield(videoPath, { bgmPath = '', tmpDir, postProduction = {}, uniqueHash = '' }) {
+  const roomTone = postProduction.roomToneAmbienceEnabled !== false;
+  const fpShield = postProduction.audioFingerprintShield !== false;
+  const cleanMeta = postProduction.cleanMetadataHashTag !== false;
+  const hasBgm = Boolean(bgmPath && fs.existsSync(bgmPath));
+
+  const masteredTmp = path.join(tmpDir, 'master-studio.mp4');
+  const args = ['-y', '-v', 'error', '-i', videoPath];
+  const filters = ['[0:a]acompressor=threshold=-24dB:ratio=4:attack=3:release=250:makeup=2[voice]'];
+  let mixInputs = ['[voice]'];
+  let nextIdx = 1;
+
+  if (roomTone) {
+    args.push('-f', 'lavfi', '-i', 'anoisesrc=color=pink:amplitude=0.004:r=48000');
+    filters.push(`[${nextIdx}:a]aformat=channel_layouts=stereo[rt]`);
+    mixInputs.push('[rt]');
+    nextIdx++;
+  }
+
+  if (hasBgm) {
+    args.push('-stream_loop', '-1', '-i', bgmPath);
+    const bgmChain = fpShield ? `[${nextIdx}:a]atempo=1.012,volume=0.22[bgm]` : `[${nextIdx}:a]volume=0.22[bgm]`;
+    filters.push(bgmChain);
+    filters.push('[bgm][voice]sidechaincompress=threshold=0.03:ratio=6:attack=25:release=300[ducked]');
+    mixInputs.push('[ducked]');
+    nextIdx++;
+  }
+
+  if (mixInputs.length > 1) {
+    filters.push(`${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=first:dropout_transition=0:normalize=0[aout]`);
+  } else {
+    filters.push('[voice]acopy[aout]');
+  }
+
+  args.push('-filter_complex', filters.join(';'), '-map', '0:v:0', '-map', '[aout]', '-c:v', 'copy', '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-shortest');
+  if (cleanMeta) {
+    args.push('-map_metadata', '-1', '-metadata', `comment=${uniqueHash || generateUniqueVideoHash()}`);
+  }
+  args.push(masteredTmp);
+
+  execFileSync('ffmpeg', args, { stdio: 'inherit' });
+  fs.renameSync(masteredTmp, videoPath);
+}
+
+const XFADE_TRANSITION_MAP = {
+  cross_dissolve: 'fade',
+  smooth_slide: 'slideleft',
+  fade: 'fade',
+  slideleft: 'slideleft',
+  wipeleft: 'wipeleft'
+};
+
+/**
+ * Dựng tham số FFmpeg ghép các phân cảnh bằng chuyển cảnh mượt xfade + acrossfade (hòa trộn thật 2 cảnh, không nháy đen).
+ * Trả về null khi transition='hard_cut' hoặc có < 2 cảnh.
+ */
+export function buildXfadeConcatArgs(segFiles = [], durations = [], { transition = 'hard_cut', fadeSec = 0.35, outFile = '', encoder = null } = {}) {
+  const xfadeName = XFADE_TRANSITION_MAP[String(transition || '').toLowerCase()];
+  if (!xfadeName || !Array.isArray(segFiles) || segFiles.length < 2) return null;
+
+  const safeDurs = segFiles.map((_, i) => Math.max(1, Number(durations[i] || 4)));
+  const minDur = Math.min(...safeDurs);
+  const d = Math.max(0.15, Math.min(Number(fadeSec) || 0.35, minDur * 0.35));
+
+  const args = ['-y', '-v', 'error'];
+  for (const f of segFiles) args.push('-i', f);
+
+  const vChains = [];
+  const aChains = [];
+  let prevV = '0:v';
+  let prevA = '0:a';
+  let accDur = safeDurs[0];
+
+  for (let i = 1; i < segFiles.length; i++) {
+    const offset = Math.max(0.1, Number((accDur - d).toFixed(3)));
+    const nextV = i === segFiles.length - 1 ? 'vout' : `vx${i}`;
+    const nextA = i === segFiles.length - 1 ? 'aout' : `ax${i}`;
+    vChains.push(`[${prevV}][${i}:v]xfade=transition=${xfadeName}:duration=${d.toFixed(2)}:offset=${offset}[${nextV}]`);
+    aChains.push(`[${prevA}][${i}:a]acrossfade=d=${d.toFixed(2)}:c1=tri:c2=tri[${nextA}]`);
+    prevV = nextV;
+    prevA = nextA;
+    accDur = accDur + safeDurs[i] - d;
+  }
+
+  const encArgs = encoder?.args || ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p'];
+  args.push(
     '-filter_complex',
-    '[1:a]volume=0.22[bgm];[bgm][0:a]sidechaincompress=threshold=0.03:ratio=6:attack=25:release=300[ducked];[0:a][ducked]amix=inputs=2:duration=first:dropout_transition=0[aout]',
-    '-map', '0:v:0', '-map', '[aout]',
-    '-c:v', 'copy', '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-shortest',
-    duckedTmp
-  ], { stdio: 'inherit' });
-  fs.renameSync(duckedTmp, videoPath);
+    [...vChains, ...aChains].join(';'),
+    '-map', '[vout]',
+    '-map', '[aout]',
+    ...encArgs,
+    '-c:a', 'aac', '-ar', '48000', '-ac', '2',
+    outFile
+  );
+  return { args, xfadeName, fadeSec: d, totalDurationSec: Number(accDur.toFixed(2)) };
 }
 
 function renderRatioVariant(master9x16, outPath, w, h, enc) {
@@ -488,6 +661,7 @@ async function main() {
       }
     }
 
+    const postProduction = campaign.postProduction || {};
     const ctx = {
       campaignDir: dir,
       catalog,
@@ -496,6 +670,7 @@ async function main() {
       charImgAbs,
       replaceSampleWithOwnAssets,
       campaignStyleId: campaign.museStyle || 'tvc-studio-luxury',
+      postProduction,
       product,
       encoder,
       draftText: draftLabels.join(' | '),
@@ -507,20 +682,38 @@ async function main() {
       2
     );
 
-    const listPath = path.join(tmpDir, 'concat.txt');
-    fs.writeFileSync(listPath, segFiles.map((f) => `file '${f.replace(/\\/g, '/')}'`).join('\n') + '\n', 'utf8');
     const outFile = path.join(outDir, 'ffmpeg-9x16.mp4');
-    execFileSync(
-      'ffmpeg',
-      ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', outFile],
-      { stdio: 'inherit' }
-    );
+    const transitionType = postProduction.transition || 'hard_cut';
+    const xfadePlan =
+      transitionType !== 'hard_cut' && hasFfmpegFilter('xfade')
+        ? buildXfadeConcatArgs(
+            segFiles,
+            campaign.scenes.map((s) => Number(s.durationSec || 4)),
+            { transition: transitionType, fadeSec: Number(postProduction.transitionDurationSec || 0.35), outFile, encoder }
+          )
+        : null;
 
-    const bgmAbs = findBackgroundMusic(campaign);
-    if (bgmAbs) {
-      applyBgmAutoDucking(outFile, bgmAbs, tmpDir);
-      console.log(`Đã trộn nhạc nền Auto-Ducking: ${path.relative(ROOT, bgmAbs)}`);
+    if (xfadePlan) {
+      console.log(`[Transition] Ghép mượt ${xfadePlan.xfadeName} (${xfadePlan.fadeSec}s xfade + acrossfade) cho ${segFiles.length} phân cảnh...`);
+      execFileSync('ffmpeg', xfadePlan.args, { stdio: 'inherit' });
+    } else {
+      const listPath = path.join(tmpDir, 'concat.txt');
+      fs.writeFileSync(listPath, segFiles.map((f) => `file '${f.replace(/\\/g, '/')}'`).join('\n') + '\n', 'utf8');
+      execFileSync(
+        'ffmpeg',
+        ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', outFile],
+        { stdio: 'inherit' }
+      );
     }
+
+    const uniqueHash = generateUniqueVideoHash();
+    const bgmAbs = findBackgroundMusic(campaign);
+    applyStudioAudioAndShield(outFile, { bgmPath: bgmAbs, tmpDir, postProduction, uniqueHash });
+    const { srtPath, bundlePath } = exportCapCutPremiereBundle({ campaign, dir, outDir, uniqueHash, postProduction });
+    console.log(
+      `[Studio Audio & Shield] Compressor -24dB + RoomTone=${postProduction.roomToneAmbienceEnabled !== false} + BGM=${bgmAbs ? path.basename(bgmAbs) : 'none'} + Hash=${uniqueHash}`
+    );
+    console.log(`Đã xuất gói hậu kỳ CapCut/Premiere: ${path.relative(ROOT, srtPath)} & ${path.relative(ROOT, bundlePath)}`);
 
     if (ratioArg === '1x1' || ratioArg === 'all') {
       const out1x1 = path.join(outDir, 'ffmpeg-1x1.mp4');
@@ -537,7 +730,10 @@ async function main() {
   }
 }
 
-main().catch((e) => {
-  console.error('LỖI export-cutlist:', e.message);
-  process.exit(1);
-});
+const isCli = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isCli) {
+  main().catch((e) => {
+    console.error('LỖI export-cutlist:', e.message);
+    process.exit(1);
+  });
+}

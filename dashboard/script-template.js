@@ -82,16 +82,31 @@ var ScriptTemplate = (function () {
     return String(c.name || '').split(' (')[0].trim() || 'Mình';
   }
 
+  function formatVND(raw) {
+    if (raw === null || raw === undefined) return '';
+    const str = String(raw).trim();
+    if (!str) return '';
+    // Chỉ format khi chuỗi là giá tiền (số thuần hoặc số kèm ./,/đ/₫/VND/vnđ)
+    if (!/^[\d.,\s]+(đ|₫|vn[dđ])?$/i.test(str)) return str;
+    const digits = str.replace(/[^\d]/g, '');
+    if (!digits) return str;
+    const num = Number(digits);
+    if (!Number.isFinite(num) || num <= 0) return str;
+    return `${num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}đ`;
+  }
+
   function productFacts(p = {}) {
     const hl = Array.isArray(p.highlights) ? p.highlights : [];
+    const price = formatVND(p.price || '');
+    const sale = formatVND(p.salePrice || '');
     return {
       short: shortProductName(p),
       h1: shortHighlight(hl[0], 'chất liệu'),
       h2: shortHighlight(hl[1], 'đường hoàn thiện'),
       h3: shortHighlight(hl[2], 'thiết kế'),
-      price: p.price || '',
-      sale: p.salePrice || '',
-      offer: p.salePrice || p.price || ''
+      price,
+      sale,
+      offer: sale || price || ''
     };
   }
 
@@ -205,6 +220,7 @@ var ScriptTemplate = (function () {
     shortProductName,
     shortHighlight,
     shortCharacterName,
+    formatVND,
     buildHookTemplates,
     buildAngleHookText,
     buildScriptBlocks,

@@ -3,372 +3,387 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Đội Làm Video A.I. — 7 Trợ Lý (Người Thật + Sản Phẩm Thật + Giọng Thật)</title>
+  <title>Đội Làm Video A.I. — Quy trình 6 Bước (Người Thật + Sản Phẩm Thật)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- THANH LỆNH DÍNH: điều hướng 7 bước + tiến độ việc đang chạy (gộp 1 khối để không che nội dung) -->
+    <!-- THANH LỆNH DÍNH: Stepper 6 bước + tiến độ thời gian thực -->
     <header class="command-bar" id="command-bar">
-        <div class="brand-pill">
-          <span class="brand-dot" aria-hidden="true"></span>
-          <span>Đội Làm Video A.I.</span>
+      <div class="brand-pill">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Đội Làm Video A.I.</span>
+      </div>
+      <div class="telemetry-status" role="status" aria-live="polite">
+        <strong>Trạng thái:</strong>
+        <span id="job-status-text">Sẵn sàng — Chờ lệnh từ bạn</span>
+      </div>
+      <div class="telemetry-stats">
+        <span>Tiến độ <strong id="job-percent-text">0%</strong></span>
+        <span class="stat-elapsed">Đã chạy <strong id="job-elapsed-text">00:00s</strong></span>
+        <span>Còn lại <strong id="job-eta-text">--</strong></span>
+        <span id="server-status" class="server-badge">Đang kiểm tra kết nối...</span>
+      </div>
+
+      <nav class="nav-tabs stepper-tabs" id="nav-tabs" aria-label="Quy trình 6 bước làm video">
+        <button type="button" class="nav-tab active" data-step="1" data-testid="stepper-tab-1" onclick="goToStep(1)">1. Bộ não &amp; Ngân sách</button>
+        <button type="button" class="nav-tab" data-step="2" data-testid="stepper-tab-2" onclick="goToStep(2)">2. Tài sản &amp; Chiến lược</button>
+        <button type="button" class="nav-tab" data-step="3" data-testid="stepper-tab-3" onclick="goToStep(3)">3. Tái dựng Video</button>
+        <button type="button" class="nav-tab" data-step="4" data-testid="stepper-tab-4" onclick="goToStep(4)">4. Xem trước &amp; Sửa</button>
+        <button type="button" class="nav-tab" data-step="5" data-testid="stepper-tab-5" onclick="goToStep(5)">5. Trợ lý QA</button>
+        <button type="button" class="nav-tab" data-step="6" data-testid="stepper-tab-6" onclick="goToStep(6)">6. Xuất &amp; Nghiệm thu</button>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="dual-mode-switch" role="tablist" aria-label="Chế độ giao diện Dual-Mode">
+          <button id="btn-mode-studio" class="dual-mode-btn active" type="button" onclick="switchAppMode('studio')">📋 6 Bước</button>
+          <button id="btn-mode-canvas" class="dual-mode-btn" type="button" onclick="switchAppMode('canvas')">🕸️ Canvas Node</button>
         </div>
-        <div class="telemetry-status" role="status" aria-live="polite">
-          <strong>Trạng thái:</strong>
-          <span id="job-status-text">Sẵn sàng — Chờ lệnh từ bạn</span>
-        </div>
-        <div class="telemetry-stats">
-          <span>Tiến độ <strong id="job-percent-text">0%</strong></span>
-          <span class="stat-elapsed">Đã chạy <strong id="job-elapsed-text">00:00s</strong></span>
-          <span>Còn lại <strong id="job-eta-text">--</strong></span>
-          <span id="server-status" class="server-badge">Đang kiểm tra kết nối...</span>
-        </div>
-        <nav class="nav-tabs" id="nav-tabs" aria-label="Các bước làm video">
-          <button class="nav-tab active" data-target="slide-01" onclick="scrollToSlide('slide-01')">01 Tổng quan</button>
-          <button class="nav-tab" data-target="slide-02" onclick="scrollToSlide('slide-02')">02 Khóa Người & SP Thật</button>
-          <button class="nav-tab" data-target="slide-03" onclick="scrollToSlide('slide-03')">03 Phễu Hook (15→1)</button>
-          <button class="nav-tab" data-target="slide-04" onclick="scrollToSlide('slide-04')">04 Kịch bản 6 khối</button>
-          <button class="nav-tab" data-target="slide-05" onclick="scrollToSlide('slide-05')">05 Kéo Thả & Đạo diễn</button>
-          <button class="nav-tab" data-target="slide-06" onclick="scrollToSlide('slide-06')">06 Giọng Đọc & Dựng Reel</button>
-          <button class="nav-tab" data-target="slide-07" onclick="scrollToSlide('slide-07')">07 Kiểm duyệt SSIM</button>
-        </nav>
-        <div class="nav-actions">
-          <button class="nav-action" data-target="brain-settings-card" onclick="scrollToSlide('brain-settings-card')">⚙️ Bộ não & chi phí</button>
-          <a class="nav-action nav-action--kol" href="kol-studio.html">🌟 KOL Studio</a>
-          <button class="nav-action nav-action--primary" onclick="runFullAutoPilot()">⚡ Chạy Auto-Pilot</button>
-        </div>
-        <div class="progress-track" aria-hidden="true">
-          <div id="job-progress-fill" class="progress-fill"></div>
-        </div>
+        <a class="nav-action nav-action--kol" href="kol-studio.html">🌟 KOL Studio</a>
+        <button class="nav-action nav-action--primary" onclick="runFullAutoPilot()">⚡ Auto-Pilot</button>
+      </div>
+      <div class="progress-track" aria-hidden="true">
+        <div id="job-progress-fill" class="progress-fill"></div>
+      </div>
     </header>
 
-    <!-- BẢNG CÀI ĐẶT CÁC CÔNG CỤ & BỘ NÃO AI -->
-    <section id="brain-settings-card" class="slide-card" style="padding:24px;">
-      <div class="slide-meta">
-        <span>CẤU HÌNH HỆ THỐNG • BỘ NÃO AI & CÔNG CỤ XỬ LÝ</span>
-        <div class="section-tools">
-          <button class="icon-pill-btn help-btn" onclick="toggleHelpDrawer('help-brain-settings')">❓ Hướng dẫn mục này</button>
-          <button class="icon-pill-btn" onclick="openProjectFile('assets/brand-kit/ai-config.json')">📂 Mở `ai-config.json`</button>
-          <button class="icon-pill-btn" onclick="openProjectFile('.env.example')">📂 Mở `.env`</button>
-        </div>
-      </div>
+    <!-- CẢNH BÁO XUNG ĐỘT & THIẾU DỮ LIỆU CHUNG -->
+    <div id="conflict-guard-banner" data-testid="conflict-guard-banner" class="conflict-guard-banner" style="display:none;"></div>
 
-      <div id="help-brain-settings" class="help-drawer">
-        <strong>💡 Hướng dẫn Cài đặt Bộ não & Công cụ:</strong><br/>
-        • <strong>Bộ não Kịch bản (LLM):</strong> Chọn mô hình phân tích sản phẩm, chấm điểm 15 Hook và viết lời đọc 6 khối.<br/>
-        • <strong>Bộ não Ghép Cảnh Người Thật & SP Thật:</strong> Chọn <em>"FFmpeg Studio Composite (Giữ 100% Pixel Gốc)"</em> nếu muốn ghép trực tiếp ảnh người thật và ảnh sản phẩm thật không tốn phí API, hoặc chọn <em>"Gemini Nano Banana 2.1"</em> khi có `GEMINI_API_KEY`.<br/>
-        • <strong>Bộ não Giọng Đọc Tiếng Việt (TTS):</strong> Mặc định dùng <em>"Giọng Việt Tự Nhiên (Google/Edge Neural + Nhạc nền ấm)"</em> phát ra tiếng ngay mà không cần key; nếu có `GEMINI_API_KEY` bạn có thể chọn <em>"Gemini 3.8 Flash TTS"</em>.<br/>
-        • <strong>Kiểm soát chi phí:</strong> giới hạn số cảnh dùng AI (1 cảnh ≈ 5s) và đặt ngân sách tối đa mỗi video. Khi chạy, hệ thống tự dừng nếu ước tính vượt ngân sách.<br/>
-        • Sau khi chọn xong, bấm <strong>💾 Lưu Cấu Hình Bộ Não</strong>.
+    <!-- CHẾ ĐỘ CANVAS NODE 4 CỘT (TÙY CHỌN PHỤ TRỢ) -->
+    <section id="canvas-node-workspace" class="canvas-workspace" aria-label="Không gian Canvas Node 4 cột">
+      <svg id="canvas-svg-layer" class="canvas-svg-layer"></svg>
+      <div id="canvas-nodes-layer" class="canvas-nodes-layer"></div>
+      <div class="cn-toolbar">
+        <button type="button" class="cn-toolbar-btn" onclick="canvasFitView()">🎯 Căn giữa</button>
+        <button type="button" class="cn-toolbar-btn" onclick="canvasAutoArrange()">📐 Sắp xếp gọn</button>
+        <button type="button" class="cn-toolbar-btn" onclick="canvasZoomStep(0.12)">➕ Zoom</button>
+        <button type="button" class="cn-toolbar-btn" onclick="canvasZoomStep(-0.12)">➖ Thu nhỏ</button>
+        <span id="canvas-zoom-label" style="font-size:11px;font-weight:800;color:#34D399;min-width:44px;text-align:center;">85%</span>
+        <button type="button" class="cn-toolbar-btn" onclick="addSceneRow();renderCanvasNodeView();">+ Thêm cảnh</button>
+        <button type="button" class="cn-toolbar-btn" onclick="runVisionProfilerFromUi()">🔍 Quét Vision 6 lớp</button>
+        <button type="button" class="cn-toolbar-btn cn-toolbar-btn--primary" onclick="runFullAutoPilot()">⚡ Auto-Pilot</button>
+        <button type="button" class="cn-toolbar-btn" onclick="switchAppMode('studio')">📋 Về 6 Bước</button>
       </div>
+    </section>
 
-      <div class="brain-pills brain-pills--card" aria-label="Công cụ đang dùng">
-        <span class="brain-pill">🧠 Kịch bản: <strong id="pill-llm">—</strong></span>
-        <span class="brain-pill">🖼️ Ghép ảnh: <strong id="pill-img">—</strong></span>
-        <span class="brain-pill">🎥 Dựng video: <strong id="pill-vid">—</strong></span>
-        <span class="brain-pill">🎙️ Giọng đọc: <strong id="pill-tts">—</strong></span>
-      </div>
-      <div id="system-readiness-bar" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 12px;padding:8px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;font-size:12px;">
-        <strong style="color:#0F172A;">🟢 Hệ thống:</strong>
-        <span style="color:#64748B;">Đang kiểm tra độ sẵn sàng...</span>
-      </div>
+    <div id="studio-slides-wrapper" class="stepper-panels-wrap">
+      <!-- =========================================================
+           BƯỚC 1: BỘ NÃO HỆ THỐNG & NGÂN SÁCH (AI CONFIGURATION)
+      ========================================================= -->
+      <section id="step-1-brain" class="slide-card step-panel is-active" data-step="1">
+        <div id="brain-settings-card">
+          <div class="slide-meta">
+            <span>BƯỚC 1 / 6 • BỘ NÃO HỆ THỐNG, API KEY &amp; NGÂN SÁCH</span>
+            <div class="section-tools">
+              <span id="brain-readiness-badge" data-testid="brain-readiness-badge" class="readiness-pill">⏳ Đang kiểm tra...</span>
+              <button class="icon-pill-btn help-btn" onclick="toggleHelpDrawer('help-brain-settings')">❓ Hướng dẫn</button>
+              <button class="icon-pill-btn" onclick="openProjectFile('assets/brand-kit/ai-config.json')">📂 Mở `ai-config.json`</button>
+            </div>
+          </div>
 
-      <details id="brain-settings-details" class="compact-fold">
-        <summary>⚙️ Mở/Đóng cài đặt chi tiết Bộ não AI, API Key &amp; Kiểm soát chi phí</summary>
-        <div class="compact-fold-body">
+          <div id="help-brain-settings" class="help-drawer">
+            <strong>💡 Hướng dẫn Bước 1:</strong><br/>
+            • Chọn nhanh chế độ <strong>$0 Hoàn Toàn</strong> (dùng ảnh thật + FFmpeg, không tốn API) hoặc chọn model Cloud (Gemini / Fal / Vbee) kèm chi phí minh bạch.<br/>
+            • Bấm <strong>💾 Lưu cấu hình bộ não (`ai-config.json`)</strong> — đèn báo sẽ chuyển sang <strong>Sẵn sàng</strong> hoặc cảnh báo ngay nếu thiếu API Key trong <code>.env</code>.
+          </div>
+
+          <div class="brain-pills brain-pills--card" aria-label="Công cụ đang dùng">
+            <span class="brain-pill">🧠 Kịch bản: <strong id="pill-llm">—</strong></span>
+            <span class="brain-pill">🖼️ Ghép ảnh: <strong id="pill-img">—</strong></span>
+            <span class="brain-pill">🎥 Video: <strong id="pill-vid">—</strong></span>
+            <span class="brain-pill">🎙️ Giọng đọc: <strong id="pill-tts">—</strong></span>
+          </div>
+          <div id="system-readiness-bar" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 12px;padding:8px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;font-size:12px;">
+            <strong style="color:#0F172A;">🟢 Hệ thống:</strong>
+            <span style="color:#64748B;">Đang kiểm tra độ sẵn sàng...</span>
+          </div>
+
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 14px;padding:10px 12px;background:#FFF7ED;border:1px solid #FDBA74;border-radius:10px;">
             <strong style="font-size:12px;color:#9A3412;">⚡ Chọn nhanh chế độ (1 chạm):</strong>
-            <button type="button" class="icon-pill-btn" onclick="applyBrainPreset('free')">🆓 $0 Hoàn Toàn</button>
+            <button type="button" class="icon-pill-btn" data-testid="preset-free-btn" onclick="applyBrainPreset('free')">🆓 $0 Hoàn Toàn</button>
             <button type="button" class="icon-pill-btn" style="background:#EA580C;color:#FFF;border-color:#EA580C;" onclick="applyBrainPreset('plan1')">⚡ Hướng 1: Giọng Việt + Highlight Từng Từ</button>
             <button type="button" class="icon-pill-btn" onclick="applyBrainPreset('cloud')">🚀 Studio Cloud AI (Veo / Gemini)</button>
           </div>
 
           <div class="idea-box">
-        <div class="field-group">
-          <label>🧠 Bộ não Kịch bản &amp; Chấm Hook <span class="tip-badge" tabindex="0" data-tip="Rule Engine hoặc Ollama chạy miễn phí ($0) trên máy. Chọn Gemini 3 Flash/Pro khi cần phân tích sâu hơn (cần GEMINI_API_KEY).">?</span></label>
-          <select id="cfg-llm-model">
-            <option value="local-ecommerce-director">Rule Engine Nội Bộ — Không tốn token ($0 / video)</option>
-            <option value="ollama:qwen3.5:9b">Ollama Local (qwen3.5:9b) — Không tốn token API ($0 / video, chạy trên máy)</option>
-            <option value="gemini-3.5-flash-lite">Google Gemini 3.5 Flash-Lite — Siêu nhanh, tiết kiệm (~$0.0005 / video)</option>
-            <option value="gemini-3-flash-preview">Google Gemini 3 Flash — Nhanh, tiết kiệm (~$0.001 / video)</option>
-            <option value="gemini-4-hydrogen">Google Gemini 4 Hydrogen — Cân bằng, mới nhất (~$0.002 / video)</option>
-            <option value="gemini-3.1-pro-preview">Google Gemini 3.1 Pro — Phân tích sâu TMĐT (~$0.01 / video)</option>
-            <option value="gemini-4-argon">Google Gemini 4 Argon — Suy luận sâu đa bước (~$0.015 / video)</option>
-          </select>
-          <p class="cost-hint" data-hint-for="cfg-llm-model"></p>
-        </div>
-        <div class="field-group">
-          <label>🖼️ Bộ não Tạo/Ghép Cảnh Từ Ảnh Thật <span class="tip-badge" tabindex="0" data-tip="FFmpeg Studio ($0) giữ nguyên 100% ảnh thật, không tốn tiền. Chỉ chọn FLUX/Gemini khi muốn AI đổi bối cảnh mới.">?</span></label>
-          <select id="cfg-image-model">
-            <option value="ffmpeg-real-composite">FFmpeg Studio Composite — Không tốn token ($0 / ảnh, giữ 100% pixel gốc)</option>
-            <option value="photoroom-bg-remove">Photoroom API Tách nền — 1.000 ảnh free, sau đó (~$0.02 / ảnh)</option>
-            <option value="fal-flux-kontext">Fal.ai FLUX Kontext — Ghép người cầm SP chuẩn (~$0.04 / ảnh)</option>
-            <option value="gemini-3.1-flash-image">Google Gemini 3.1 Flash Image (Nano Banana 2) — Nhanh, tiết kiệm (~$0.04 / ảnh)</option>
-            <option value="claid-ai-studio">Claid.ai Virtual Photoshoot — Ánh sáng &amp; bối cảnh (~$0.06 / ảnh)</option>
-            <option value="gemini-nano-banana-2.1">Google Gemini Nano Banana 2.1 — Khóa Reference Image (~$0.04–$0.08 / ảnh)</option>
-            <option value="gemini-3-pro-image">Google Gemini 3 Pro Image — 4K Studio cao cấp (~$0.10–$0.15 / ảnh)</option>
-          </select>
-          <p class="cost-hint" data-hint-for="cfg-image-model"></p>
-        </div>
-        <div class="field-group">
-          <label>🎥 Bộ não Tạo Chuyển Động Video <span class="tip-badge" tabindex="0" data-tip="FFmpeg Bokeh Cinema ($0) dựng nhanh bằng ảnh thật. Wan/Kling/Veo tạo chuyển động AI nhưng tính phí theo giây.">?</span></label>
-          <select id="cfg-video-model">
-            <option value="ffmpeg-bokeh-cinema">FFmpeg Bokeh Cinema — Không tốn token ($0 / video, 100% ảnh thật)</option>
-            <option value="fal-wan-i2v">Fal.ai Wan 2.2/2.5 I2V — Giữ khối SP chắc (~$0.05 / giây ≈ $0.25/5s)</option>
-            <option value="fal-kling-turbo">Fal.ai Kling 2.5 Turbo — Người cầm SP mượt (~$0.04–$0.07 / giây)</option>
-            <option value="fal-seedance-pro">ByteDance Seedance 2.0/2.5 — Đa tham chiếu + Audio (~$0.08–$0.15 / giây)</option>
-            <option value="veo-3.1-fast-generate-001">Google Veo 3.1 Fast — Tạo clip AI nhanh, tiết kiệm (~$0.15 / giây)</option>
-            <option value="fal-kling-pro">Fal.ai Kling 3.0/4.0 Elements — 1080p chi tiết cao (~$0.14–$0.24 / giây)</option>
-            <option value="gemini-omni-1.2-flash">Google Gemini Omni 1.2 Flash — R2V + Clip Mẫu 3s (~$0.15–$0.25 / giây)</option>
-            <option value="veo-3.1-generate-001">Google Veo 3.1 — Ingredients-to-Video + Native Audio (~$0.20–$0.40 / giây)</option>
-          </select>
-          <p class="cost-hint" data-hint-for="cfg-video-model"></p>
-        </div>
-        <div class="field-group">
-          <label>🎙️ Bộ não Sinh Giọng Đọc &amp; Âm Thanh <span class="tip-badge" tabindex="0" data-tip="Mặc định Google/Windows ($0) phát tiếng ngay. Nên chọn Vbee hoặc FPT.AI (~125đ/video) khi đã nạp key để giọng Việt 3 miền tự nhiên nhất.">?</span></label>
-          <select id="cfg-tts-model">
-            <option value="windows-sapi-vi">Windows Local Speech + Nhạc nền — Không tốn token ($0 / video, offline)</option>
-            <option value="google-vi-natural">Giọng Nữ Tiếng Việt Tự Nhiên + Nhạc Nền — Miễn phí ($0 / video)</option>
-            <option value="sidecar-kokoro" data-requires="sidecar">Sidecar · Kokoro-82M (Apache-2.0) — Siêu nhẹ CPU, cần bật sidecar 3911 ($0 / video)</option>
-            <option value="voicestudio-voxcpm2" data-requires="voicestudio">VoiceStudio · VoxCPM2 — Giọng KOL riêng (clone có văn bản đồng ý), xử lý trên máy ($0 / video, cần GPU — không chạy được trên máy CPU này)</option>
-            <option value="fpt-vi">FPT.AI Speech v5 — 100K ký tự free, sau đó (~$0.006 / video 30s)</option>
-            <option value="vbee-vi">Vbee AIVoice API — Giọng Việt 3 miền tự nhiên (~$0.005–$0.01 / video 30s)</option>
-            <option value="gemini-3.8-flash-tts">Gemini 3.8 Flash TTS — Giọng Kore / Puck (~$0.01–$0.02 / video 30s)</option>
-            <option value="elevenlabs-v3">ElevenLabs Flash/Multilingual — Cảm xúc &amp; Voice Clone (~$0.03–$0.05 / video 30s)</option>
-          </select>
-          <p class="cost-hint" data-hint-for="cfg-tts-model"></p>
-        </div>
-        <div class="field-group">
-          <label for="cfg-subtitle-align">📝 Căn thời gian phụ đề <span class="tip-badge" tabindex="0" data-tip="Heuristic ($0) chạy tức thì; faster-whisper khớp từng từ (±0,1s) nhưng tốn ~1 GB RAM và chạy chậm hơn trên CPU.">?</span></label>
-          <select id="cfg-subtitle-align">
-            <option value="heuristic-silence">Chia theo âm tiết + khoảng lặng — Node thuần ($0, sai số ~±0,3s)</option>
-            <option value="faster-whisper-local" data-requires="speechPython">faster-whisper local + ghép đúng chữ gốc — cần Python ($0, ±0,1–0,2s)</option>
-            <option value="voicestudio-whisperx" data-requires="voicestudio">VoiceStudio · WhisperX + ghép đúng chữ gốc — cần VoiceStudio chạy ($0)</option>
-          </select>
-          <p class="cost-hint" data-hint-for="cfg-subtitle-align"></p>
-        </div>
-        <div class="field-group">
-          <label for="cfg-subtitle-style">💬 Kiểu phụ đề trên video <span class="tip-badge" tabindex="0" data-tip="Highlight từng từ tô vàng chữ đang đọc kiểu TikTok; Khung cả câu dễ đọc khi lời thoại dài.">?</span></label>
-          <select id="cfg-subtitle-style">
-            <option value="box">Khung phụ đề cả câu — như hiện tại ($0)</option>
-            <option value="word-highlight" data-requires="libass">Highlight từng từ kiểu TikTok — từ đang đọc tô vàng ($0)</option>
-          </select>
-          <p class="cost-hint" data-hint-for="cfg-subtitle-style"></p>
-        </div>
-        <div class="field-group">
-          <label for="cfg-xray-audio">🔬 Tách nhạc &amp; bóc băng video mẫu <span class="tip-badge" tabindex="0" data-tip="Chỉ bật Demucs khi video mẫu có nhạc nền to át lời thoại (chạy CPU mất vài phút và ~1–2 GB RAM).">?</span></label>
-          <select id="cfg-xray-audio">
-            <option value="none">Không tách — đo BPM trên âm thanh trộn, như hiện tại ($0)</option>
-            <option value="voicestudio-asr" data-requires="voicestudio">VoiceStudio · WhisperX bóc băng, không tách nhạc ($0)</option>
-            <option value="demucs-faster-whisper-local" data-requires="speechPython">Demucs tách nhạc/lời + faster-whisper bóc băng — cần Python ($0, CPU vài phút)</option>
-          </select>
-          <p class="cost-hint" data-hint-for="cfg-xray-audio"></p>
-        </div>
-        <div class="field-group">
-          <label>🔑 Gemini API Key <span id="badge-gemini-key" class="badge-key-status">⚪ Chưa có</span></label>
-          <div style="display:flex;gap:6px;">
-            <input type="password" id="cfg-gemini-key" placeholder="Nhập GEMINI_API_KEY (để trống nếu giữ nguyên)..." />
-            <button type="button" class="icon-pill-btn" onclick="toggleKeyVisibility('cfg-gemini-key')" title="Hiện/ẩn key">👁️</button>
-          </div>
-        </div>
-        <div class="field-group">
-          <label>🔑 Fal.ai Key (<code>FAL_KEY</code>) <span id="badge-fal-key" class="badge-key-status">⚪ Chưa có</span></label>
-          <div style="display:flex;gap:6px;">
-            <input type="password" id="cfg-fal-key" placeholder="Nhập FAL_KEY nếu dùng Wan / Kling / FLUX..." />
-            <button type="button" class="icon-pill-btn" onclick="toggleKeyVisibility('cfg-fal-key')" title="Hiện/ẩn key">👁️</button>
-          </div>
-        </div>
-        <div class="field-group">
-          <label>🔑 Vbee Key &amp; App ID <span id="badge-vbee-key" class="badge-key-status">⚪ Chưa có</span></label>
-          <div style="display:flex;gap:6px;">
-            <input type="password" id="cfg-vi-tts-key" placeholder="Nhập VBEE_API_KEY..." />
-            <input type="text" id="cfg-vbee-app-id" placeholder="VBEE_APP_ID..." style="max-width:160px;" />
-            <button type="button" class="icon-pill-btn" onclick="toggleKeyVisibility('cfg-vi-tts-key')" title="Hiện/ẩn key">👁️</button>
-          </div>
-        </div>
-        <div class="field-group">
-          <label>🔑 FPT.AI Speech Key <span id="badge-fpt-key" class="badge-key-status">⚪ Chưa có</span></label>
-          <div style="display:flex;gap:6px;">
-            <input type="password" id="cfg-fpt-key" placeholder="Nhập FPT_API_KEY..." />
-            <button type="button" class="icon-pill-btn" onclick="toggleKeyVisibility('cfg-fpt-key')" title="Hiện/ẩn key">👁️</button>
-          </div>
-        </div>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 14px;">
-        <button type="button" class="icon-pill-btn" style="background:#0F172A;color:#FFF;border-color:#0F172A;font-weight:800;" onclick="saveEnvKeysOnly()">🔑 Lưu API Key vào .env (Dùng cho cả Web &amp; CLI)</button>
-      </div>
-
-      <!-- KIỂM SOÁT CHI PHÍ (Gói 7.1: selectiveAiCount + maxCostUsdPerVideo) -->
-      <div class="cost-panel">
-        <div class="cost-controls">
-          <h3 class="cost-title">Kiểm soát chi phí mỗi video</h3>
-          <label class="check-row" for="cfg-selective-ai">
-            <input type="checkbox" id="cfg-selective-ai" />
-            <span>Chỉ dùng AI cho cảnh mở đầu, các cảnh sau giữ ảnh thật</span>
-          </label>
-          <div class="cost-fields">
             <div class="field-group">
-              <label for="cfg-ai-scene-count">Số cảnh dùng AI</label>
-              <select id="cfg-ai-scene-count">
-                <option value="1">1 cảnh (~5s AI)</option>
-                <option value="2">2 cảnh (~10s AI)</option>
-                <option value="3">3 cảnh (~15s AI)</option>
-                <option value="4">4 cảnh (~20s AI)</option>
-                <option value="6">6 cảnh (~30s AI)</option>
-                <option value="8">8 cảnh (~40s AI)</option>
+              <label>🧠 Bộ não Kịch bản &amp; Chấm Hook</label>
+              <select id="cfg-llm-model">
+                <option value="local-ecommerce-director">Rule Engine Nội Bộ — Không tốn token ($0 / video)</option>
+                <option value="ollama:qwen3.5:9b">Ollama Local (qwen3.5:9b) — Không tốn token API ($0 / video)</option>
+                <option value="gemini-3.5-flash-lite">Google Gemini 3.5 Flash-Lite (~$0.0005 / video)</option>
+                <option value="gemini-3-flash-preview">Google Gemini 3 Flash (~$0.001 / video)</option>
+                <option value="gemini-4-hydrogen">Google Gemini 4 Hydrogen (~$0.002 / video)</option>
+                <option value="gemini-3.1-pro-preview">Google Gemini 3.1 Pro (~$0.01 / video)</option>
+                <option value="gemini-4-argon">Google Gemini 4 Argon (~$0.015 / video)</option>
               </select>
+              <p class="cost-hint" data-hint-for="cfg-llm-model"></p>
             </div>
             <div class="field-group">
-              <label for="cfg-max-cost">Ngân sách tối đa (USD)</label>
-              <input type="number" id="cfg-max-cost" min="0" max="20" step="0.05" value="0.50" inputmode="decimal" />
+              <label>🖼️ Model Tạo / Ghép Ảnh (Keyframe)</label>
+              <select id="cfg-image-model">
+                <option value="ffmpeg-real-composite">FFmpeg Studio Composite — Không tốn token ($0 / ảnh, 100% pixel gốc)</option>
+                <option value="photoroom-bg-remove">Photoroom API Tách nền (~$0.02 / ảnh)</option>
+                <option value="fal-flux-kontext">Fal.ai FLUX Kontext (~$0.04 / ảnh)</option>
+                <option value="gemini-3.1-flash-image">Google Gemini 3.1 Flash Image (Nano Banana 2) (~$0.04 / ảnh)</option>
+                <option value="claid-ai-studio">Claid.ai Virtual Photoshoot (~$0.06 / ảnh)</option>
+                <option value="gemini-nano-banana-2.1">Google Gemini Nano Banana 2.1 (~$0.04–$0.08 / ảnh)</option>
+                <option value="gemini-3-pro-image">Google Gemini 3 Pro Image — 4K Studio (~$0.10–$0.15 / ảnh)</option>
+              </select>
+              <p class="cost-hint" data-hint-for="cfg-image-model"></p>
+            </div>
+            <div class="field-group">
+              <label>🎥 Model Chuyển Động Video (Motion)</label>
+              <select id="cfg-video-model">
+                <option value="ffmpeg-bokeh-cinema">FFmpeg Bokeh Cinema — Không tốn token ($0 / video, 100% ảnh thật)</option>
+                <option value="fal-wan-i2v">Fal.ai Wan 2.2/2.5 I2V (~$0.05 / giây ≈ $0.25/5s)</option>
+                <option value="fal-kling-turbo">Fal.ai Kling 2.5 Turbo (~$0.04–$0.07 / giây)</option>
+                <option value="fal-seedance-pro">ByteDance Seedance 2.0/2.5 (~$0.08–$0.15 / giây)</option>
+                <option value="veo-3.1-fast-generate-001">Google Veo 3.1 Fast (~$0.15 / giây)</option>
+                <option value="fal-kling-pro">Fal.ai Kling 3.0/4.0 Elements (~$0.14–$0.24 / giây)</option>
+                <option value="gemini-omni-1.2-flash">Google Gemini Omni 1.2 Flash (~$0.15–$0.25 / giây)</option>
+                <option value="veo-3.1-generate-001">Google Veo 3.1 — Ingredients-to-Video (~$0.20–$0.40 / giây)</option>
+              </select>
+              <p class="cost-hint" data-hint-for="cfg-video-model"></p>
+            </div>
+            <div class="field-group">
+              <label>🎙️ Model Giọng Đọc (Voiceover)</label>
+              <select id="cfg-tts-model">
+                <option value="windows-sapi-vi">Windows Local Speech + Nhạc nền ($0 / video, offline)</option>
+                <option value="google-vi-natural">Giọng Nữ Tiếng Việt Tự Nhiên + Nhạc Nền ($0 / video)</option>
+                <option value="sidecar-kokoro" data-requires="sidecar">Sidecar · Kokoro-82M ($0 / video, cần sidecar 3911)</option>
+                <option value="voicestudio-voxcpm2" data-requires="voicestudio">VoiceStudio · VoxCPM2 ($0 / video, cần GPU)</option>
+                <option value="fpt-vi">FPT.AI Speech v5 (~$0.006 / video 30s)</option>
+                <option value="vbee-vi">Vbee AIVoice API (~$0.005–$0.01 / video 30s)</option>
+                <option value="gemini-3.8-flash-tts">Gemini 3.8 Flash TTS (~$0.01–$0.02 / video 30s)</option>
+                <option value="elevenlabs-v3">ElevenLabs Flash/Multilingual (~$0.03–$0.05 / video 30s)</option>
+              </select>
+              <p class="cost-hint" data-hint-for="cfg-tts-model"></p>
+            </div>
+          </div>
+
+          <!-- TRẠNG THÁI API KEY (.ENV) -->
+          <div class="idea-box" style="margin-top:10px;">
+            <div class="field-group">
+              <label>🔑 Gemini API Key <span id="badge-gemini-key" class="badge-key-status">⚪ Chưa có</span></label>
+              <div style="display:flex;gap:6px;">
+                <input type="password" id="cfg-gemini-key" placeholder="Nhập GEMINI_API_KEY (để trống nếu giữ nguyên)..." />
+                <button type="button" class="icon-pill-btn" onclick="toggleKeyVisibility('cfg-gemini-key')" title="Hiện/ẩn key">👁️</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label>🔑 Fal.ai Key (<code>FAL_KEY</code>) <span id="badge-fal-key" class="badge-key-status">⚪ Chưa có</span></label>
+              <div style="display:flex;gap:6px;">
+                <input type="password" id="cfg-fal-key" placeholder="Nhập FAL_KEY nếu dùng Wan / Kling / FLUX..." />
+                <button type="button" class="icon-pill-btn" onclick="toggleKeyVisibility('cfg-fal-key')" title="Hiện/ẩn key">👁️</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label>🔑 Vbee Key &amp; App ID <span id="badge-vbee-key" class="badge-key-status">⚪ Chưa có</span></label>
+              <div style="display:flex;gap:6px;">
+                <input type="password" id="cfg-vi-tts-key" placeholder="Nhập VBEE_API_KEY..." />
+                <input type="text" id="cfg-vbee-app-id" placeholder="VBEE_APP_ID..." style="max-width:150px;" />
+                <button type="button" class="icon-pill-btn" onclick="toggleKeyVisibility('cfg-vi-tts-key')" title="Hiện/ẩn key">👁️</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label>🔑 FPT.AI Speech Key <span id="badge-fpt-key" class="badge-key-status">⚪ Chưa có</span></label>
+              <div style="display:flex;gap:6px;">
+                <input type="password" id="cfg-fpt-key" placeholder="Nhập FPT_API_KEY..." />
+                <button type="button" class="icon-pill-btn" onclick="toggleKeyVisibility('cfg-fpt-key')" title="Hiện/ẩn key">👁️</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 14px;">
+            <button type="button" class="icon-pill-btn" style="background:#0F172A;color:#FFF;border-color:#0F172A;font-weight:800;" onclick="saveEnvKeysOnly()">🔑 Lưu API Key vào .env</button>
+          </div>
+
+          <!-- KIỂM SOÁT CHI PHÍ -->
+          <div class="cost-panel">
+            <div class="cost-controls">
+              <h3 class="cost-title">Kiểm soát chi phí mỗi video</h3>
+              <label class="check-row" for="cfg-selective-ai">
+                <input type="checkbox" id="cfg-selective-ai" />
+                <span>Chỉ dùng AI cho cảnh mở đầu, các cảnh sau giữ ảnh thật</span>
+              </label>
+              <div class="cost-fields">
+                <div class="field-group">
+                  <label for="cfg-ai-scene-count">Số cảnh dùng AI</label>
+                  <select id="cfg-ai-scene-count" data-testid="cfg-ai-scene-count">
+                    <option value="1">1 cảnh (~5s AI)</option>
+                    <option value="2">2 cảnh (~10s AI)</option>
+                    <option value="3">3 cảnh (~15s AI)</option>
+                    <option value="4">4 cảnh (~20s AI)</option>
+                    <option value="6">6 cảnh (~30s AI)</option>
+                    <option value="8">8 cảnh (~40s AI)</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="cfg-max-cost">Ngân sách tối đa (USD)</label>
+                  <input type="number" id="cfg-max-cost" min="0" max="20" step="0.05" value="0.50" inputmode="decimal" />
+                </div>
+              </div>
+            </div>
+            <div class="cost-estimate" id="cost-estimate" aria-live="polite">
+              <span class="cost-estimate-label">Ước tính mỗi video</span>
+              <strong class="cost-total" id="cost-total" data-testid="cost-total">—</strong>
+              <p class="cost-verdict" id="cost-verdict" data-testid="cost-verdict">Đang tính…</p>
+              <ul class="cost-breakdown" id="cost-breakdown"></ul>
+            </div>
+            <div class="cost-actions">
+              <button type="button" class="btn btn-orange" data-testid="save-ai-config-btn" onclick="saveAiConfigFromUi()">💾 Lưu cấu hình bộ não (`ai-config.json`)</button>
+            </div>
+          </div>
+
+          <!-- CÀI ĐẶT NÂNG CAO BƯỚC 1 -->
+          <details id="brain-settings-details" class="compact-fold" style="margin-top:12px;">
+            <summary>⚙️ Cài đặt nâng cao: Phụ đề, Tách nhạc Demucs &amp; Whisper</summary>
+            <div class="compact-fold-body">
+              <div class="idea-box">
+                <div class="field-group">
+                  <label for="cfg-subtitle-align">📝 Căn thời gian phụ đề</label>
+                  <select id="cfg-subtitle-align">
+                    <option value="heuristic-silence">Chia theo âm tiết + khoảng lặng — Node thuần ($0)</option>
+                    <option value="faster-whisper-local" data-requires="speechPython">faster-whisper local ($0, cần Python)</option>
+                    <option value="voicestudio-whisperx" data-requires="voicestudio">VoiceStudio · WhisperX ($0)</option>
+                  </select>
+                  <p class="cost-hint" data-hint-for="cfg-subtitle-align"></p>
+                </div>
+                <div class="field-group">
+                  <label for="cfg-subtitle-style">💬 Kiểu phụ đề trên video</label>
+                  <select id="cfg-subtitle-style">
+                    <option value="box">Khung phụ đề cả câu ($0)</option>
+                    <option value="word-highlight" data-requires="libass">Highlight từng từ kiểu TikTok ($0)</option>
+                  </select>
+                  <p class="cost-hint" data-hint-for="cfg-subtitle-style"></p>
+                </div>
+                <div class="field-group">
+                  <label for="cfg-xray-audio">🔬 Tách nhạc &amp; bóc băng video mẫu</label>
+                  <select id="cfg-xray-audio">
+                    <option value="none">Không tách — đo BPM trực tiếp ($0)</option>
+                    <option value="voicestudio-asr" data-requires="voicestudio">VoiceStudio · WhisperX bóc băng ($0)</option>
+                    <option value="demucs-faster-whisper-local" data-requires="speechPython">Demucs + faster-whisper ($0, CPU)</option>
+                  </select>
+                  <p class="cost-hint" data-hint-for="cfg-xray-audio"></p>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="step-footer-nav">
+          <span></span>
+          <button type="button" class="btn btn-orange" onclick="goToStep(2)">Tiếp tục Bước 2: Tài sản &amp; Chiến lược →</button>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           BƯỚC 2: TÀI SẢN ĐẦU VÀO & PHÂN TÍCH CHIẾN LƯỢC
+      ========================================================= -->
+      <section id="step-2-assets" class="slide-card step-panel" data-step="2">
+        <div class="slide-meta">
+          <span>BƯỚC 2 / 6 • TÀI SẢN ĐẦU VÀO, PHÂN TÍCH &amp; CHIẾN LƯỢC SẢN XUẤT</span>
+          <div class="section-tools">
+            <button class="icon-pill-btn help-btn" onclick="toggleHelpDrawer('help-slide-02')">❓ Hướng dẫn</button>
+            <button class="icon-pill-btn" onclick="loadCampaignFromSelect()">📂 Nạp chiến dịch đã lưu</button>
+          </div>
+        </div>
+
+        <div id="help-slide-02" class="help-drawer">
+          <strong>💡 Hướng dẫn Bước 2:</strong><br/>
+          • Chọn hoặc kéo thả <strong>Ảnh Sản phẩm gốc</strong>, <strong>Ảnh Nhân vật gốc</strong> và <strong>Video mẫu</strong>.<br/>
+          • Chọn <strong>Phương án sản xuất</strong>: Quay thật (`real-footage` $0), Hybrid AI Keyframe (tự gán cảnh mở đầu/trải nghiệm dùng AI, giữ cận cảnh SP thật), hoặc AI Motion.<br/>
+          • Bấm <strong>🔍 Phân tích Video Mẫu</strong> và xác nhận kịch bản 6 khối bên dưới.
+        </div>
+
+        <!-- 1. CHỌN & KÉO THẢ TÀI SẢN ĐẦU VÀO (GỘP DUY NHẤT 1 NƠI) -->
+        <div class="idea-box">
+          <div class="field-group">
+            <label style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span>📦 Sản phẩm gốc (<code>assets/products/</code>)</span>
+              <span style="display:flex;gap:6px;">
+                <button type="button" class="icon-pill-btn" onclick="toggleNewProductBox()">➕ Thêm SP</button>
+                <button type="button" class="icon-pill-btn" onclick="openSelectedAssetPath('product')">📂 Mở</button>
+              </span>
+            </label>
+            <select id="inp-product" data-testid="product-select" onchange="onProductChange()"></select>
+            <div id="new-product-box" style="display:none;margin-top:8px;padding:10px;border:1px solid #FDBA74;border-radius:10px;background:#FFFBEB;">
+              <strong style="font-size:12px;color:#9A3412;display:block;margin-bottom:6px;">➕ Tạo Sản Phẩm Mới</strong>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <input type="text" id="new-prod-name" placeholder="Tên sản phẩm..." style="grid-column:1 / -1;" />
+                <input type="text" id="new-prod-price" placeholder="Giá gốc (vd: 299.000đ)" />
+                <input type="text" id="new-prod-sale" placeholder="Giá Sale (vd: 199.000đ)" />
+                <input type="text" id="new-prod-highlights" placeholder="Điểm nổi bật (ngăn bởi |)" style="grid-column:1 / -1;" />
+                <input type="text" id="new-prod-features" placeholder="Đặc điểm khóa (màu, logo, chất liệu...)" style="grid-column:1 / -1;" />
+              </div>
+              <div style="display:flex;gap:6px;margin-top:8px;">
+                <button type="button" class="btn btn-primary" style="padding:6px 12px;font-size:12px;" onclick="saveNewProductFromUi()">💾 Lưu SP Mới</button>
+                <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:12px;" onclick="toggleNewProductBox(false)">Đóng</button>
+              </div>
+            </div>
+            <div class="dropzone-card compact-dz" id="dz-product" ondragover="handleDragOver(event,this)" ondragleave="handleDragLeave(event,this)" ondrop="handleAssetDrop(event,'product')" onclick="document.getElementById('file-product').click()" style="margin-top:6px;">
+              <input type="file" id="file-product" accept="image/*" style="display:none" onchange="handleAssetSelect(event,'product')" />
+              <div class="dropzone-preview" id="preview-product" data-testid="preview-product-box" style="height:105px;">
+                <span style="font-size:12px;color:var(--text-muted);padding:10px;">Kéo thả ảnh SP gốc (.png, .jpg)</span>
+              </div>
+              <div class="dropzone-status" id="status-product" data-testid="status-product">Đang chờ ảnh sản phẩm...</div>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span>🧑 Nhân vật gốc (<code>assets/characters/</code>)</span>
+              <span style="display:flex;gap:6px;">
+                <button type="button" class="icon-pill-btn" onclick="openInKolStudio()">🌟 KOL Studio</button>
+                <button type="button" class="icon-pill-btn" onclick="openSelectedAssetPath('character')">📂 Mở</button>
+              </span>
+            </label>
+            <select id="inp-character" data-testid="character-select" onchange="onProductChange()"></select>
+            <div class="dropzone-card compact-dz" id="dz-character" ondragover="handleDragOver(event,this)" ondragleave="handleDragLeave(event,this)" ondrop="handleAssetDrop(event,'character')" onclick="document.getElementById('file-character').click()" style="margin-top:6px;">
+              <input type="file" id="file-character" accept="image/*" style="display:none" onchange="handleAssetSelect(event,'character')" />
+              <div class="dropzone-preview" id="preview-character" data-testid="preview-character-box" style="height:105px;">
+                <span style="font-size:12px;color:var(--text-muted);padding:10px;">Kéo thả ảnh Nhân vật gốc (.png, .jpg)</span>
+              </div>
+              <div class="dropzone-status" id="status-character" data-testid="status-character">Đang chờ ảnh nhân vật...</div>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label>🎬 Video Mẫu tham chiếu (Nhịp cắt &amp; Bố cục)</label>
+            <select id="inp-sample-video" onchange="onSampleVideoSelectChange()"></select>
+            <div style="display:flex;gap:6px;margin-top:6px;">
+              <input type="url" id="inp-sample-url" placeholder="Hoặc dán link TikTok / Shopee / Facebook..." style="flex:1;" />
+              <button type="button" class="btn btn-outline" style="padding:8px 10px;font-size:12px;" onclick="importSampleVideoFromUrl()">🌐 Tải</button>
+            </div>
+            <div class="dropzone-card compact-dz" id="dz-footage" ondragover="handleDragOver(event,this)" ondragleave="handleDragLeave(event,this)" ondrop="handleAssetDrop(event,'footage')" onclick="document.getElementById('file-footage').click()" style="margin-top:6px;">
+              <input type="file" id="file-footage" accept="video/mp4,video/quicktime,video/*" style="display:none" onchange="handleAssetSelect(event,'footage')" />
+              <div class="dropzone-preview" id="preview-footage" style="height:82px;">
+                <span style="font-size:12px;color:var(--text-muted);padding:10px;">Kéo thả Video Mẫu (.mp4, .mov)</span>
+              </div>
+              <div class="dropzone-status" id="status-footage">Tự động trích 4 khung hình &amp; nhịp cắt</div>
             </div>
           </div>
         </div>
-        <div class="cost-estimate" id="cost-estimate" aria-live="polite">
-          <span class="cost-estimate-label">Ước tính mỗi video</span>
-          <strong class="cost-total" id="cost-total">—</strong>
-          <p class="cost-verdict" id="cost-verdict">Đang tính…</p>
-          <ul class="cost-breakdown" id="cost-breakdown"></ul>
-        </div>
-        <div class="cost-actions">
-          <button class="btn btn-orange" onclick="saveAiConfigFromUi()">💾 Lưu cấu hình bộ não &amp; công cụ</button>
-        </div>
-      </div>
-        </div>
-      </details>
-    </section>
 
-    <!-- SLIDE 01/08: ĐỘI LÀM VIDEO A.I. -->
-    <section id="slide-01" class="slide-card">
-      <div class="slide-meta">
-        <span>01 / 08 • 7 TRỢ LÝ • 1 CỖ MÁY</span>
-        <div class="section-tools">
-          <button class="icon-pill-btn help-btn" onclick="toggleHelpDrawer('help-slide-01')">❓ Hướng dẫn mục 01</button>
-          <button class="icon-pill-btn" onclick="openProjectFile('docs/HUONG_DAN_SU_DUNG.md')">📂 Mở `HUONG_DAN_SU_DUNG.md`</button>
-          <button class="icon-pill-btn" onclick="openProjectFile('ARCHITECTURE.md')">📂 Mở `ARCHITECTURE.md`</button>
-        </div>
-      </div>
-
-      <div id="help-slide-01" class="help-drawer">
-        <strong>💡 Hướng dẫn Mục 01 (Tổng quan 7 Trợ lý):</strong><br/>
-        • Đây là sơ đồ điều hành tổng thể. Bạn có thể <strong>bấm chuột vào bất kỳ ô Trợ lý nào (01 → 07)</strong> để cuộn nhanh tới khu vực làm việc của trợ lý đó.<br/>
-        • Mục tiêu xuyên suốt: Lấy <strong>Ảnh/Video Người thật + Ảnh Sản phẩm thật</strong> bạn đưa vào, để AI xử lý kịch bản, ghép cảnh, lồng giọng đọc tiếng Việt tự nhiên và xuất ra video MP4 dọc 1080×1920 sắc nét như quay thực tế.
-      </div>
-
-      <div>
-        <h1 class="slide-headline">
-          MÌNH DỰNG NGUYÊN MỘT
-          <span class="accent">ĐỘI LÀM VIDEO A.I.</span>
-        </h1>
-        <p class="slide-sub" style="margin-top:8px;">BÁM SÁT NGƯỜI THẬT & ẢNH SẢN PHẨM THẬT — KỊCH BẢN, CẢNH QUAY & GIỌNG ĐỌC TỰ NHIÊN NHƯ THẬT</p>
-      </div>
-
-      <div class="team-grid">
-        <div class="assistant-card" onclick="scrollToSlide('slide-03')">
-          <div class="assistant-top"><span class="assistant-icon">💡</span><span class="assistant-num">01</span></div>
-          <div class="assistant-title">SÁNG TẠO HOOK</div>
-          <div class="assistant-desc">Nghĩ 15 hook theo 5 cơ chế, giữ 6 ứng viên</div>
-        </div>
-        <div class="assistant-card" onclick="scrollToSlide('slide-03')">
-          <div class="assistant-top"><span class="assistant-icon">🎚️</span><span class="assistant-num">02</span></div>
-          <div class="assistant-title">PHẢN BIỆN HOOK</div>
-          <div class="assistant-desc">Chấm 5 tiêu chí thang 100, dưới 70 loại</div>
-        </div>
-        <div class="assistant-card" onclick="scrollToSlide('slide-03')">
-          <div class="assistant-top"><span class="assistant-icon">⭐</span><span class="assistant-num">03</span></div>
-          <div class="assistant-title">TUYỂN CHỌN HOOK</div>
-          <div class="assistant-desc">Thử đọc 3 giây, chọn đúng 1 hook thắng</div>
-        </div>
-        <div class="assistant-card" onclick="scrollToSlide('slide-04')">
-          <div class="assistant-top"><span class="assistant-icon">✍️</span><span class="assistant-num">04</span></div>
-          <div class="assistant-title">BIÊN TẬP KỊCH BẢN</div>
-          <div class="assistant-desc">Viết lời đọc 6 khối, trả lời hook trong 15s đầu</div>
-        </div>
-        <div class="assistant-card" onclick="scrollToSlide('slide-05')">
-          <div class="assistant-top"><span class="assistant-icon">👁️</span><span class="assistant-num">05</span></div>
-          <div class="assistant-title">KÉO THẢ & ĐẠO DIỄN</div>
-          <div class="assistant-desc">Kéo thả ảnh người/SP thật & dựng phân cảnh</div>
-        </div>
-        <div class="assistant-card" onclick="scrollToSlide('slide-06')">
-          <div class="assistant-top"><span class="assistant-icon">🎙️</span><span class="assistant-num">06</span></div>
-          <div class="assistant-title">GIỌNG ĐỌC & DỰNG REEL</div>
-          <div class="assistant-desc">Sinh lời thoại tiếng Việt + Xuất MP4 1080×1920</div>
-        </div>
-        <div class="assistant-card" onclick="scrollToSlide('slide-07')">
-          <div class="assistant-top"><span class="assistant-icon">🛡️</span><span class="assistant-num">07</span></div>
-          <div class="assistant-title">KIỂM DUYỆT SSIM</div>
-          <div class="assistant-desc">Kiểm tra đủ hình, đủ tiếng & không biến dạng</div>
-        </div>
-        <div class="assistant-card orange-card" onclick="scrollToSlide('slide-06')">
-          <div class="assistant-top"><span class="assistant-icon">▶️</span><span class="assistant-num">ĐẦU RA</span></div>
-          <div class="assistant-title">REEL 9:16 CÓ TIẾNG</div>
-          <div class="assistant-desc">Người thật + SP thật + Giọng thuyết minh chuẩn</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SLIDE 02/08: PHÂN TÍCH VIDEO MẪU & THAY THẾ BẰNG SẢN PHẨM + NHÂN VẬT CỦA MÌNH -->
-    <section id="slide-02" class="slide-card">
-      <div class="slide-meta">
-        <span>02 / 08 • PHÂN TÍCH VIDEO MẪU → THAY THẾ BẰNG SẢN PHẨM & NHÂN VẬT CỦA BẠN</span>
-        <div class="section-tools">
-          <button class="icon-pill-btn help-btn" onclick="toggleHelpDrawer('help-slide-02')">❓ Hướng dẫn mục 02</button>
-          <button class="icon-pill-btn" onclick="openSampleAnalysisFile()">📂 Mở `analysis.json` (Video mẫu)</button>
-          <button class="icon-pill-btn" onclick="openSelectedProductFile()">📂 Mở `product.json`</button>
-          <button class="icon-pill-btn" onclick="openSelectedCharacterFile()">📂 Mở `character.json`</button>
-          <button class="icon-pill-btn" onclick="openProjectFile('assets/brand-kit/brand.json')">📂 Mở `brand.json`</button>
-        </div>
-      </div>
-
-      <div id="help-slide-02" class="help-drawer">
-        <strong>💡 Hướng dẫn Mục 02 (Phân tích Video Mẫu & Thay thế bằng Sản phẩm + Nhân vật của bạn):</strong><br/>
-        1. <strong>Nguyên lý hoạt động mới:</strong> Khi bạn tải lên <strong>1 Video Mẫu</strong> (ở Mục 05 hoặc chọn trong danh sách Video mẫu dưới đây), hệ thống sẽ phân tích thời lượng, nhịp chuyển cảnh, trích xuất 4 khung hình mẫu theo mốc thời gian và rút ra <strong>Ý tưởng gốc từ Video mẫu</strong>.<br/>
-        2. <strong>Cơ chế Thay thế 100%:</strong> Hệ thống <strong>không chèn hình sản phẩm/người của video mẫu</strong> vào video thành phẩm, mà dùng <strong>Ảnh Sản phẩm thật của bạn (`product.json`)</strong> và <strong>Ảnh Nhân vật thật của bạn (`character.json`)</strong> để thay thế hoàn toàn vào đúng nhịp dựng đó!<br/>
-        3. Bấm <strong>🔍 1. Phân Tích Video Mẫu & Lấy Ý Tưởng</strong> để trích xuất ý tưởng mới nhất, sau đó bấm <strong>⚡ 2. Giao Ý Tưởng & Thay Thế SP + Nhân Vật Của Mình</strong>.
-      </div>
-
-      <div>
-        <h2 class="slide-headline">
-          PHÂN TÍCH VIDEO MẪU
-          <span class="accent">& THAY BẰNG SP + NHÂN VẬT CỦA MÌNH.</span>
-        </h2>
-        <p class="slide-sub" style="margin-top:6px;">LẤY Ý TƯỞNG & NHỊP DỰNG TỪ VIDEO MẪU — THAY THẾ 100% BẰNG ẢNH SẢN PHẨM THẬT & NGƯỜI THẬT CỦA BẠN</p>
-      </div>
-
-      <div class="idea-box">
-        <div class="field-group">
-          <label style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <span>🎬 Video mẫu (`assets/footage/`) <span class="tip-badge" tabindex="0" data-tip="Chọn hoặc kéo thả video đối thủ/mẫu làm khung nhịp dựng. Nên chọn clip ≤ 90s, tên không dấu, có tiếng rõ.">?</span></span>
-            <button type="button" class="icon-pill-btn" onclick="openSelectedAssetPath('footage')" title="Mở thẳng thư mục hoặc file video mẫu trên máy">📂 Mở đường dẫn</button>
-          </label>
-          <select id="inp-sample-video" onchange="onSampleVideoSelectChange()"></select>
-          <div class="mini-dropzone" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="handleMiniDrop(event,'footage')" onclick="document.getElementById('mini-file-footage').click()" style="margin-top:6px;padding:8px 10px;border:1.5px dashed #FDBA74;border-radius:8px;background:#FFF7ED;cursor:pointer;font-size:11.5px;line-height:1.4;">
-            <strong>📥 Kéo thả Video mẫu vào đây</strong> hoặc bấm chọn file
-            <div style="color:#64748B;">• Định dạng: <code>.mp4, .mov, .m4v</code> • Yêu cầu: ≤ 90s, tên file không dấu, có tiếng rõ.</div>
-            <input id="mini-file-footage" type="file" accept=".mp4,.mov,.m4v,video/*" style="display:none;" onchange="handleMiniFileInput(this,'footage')" />
-          </div>
-        </div>
-        <div class="field-group">
-          <label>🔗 Hoặc dán Link TikTok / Shorts / Reels</label>
-          <div style="display:flex;gap:8px;">
-            <input type="text" id="inp-sample-url" placeholder="https://www.tiktok.com/... hoặc YouTube Shorts" style="flex:1;" />
-            <button class="btn btn-outline" onclick="importSampleVideoFromUrl()" style="white-space:nowrap;">⬇️ Tải từ Link</button>
-          </div>
-        </div>
-        <div class="field-group">
-          <label>🏷️ Ngành hàng & Phong cách viết lại kịch bản</label>
-          <div style="display:flex;gap:8px;">
-            <select id="inp-industry" style="flex:1;">
-              <option value="home">🏠 Gia dụng & đời sống</option>
-              <option value="tech">📱 Công nghệ & phụ kiện</option>
-              <option value="beauty">💄 Làm đẹp & chăm sóc da</option>
-              <option value="fashion">👗 Thời trang & phụ kiện</option>
-              <option value="food">🍹 Ăn uống & F&B</option>
-              <option value="education">📚 Giáo dục & khoá học</option>
-              <option value="other">📦 Ngành hàng khác</option>
+        <!-- 2. CHỌN PHƯƠNG ÁN SẢN XUẤT & MÃ CHIẾN DỊCH -->
+        <div class="idea-box" style="margin-top:10px;background:#FFFDF9;border:1.5px solid var(--orange-border);border-radius:12px;padding:12px;">
+          <div class="field-group">
+            <label for="inp-mode">🎯 Phương án sản xuất (Execution Mode)</label>
+            <select id="inp-mode" data-testid="execution-mode-select" onchange="onModeChange()">
+              <option value="real-footage" selected>📹 Quay thật / Ảnh thật 100% (real-footage — $0)</option>
+              <option value="hybrid-ai">✨ Hybrid AI Keyframe (AI mở đầu/trải nghiệm + giữ 100% SP cận cảnh)</option>
+              <option value="ai-motion">🎬 AI Motion (Keyframe AI + Chuyển động Veo/Wan)</option>
             </select>
-            <select id="inp-tone-style" style="flex:1;">
+          </div>
+          <div class="field-group">
+            <label for="inp-campaign-id">🏷️ Mã chiến dịch (Slug)</label>
+            <input type="text" id="inp-campaign-id" data-testid="campaign-id-input" value="sample-campaign" onchange="normalizeCampaignIdInput()" onblur="normalizeCampaignIdInput()" />
+          </div>
+          <div class="field-group">
+            <label for="inp-style">🎨 Phong cách nhịp dựng</label>
+            <select id="inp-style">
               <option value="ugc-iphone">📱 UGC chân thực (iPhone)</option>
               <option value="cinematic">🎬 Điện ảnh (Tone ấm, bokeh)</option>
               <option value="luxury">💎 Sang trọng tối giản (Studio)</option>
@@ -376,571 +391,581 @@
               <option value="funny">😄 Hài hước phóng đại</option>
             </select>
           </div>
-        </div>
-        <div class="field-group">
-          <label style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span>📦 Sản phẩm của bạn (`assets/products/`) <span class="tip-badge" tabindex="0" data-tip="Ảnh sản phẩm thật giữ nguyên 100% logo & bao bì. Nên dùng ảnh PNG đã tách nền trắng để không bị viền trắng.">?</span></span>
-            <span style="display:flex;gap:6px;">
-              <button type="button" class="icon-pill-btn" onclick="toggleNewProductBox()" title="Tạo nhanh sản phẩm mới ngay trên web">➕ Thêm SP mới</button>
-              <button type="button" class="icon-pill-btn" onclick="openSelectedAssetPath('product')" title="Mở thẳng thư mục hoặc ảnh sản phẩm trên máy">📂 Mở đường dẫn</button>
-            </span>
-          </label>
-          <select id="inp-product" onchange="onProductChange()"></select>
-          <div id="new-product-box" style="display:none;margin-top:8px;padding:10px;border:1px solid #FDBA74;border-radius:10px;background:#FFFBEB;">
-            <strong style="font-size:12px;color:#9A3412;display:block;margin-bottom:6px;">➕ Tạo Sản Phẩm Mới (`assets/products/&lt;id&gt;/product.json`)</strong>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-              <input type="text" id="new-prod-name" placeholder="Tên sản phẩm (bắt buộc)..." style="grid-column:1 / -1;" />
-              <input type="text" id="new-prod-price" placeholder="Giá gốc (vd: 299.000đ)" />
-              <input type="text" id="new-prod-sale" placeholder="Giá Sale (vd: 199.000đ)" />
-              <input type="text" id="new-prod-highlights" placeholder="Điểm nổi bật (ngăn bởi dấu |)" style="grid-column:1 / -1;" />
-              <input type="text" id="new-prod-features" placeholder="Đặc điểm khóa (màu sắc, logo, chất liệu...)" style="grid-column:1 / -1;" />
-            </div>
-            <div style="display:flex;gap:6px;margin-top:8px;">
-              <button type="button" class="btn btn-primary" style="padding:6px 12px;font-size:12px;" onclick="saveNewProductFromUi()">💾 Lưu Sản Phẩm Mới</button>
-              <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:12px;" onclick="toggleNewProductBox(false)">Đóng</button>
-            </div>
-          </div>
-          <div class="mini-dropzone" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="handleMiniDrop(event,'product')" onclick="document.getElementById('mini-file-product').click()" style="margin-top:6px;padding:8px 10px;border:1.5px dashed #CBD5E1;border-radius:8px;background:#F8FAFC;cursor:pointer;font-size:11.5px;line-height:1.4;">
-            <strong>📥 Kéo thả Ảnh sản phẩm vào đây</strong> hoặc bấm chọn file
-            <div style="color:#64748B;">• Định dạng: <code>.png, .jpg, .webp</code> • Yêu cầu: ≥ 720px, rõ logo/bao bì; ưu tiên PNG tách nền.</div>
-            <input id="mini-file-product" type="file" accept=".png,.jpg,.jpeg,.webp,image/*" style="display:none;" onchange="handleMiniFileInput(this,'product')" />
+          <div class="field-group" style="grid-column: 1 / -1;">
+            <label>💡 Ý tưởng rút ra từ Video Mẫu (Đã tự động ánh xạ sang SP &amp; Nhân vật của bạn)</label>
+            <textarea id="inp-raw-idea" data-testid="raw-idea-input">Đang phân tích cấu trúc từ Video Mẫu...</textarea>
           </div>
         </div>
-        <div class="field-group">
-          <label style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span>🧑 Nhân vật của bạn (`assets/characters/`) <span class="tip-badge" tabindex="0" data-tip="Ảnh người mẫu/KOL thật để thay thế nhân vật trong video mẫu. Chọn ảnh chính diện, đủ sáng, rõ mặt ≥ 720px.">?</span></span>
-            <span style="display:flex;gap:6px;">
-              <button type="button" class="icon-pill-btn" onclick="openInKolStudio()" title="Mở và chỉnh sửa nhân vật này trong KOL AI Studio">🌟 KOL Studio</button>
-              <button type="button" class="icon-pill-btn" onclick="openSelectedAssetPath('character')" title="Mở thẳng thư mục hoặc ảnh nhân vật trên máy">📂 Mở đường dẫn</button>
-            </span>
-          </label>
-          <select id="inp-character" onchange="onProductChange()"></select>
-          <div class="mini-dropzone" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="handleMiniDrop(event,'character')" onclick="document.getElementById('mini-file-character').click()" style="margin-top:6px;padding:8px 10px;border:1.5px dashed #CBD5E1;border-radius:8px;background:#F8FAFC;cursor:pointer;font-size:11.5px;line-height:1.4;">
-            <strong>📥 Kéo thả Ảnh nhân vật / KOL vào đây</strong> hoặc bấm chọn file
-            <div style="color:#64748B;">• Định dạng: <code>.png, .jpg, .webp</code> • Yêu cầu: chính diện, đủ sáng, không che mặt, ≥ 720px.</div>
-            <input id="mini-file-character" type="file" accept=".png,.jpg,.jpeg,.webp,image/*" style="display:none;" onchange="handleMiniFileInput(this,'character')" />
-          </div>
-        </div>
-        <div class="field-group">
-          <label>Chế độ thay thế &amp; Mã chiến dịch (Slug) <span class="tip-badge" tabindex="0" data-tip="Mã chiến dịch chỉ dùng chữ thường không dấu và dấu gạch ngang (-), ví dụ: binh-giu-nhiet-t11. Không dùng khoảng trắng.">?</span></label>
-          <div style="display:flex;gap:8px;">
-            <input type="text" id="inp-campaign-id" value="sample-campaign" style="flex:1;" title="Mã chiến dịch" />
-            <select id="inp-mode" onchange="onModeChange()" style="flex:1.4;">
-              <option value="real-footage" selected>🔄 Thay SP & Nhân vật của mình theo nhịp Video Mẫu</option>
-              <option value="hybrid-ai">✨ Hybrid AI (Keyframe QC + Lồng tiếng)</option>
-            </select>
-          </div>
-        </div>
-        <div class="field-group" style="grid-column: 1 / -1;">
-          <label>💡 Ý tưởng rút ra từ Video Mẫu (Đã tự động ánh xạ sang Sản phẩm & Nhân vật của bạn — Có thể sửa thêm)</label>
-          <textarea id="inp-raw-idea">Đang phân tích cấu trúc từ Video Mẫu để thay thế bằng Sản phẩm và Nhân vật của bạn...</textarea>
-        </div>
-      </div>
 
-      <!-- BẢNG KẾT QUẢ PHÂN TÍCH VIDEO MẪU & 4 KHUNG HÌNH THAY THẾ -->
-      <div id="sample-analysis-container" class="idea-box" style="grid-template-columns: 1fr; background:#FFFDF9; border-color:var(--orange-border);"></div>
-
-      <!-- Bảng Khóa Bảo Toàn Chi Tiết Sản Phẩm Thật & Người Thật -->
-      <div class="source-grid" id="truth-lock-summary"></div>
-
-      <div class="btn-row">
-        <button class="btn" onclick="triggerSampleVideoAnalysis()">🔍 1. Phân Tích Video Mẫu & Lấy Ý Tưởng</button>
-        <button class="btn btn-outline" onclick="triggerGeminiXray()">🧠 Giải Phẫu Sâu Gemini (X-Ray AI)</button>
-        <button class="btn btn-outline" onclick="applyRemakeToHooksAndScript()">✨ Áp Công Thức Sang Hook & 6 Khối</button>
-        <button class="btn btn-outline" onclick="generateCharacterSheetUi()">🎭 Tạo Bộ Ảnh Nhân Vật 4 Góc</button>
-        <button class="btn btn-orange" onclick="runAllAssistants()">⚡ 2. Áp Dụng Ý Tưởng & Thay Thế SP + Nhân Vật Của Mình (01 → 05)</button>
-        <button class="btn btn-outline" onclick="scrollToSlide('slide-05')">📥 Kéo thả đổi Video mẫu / Ảnh SP / Ảnh Nhân vật</button>
-        <button class="btn btn-outline" onclick="loadCampaignFromSelect()">📂 Nạp chiến dịch đã lưu</button>
-      </div>
-    </section>
-
-    <!-- SLIDE 03/08: TRƯỚC HẾT, 3 TRỢ LÝ LO CÁI HOOK & BẢNG ĐỔI Ý TƯỞNG TỪNG HOOK -->
-    <section id="slide-03" class="slide-card">
-      <div class="slide-meta">
-        <span>03 / 08 • TRỢ LÝ 01 – 02 – 03 • HOOK & BẢNG THAY ĐỔI Ý TƯỞNG TỪNG HOOK</span>
-        <div class="section-tools">
-          <button class="icon-pill-btn help-btn" onclick="toggleHelpDrawer('help-slide-03')">❓ Hướng dẫn mục 03 & Bảng đổi ý tưởng Hook</button>
-          <button class="icon-pill-btn" onclick="openCurrentCampaignFile('campaign.json')">📂 Mở `campaign.json`</button>
-        </div>
-      </div>
-
-      <div id="help-slide-03" class="help-drawer">
-        <strong>💡 Hướng dẫn Mục 03 (Phễu lọc Hook & Bảng Thay Đổi Ý Tưởng Cho Từng Hook):</strong><br/>
-        • <strong>Mặc định:</strong> 15 câu Hook được sinh ra dựa trên <strong>Ý tưởng gốc của Video Mẫu</strong> kết hợp với tên và tính năng thật của sản phẩm bạn.<br/>
-        • <strong>Muốn làm khác với Video Mẫu ở từng Hook?</strong> Hãy dùng <strong>🎛️ BẢNG THAY ĐỔI Ý TƯỞNG CHO TỪNG HOOK</strong> ngay bên dưới:<br/>
-        &nbsp;&nbsp;1. Ở cột <strong>"Hướng triển khai (So với Video Mẫu)"</strong>, chuyển từ <em>"🎯 Giống Video Mẫu"</em> sang hướng khác (ví dụ: <em>"🔄 Đổi Nỗi Đau Mới"</em>, <em>"🔥 Đảo Ngược Tình Huống"</em>, <em>"🧪 Test Thực Tế 3s Đầu"</em>, <em>"🎁 Đập Giá Sốc Đầu Video"</em> hoặc <em>"✍️ Tự Nhập Ý Tưởng Mới"</em>).<br/>
-        &nbsp;&nbsp;2. Sửa hoặc nhập ý tưởng riêng vào cột <strong>"Ý tưởng / Tình huống riêng cho Hook này"</strong> rồi bấm <strong>⚡ Tạo lại Hook</strong>.<br/>
-        &nbsp;&nbsp;3. Bấm <strong>🏆 Chọn & Áp Dụng</strong> ở dòng Hook bạn ưng ý nhất — hệ thống sẽ tự động cập nhật cả <strong>Kịch bản 6 khối (Mục 04)</strong> và <strong>Bảng Phân Cảnh Thay Thế (Mục 05)</strong> theo đúng ý tưởng mới của Hook đó!
-      </div>
-
-      <div>
-        <h2 class="slide-headline">
-          TRƯỚC HẾT, 3 TRỢ LÝ LO CÁI HOOK
-          <span class="accent">& BẢNG ĐỔI Ý TƯỞNG KHÁC VIDEO MẪU.</span>
-        </h2>
-        <p class="slide-sub" style="margin-top:6px;">CÓ THỂ BÁM SÁT Ý TƯỞNG VIDEO MẪU HOẶC ĐỔI Ý TƯỞNG RIÊNG CHO TỪNG HOOK NGAY TRONG BẢNG DƯỚI ĐÂY</p>
-      </div>
-
-      <div class="funnel-pills">
-        <div class="funnel-pill"><strong id="cnt-hook-15">15</strong> <span>hook nghĩ ra</span></div>
-        <span class="pipeline-arrow">→</span>
-        <div class="funnel-pill"><strong id="cnt-hook-6">6</strong> <span>ứng viên (≥70đ)</span></div>
-        <span class="pipeline-arrow">→</span>
-        <div class="funnel-pill"><strong id="cnt-hook-3">3</strong> <span>bản đã sửa</span></div>
-        <span class="pipeline-arrow">→</span>
-        <div class="funnel-pill winner"><strong id="cnt-hook-1">1</strong> <span>hook thắng</span></div>
-      </div>
-
-      <div class="btn-row">
-        <button class="btn" onclick="generate15Hooks()">🔄 Sinh lại 15 Hook từ Video Mẫu & Sản phẩm</button>
-        <button class="btn btn-outline" onclick="filterOnlyQualifiedHooks()">Chỉ hiện ứng viên ≥ 70 điểm</button>
-        <button class="btn btn-orange" onclick="applyWinnerHookIdeaToScriptAndScenes()">⚡ Áp dụng Ý tưởng của Hook Thắng xuống Kịch bản & Phân cảnh</button>
-        <span id="winner-hook-readtime" style="font-size:12px;font-weight:800;color:var(--orange);"></span>
-      </div>
-
-      <!-- BẢNG THAY ĐỔI Ý TƯỞNG CHO TỪNG HOOK (NẾU MUỐN LÀM KHÁC VỚI VIDEO MẪU) -->
-      <div class="scene-table-wrap" style="border:2px solid var(--orange-border);background:#FFFDF9;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-          <div>
-            <strong style="font-size:14px;color:var(--orange);text-transform:uppercase;">🎛️ BẢNG THAY ĐỔI Ý TƯỞNG CHO TỪNG HOOK (LÀM GIỐNG HOẶC LÀM KHÁC VIDEO MẪU)</strong>
-            <div style="font-size:12px;color:var(--text-muted);">Chọn hướng ý tưởng riêng cho từng Hook nếu bạn muốn mở đầu và triển khai khác đi so với Video Mẫu.</div>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <button class="icon-pill-btn" onclick="resetAllHooksToSampleIdea()">🎯 Đặt lại tất cả theo Video Mẫu</button>
-            <button class="icon-pill-btn" style="background:var(--orange);color:#FFF;border-color:var(--orange);" onclick="regenerateAllCustomizedHooks()">⚡ Sinh lại các Hook đã đổi ý tưởng</button>
-          </div>
-        </div>
-        <table class="clean-table">
-          <thead>
-            <tr>
-              <th># / Cơ chế & Điểm</th>
-              <th>Hướng triển khai (So với Video Mẫu)</th>
-              <th>Ý tưởng / Tình huống riêng cho Hook này (Nếu làm khác Video Mẫu)</th>
-              <th>Lời thoại Hook & Cảnh 3s đầu (Thay SP + Nhân vật của bạn)</th>
-              <th>Thao tác / Chọn</th>
-            </tr>
-          </thead>
-          <tbody id="hook-idea-table-tbody"></tbody>
-        </table>
-      </div>
-
-      <div id="hook-list-container" class="hook-list"></div>
-    </section>
-
-    <!-- SLIDE 04/08: RỒI TRỢ LÝ KỊCH BẢN VIẾT LỜI ĐỌC -->
-    <section id="slide-04" class="slide-card">
-      <div class="slide-meta">
-        <span>04 / 08 • TRỢ LÝ 04 • KỊCH BẢN 6 KHỐI</span>
-        <div class="section-tools">
-          <button class="icon-pill-btn help-btn" onclick="toggleHelpDrawer('help-slide-04')">❓ Hướng dẫn mục 04</button>
-          <button class="icon-pill-btn" onclick="openCurrentCampaignFile('prompts.md')">📂 Mở `prompts.md`</button>
-        </div>
-      </div>
-
-      <div id="help-slide-04" class="help-drawer">
-        <strong>💡 Hướng dẫn Mục 04 (Biên tập lời đọc 6 khối):</strong><br/>
-        • Lời đọc được chia thành 6 khối chuẩn chuyển đổi: <strong>1. HOOK → 2. VẤN ĐỀ → 3. LẬT Ý → 4. BẰNG CHỨNG → 5. KẾT QUẢ → 6. CTA</strong>.<br/>
-        • Bạn có thể sửa trực tiếp lời thoại trong các ô từ số 2 đến số 6 (ô số 1 được khóa chặt theo Hook thắng ở mục 03).<br/>
-        • Sửa xong, bấm <strong>↳ Đẩy 6 khối lời đọc xuống Bảng Phân Cảnh</strong> để cập nhật lời đọc cho bộ phận tạo giọng nói và dựng hình.
-      </div>
-
-      <div>
-        <h2 class="slide-headline">
-          RỒI TRỢ LÝ KỊCH BẢN
-          <span class="accent">VIẾT LỜI ĐỌC.</span>
-        </h2>
-        <p class="slide-sub" style="margin-top:6px;">GIỮ NGUYÊN HOOK THẮNG. KHÔNG TỰ ĐỔI HOOK, KHÔNG BỊA SỐ LIỆU NGOÀI PRODUCT.JSON</p>
-      </div>
-
-      <div class="btn-row">
-        <span style="font-size:13px;font-weight:800;">⏱️ Tổng thời lượng đọc ước tính: <strong id="script-duration-badge" style="color:var(--orange);">0 giây</strong></span>
-        <button class="btn btn-outline" onclick="syncScriptToScenes()">↳ Đẩy 6 khối lời đọc xuống Bảng Phân Cảnh (Trợ lý 05)</button>
-      </div>
-
-      <div id="script-blocks-container" class="script-grid"></div>
-      <div class="serif-note">Phần thân phải trả đủ lời hứa của hook trong 15 giây đầu.</div>
-    </section>
-
-    <!-- SLIDE 05/08: TIẾP THEO, ĐẠO DIỄN LÊN HÌNH -->
-    <section id="slide-05" class="slide-card">
-      <div class="slide-meta">
-        <span>05 / 08 • TRỢ LÝ 05 • KÉO THẢ ẢNH/VIDEO THẬT & ĐẠO DIỄN HÌNH</span>
-        <div class="section-tools">
-          <button class="icon-pill-btn help-btn" onclick="toggleHelpDrawer('help-slide-05')">❓ Hướng dẫn mục 05</button>
-          <button class="icon-pill-btn" onclick="openProjectFile('assets/footage/catalog.json')">📂 Mở `catalog.json`</button>
-          <button class="icon-pill-btn" onclick="openProjectFile('assets/products')">📂 Mở thư mục `assets/products`</button>
-          <button class="icon-pill-btn" onclick="openProjectFile('assets/characters')">📂 Mở thư mục `assets/characters`</button>
-          <button class="icon-pill-btn" onclick="openProjectFile('assets/footage')">📂 Mở thư mục `assets/footage`</button>
-        </div>
-      </div>
-
-      <div id="help-slide-05" class="help-drawer">
-        <strong>💡 Hướng dẫn Mục 05 (Kéo thả Ảnh Người thật, Ảnh Sản phẩm thật & Video mẫu):</strong><br/>
-        • <strong>Ô 1 (Ảnh sản phẩm thật):</strong> Kéo thả ảnh chụp sản phẩm (`.png`, `.jpg`) vào đây. Hệ thống sẽ dùng chính bức ảnh này để ghép vào các cảnh giới thiệu & cận cảnh mà không làm biến dạng bất kỳ chi tiết nào.<br/>
-        • <strong>Ô 2 (Ảnh nhân vật / người thật):</strong> Kéo thả ảnh chân dung/bán thân người thật vào đây. Hệ thống sẽ ghép hình người thật cùng sản phẩm thật vào khung cảnh.<br/>
-        • <strong>Ô 3 (Video quay thật / mẫu):</strong> Nếu có thêm clip quay điện thoại (`.mp4`, `.mov`), kéo thả vào đây hoặc thả thẳng vào từng dòng trong bảng bên dưới.<br/>
-        • <strong>Chỉ có Ảnh mà chưa có Video quay sẵn?</strong> Không sao cả! Chỉ cần thả <strong>Ảnh sản phẩm thật (Ô 1)</strong> và <strong>Ảnh người thật (Ô 2)</strong>, hệ thống sẽ tự động ghép 2 ảnh thật đó thành các cảnh video `1080×1920` kèm giọng đọc tiếng Việt ở Mục 06!
-      </div>
-
-      <div>
-        <h2 class="slide-headline">
-          TIẾP THEO, ĐẠO DIỄN
-          <span class="accent">LÊN HÌNH.</span>
-        </h2>
-        <p class="slide-sub" style="margin-top:6px;">KÉO THẢ ẢNH SẢN PHẨM THẬT, ẢNH NGƯỜI THẬT & VIDEO MẪU — BẢO TOÀN 100% CHI TIẾT GỐC</p>
-      </div>
-
-      <!-- 3 Khu vực Kéo & Thả Trực Tiếp: Ảnh Sản Phẩm, Ảnh Nhân Vật, Video Quay Thật -->
-      <div class="dropzone-grid">
-        <!-- 1. Kéo thả Ảnh Sản Phẩm Thật -->
-        <div class="dropzone-card" id="dz-product"
-             ondragover="handleDragOver(event, this)"
-             ondragleave="handleDragLeave(event, this)"
-             ondrop="handleAssetDrop(event, 'product')"
-             onclick="document.getElementById('file-product').click()">
-          <input type="file" id="file-product" accept="image/*" style="display:none" onchange="handleAssetSelect(event, 'product')" />
-          <div style="font-size:12px;font-weight:900;text-transform:uppercase;color:var(--orange);">📦 1. ẢNH SẢN PHẨM CỦA BẠN (ĐỂ THAY THẾ)</div>
-          <div class="dropzone-preview" id="preview-product">
-            <span style="font-size:12px;color:var(--text-muted);padding:12px;">Kéo thả ảnh SP của bạn (`.png`, `.jpg`, `.webp`) để thay thế SP trong video mẫu</span>
-          </div>
-          <div class="dropzone-status" id="status-product">Lưu tự động vào `assets/products/&lt;id&gt;/`</div>
+        <div id="sync-stale-banner" data-testid="sync-stale-banner" style="display:none;margin:10px 0;padding:10px 14px;border-radius:10px;border:1.5px solid #F59E0B;background:#FFFBEB;color:#92400E;font-size:12.5px;font-weight:700;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <span>⚠️ Dữ liệu Mục Hook &amp; Kịch bản đang thuộc sản phẩm/nhân vật cũ — bấm Áp dụng lại để đồng bộ.</span>
+          <button type="button" class="icon-pill-btn" data-testid="reapply-sync-btn" style="background:#EA580C;color:#FFF;border-color:#EA580C;" onclick="reapplyAllSectionsSync()">⚡ Áp dụng lại Hook &amp; Kịch bản</button>
         </div>
 
-        <!-- 2. Kéo thả Ảnh Nhân Vật / Người Thật -->
-        <div class="dropzone-card" id="dz-character"
-             ondragover="handleDragOver(event, this)"
-             ondragleave="handleDragLeave(event, this)"
-             ondrop="handleAssetDrop(event, 'character')"
-             onclick="document.getElementById('file-character').click()">
-          <input type="file" id="file-character" accept="image/*" style="display:none" onchange="handleAssetSelect(event, 'character')" />
-          <div style="font-size:12px;font-weight:900;text-transform:uppercase;color:var(--orange);">🧑 2. ẢNH NHÂN VẬT CỦA BẠN (ĐỂ THAY THẾ)</div>
-          <div class="dropzone-preview" id="preview-character">
-            <span style="font-size:12px;color:var(--text-muted);padding:12px;">Kéo thả ảnh Nhân vật của bạn (`.png`, `.jpg`) để thay thế người trong video mẫu</span>
-          </div>
-          <div class="dropzone-status" id="status-character">Lưu tự động vào `assets/characters/&lt;id&gt;/`</div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" class="btn" onclick="triggerSampleVideoAnalysis()">🔍 1. Phân tích Video Mẫu &amp; Lấy Ý tưởng</button>
+          <button type="button" class="btn btn-outline" onclick="triggerGeminiXray()">🧠 Giải phẫu sâu Gemini (X-Ray)</button>
+          <button type="button" class="btn btn-orange" onclick="runAllAssistants()">⚡ 2. Đề xuất Hook, Kịch bản &amp; Phân cảnh</button>
+          <button type="button" class="btn btn-outline" data-testid="save-campaign-step2-btn" onclick="saveCampaignToServer(false)">💾 Lưu chiến dịch</button>
         </div>
 
-        <!-- 3. Kéo thả Video Mẫu / Video Quay Thật -->
-        <div class="dropzone-card" id="dz-footage"
-             ondragover="handleDragOver(event, this)"
-             ondragleave="handleDragLeave(event, this)"
-             ondrop="handleAssetDrop(event, 'footage')"
-             onclick="document.getElementById('file-footage').click()">
-          <input type="file" id="file-footage" accept="video/mp4,video/quicktime,video/*" style="display:none" onchange="handleAssetSelect(event, 'footage')" />
-          <div style="font-size:12px;font-weight:900;text-transform:uppercase;color:var(--orange);">🎬 3. KÉO THẢ VIDEO MẪU (ĐỂ PHÂN TÍCH Ý TƯỞNG)</div>
-          <div class="dropzone-preview" id="preview-footage">
-            <span style="font-size:12px;color:var(--text-muted);padding:12px;">Kéo thả Video Mẫu (`.mp4`, `.mov`) — Tự động phân tích ý tưởng & nhịp dựng để thay thế</span>
-          </div>
-          <div class="dropzone-status" id="status-footage">Tự động chạy `analyze-sample-video.mjs` & trích 4 khung hình mẫu</div>
-        </div>
-      </div>
+        <div id="sample-analysis-container" data-testid="sample-analysis-card" class="idea-box" style="grid-template-columns: 1fr; background:#FFFDF9; border-color:var(--orange-border);margin-top:10px;"></div>
+        <div class="source-grid" id="truth-lock-summary" data-testid="truth-lock-summary" style="margin-top:10px;"></div>
 
-      <div class="btn-row">
-        <button class="btn btn-orange" onclick="runVeo3PackGeneration()">✨ 1. Xuất Bộ Prompt Veo 3.1 & Cắt Clip Mẫu 3s (`veo3-prompts.json`)</button>
-        <button class="btn" onclick="triggerBackendAction('build-keyframes')">🖼️ 2. Ghép Keyframe Chuẩn Từ Ảnh Người Thật + SP Thật</button>
-        <button class="btn btn-outline" onclick="triggerBackendAction('run-veo3-cloud', 15)">🚀 3. Chạy Cloud Veo 3.1 / Omni 1.2</button>
-        <button class="btn btn-outline" onclick="addSceneRow()">+ Thêm cảnh quay</button>
-        <div style="display:flex;gap:6px;align-items:center;">
-          <select id="inp-multi-scene-count" style="width:auto;padding:7px 10px;border-radius:999px;font-size:12px;font-weight:700;">
-            <option value="4">4 phân cảnh</option>
-            <option value="6" selected>6 phân cảnh</option>
-            <option value="8">8 phân cảnh</option>
-            <option value="12">12 phân cảnh</option>
-          </select>
-          <select id="inp-scene-dur-preset" onchange="scheduleCostEstimate()" style="width:auto;padding:7px 10px;border-radius:999px;font-size:12px;font-weight:700;" title="Thời lượng chuẩn mỗi phân cảnh">
-            <option value="5" selected>5s / cảnh</option>
-            <option value="8">8s / cảnh</option>
-          </select>
-          <button class="btn btn-outline" onclick="generateManyAiScenes()">🤖 Tạo nhiều phân cảnh AI</button>
-        </div>
-        <span id="footage-count-badge" style="font-size:12px;color:var(--orange);font-weight:800;margin-left:auto;">0 clip trong sổ</span>
-      </div>
-
-      <div class="scene-table-wrap">
-        <datalist id="footage-datalist"></datalist>
-        <table class="clean-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Mã cảnh</th>
-              <th>Nguồn hình (Bảo toàn gốc)</th>
-              <th>Dài (s)</th>
-              <th>Góc máy Điện ảnh Veo 3 & Trim mẫu</th>
-              <th>Lời thoại Tiếng Việt (Lip-Sync / Voiceover)</th>
-              <th>Chỉ dẫn Hành động & Thay thế (Không biến dạng)</th>
-              <th>Xóa</th>
-            </tr>
-          </thead>
-          <tbody id="scenes-tbody"></tbody>
-        </table>
-      </div>
-
-      <!-- BẢNG MUSE AI × WHISK 3-SLOT × VEO 3.1 STUDIO (THU GỌN MẶC ĐỊNH) -->
-      <details class="compact-fold" style="margin-top:12px;">
-        <summary>🎨 Tùy chọn nâng cao: Tạo ảnh đầu/cuối &amp; Prompt Cloud AI (Whisk / Veo 3.1)</summary>
-        <div class="scene-table-wrap" style="border:2px solid var(--orange);background:#FFFDF9;margin-top:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <!-- ĐỀ XUẤT KỊCH BẢN 6 KHỐI -->
+        <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
             <div>
-              <strong style="font-size:14px;color:var(--orange);text-transform:uppercase;">🎨🎬 MUSE AI × WHISK 3-SLOT × VEO 3.1 STUDIO</strong>
-              <div style="font-size:12px;color:var(--text-muted);">
-                Kết hợp <strong>Whisk 3-Slot (Chủ thể + Bối cảnh + Phong cách)</strong> + <strong>Cặp Ảnh Khung Đầu → Khung Cuối (`-start.png` / `-end.png`)</strong> + <strong>Veo 3.1 Lip-Sync Tiếng Việt</strong>.
-              </div>
+              <strong style="font-size:14px;">✍️ KỊCH BẢN 6 KHỐI ĐỀ XUẤT</strong>
+              <span id="winner-hook-readtime" style="font-size:12px;font-weight:800;color:var(--orange);margin-left:8px;"></span>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <select id="inp-muse-style" onchange="onChangeMuseStyle(this.value)" style="padding:6px 10px;border-radius:8px;border:1px solid var(--orange);font-size:12px;font-weight:800;background:#FFF;">
-                <option value="tvc-studio-luxury">💎 Style: TVC Studio Sang Trọng (Bokeh Vàng Ấm)</option>
-                <option value="warm-lifestyle">☀️ Style: Lifestyle Đời Thường Tự Nhiên (Nắng Sớm)</option>
-                <option value="clean-shopee-mall">🛍️ Style: Shopee Mall Sắc Nét (Sáng Rõ Chi Tiết)</option>
-                <option value="tiktok-viral-contrast">🔥 Style: TikTok High-Retention (Tương Phản Ấn Tượng)</option>
+              <strong id="script-duration-badge" style="font-size:12px;color:var(--orange);">0 giây</strong>
+              <span id="triad-avg-badge" class="triad-pill triad-pill--perfect">🎯 Đồng bộ Tam giác: 100%</span>
+              <button type="button" class="btn btn-outline" style="padding:6px 10px;font-size:12px;" onclick="syncScriptToScenes()">↳ Đẩy xuống Phân cảnh</button>
+            </div>
+          </div>
+          <div id="script-blocks-container" data-testid="script-blocks-container" class="script-grid"></div>
+        </div>
+
+        <!-- CÀI ĐẶT NÂNG CAO BƯỚC 2: PHỄU 15 HOOK, KHÓA 6 LỚP, DÁN KỊCH BẢN THÔ -->
+        <details class="compact-fold" style="margin-top:12px;">
+          <summary>⚙️ Cài đặt nâng cao: Phễu 15 Hook, Khóa Đồng Nhất 6 Lớp &amp; Nhập Kịch bản thô</summary>
+          <div class="compact-fold-body" style="display:flex;flex-direction:column;gap:14px;">
+            <!-- Phễu Hook -->
+            <div>
+              <div class="funnel-pills">
+                <div class="funnel-pill"><strong id="cnt-hook-15">15</strong> <span>hook nghĩ ra</span></div>
+                <span class="pipeline-arrow">→</span>
+                <div class="funnel-pill"><strong id="cnt-hook-6">6</strong> <span>ứng viên (≥70đ)</span></div>
+                <span class="pipeline-arrow">→</span>
+                <div class="funnel-pill"><strong id="cnt-hook-3">3</strong> <span>bản đã sửa</span></div>
+                <span class="pipeline-arrow">→</span>
+                <div class="funnel-pill winner"><strong id="cnt-hook-1">1</strong> <span>hook thắng</span></div>
+              </div>
+              <div class="btn-row" style="margin-top:8px;">
+                <button type="button" class="btn" onclick="generate15Hooks()">🔄 Sinh lại 15 Hook</button>
+                <button type="button" class="btn btn-outline" onclick="filterOnlyQualifiedHooks()">Chỉ hiện ≥ 70đ</button>
+                <button type="button" class="btn btn-orange" onclick="applyWinnerHookIdeaToScriptAndScenes()">⚡ Áp dụng Hook thắng</button>
+              </div>
+              <div class="scene-table-wrap" style="margin-top:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+                  <strong style="font-size:13px;color:var(--orange);">🎛️ BẢNG ĐỔI Ý TƯỞNG TỪNG HOOK</strong>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="icon-pill-btn" onclick="resetAllHooksToSampleIdea()">🎯 Đặt lại theo mẫu</button>
+                    <button type="button" class="icon-pill-btn" style="background:var(--orange);color:#FFF;border-color:var(--orange);" onclick="regenerateAllCustomizedHooks()">⚡ Sinh lại Hook đổi ý</button>
+                  </div>
+                </div>
+                <table class="clean-table">
+                  <thead>
+                    <tr>
+                      <th># / Điểm</th>
+                      <th>Hướng triển khai</th>
+                      <th>Ý tưởng riêng</th>
+                      <th>Lời thoại Hook</th>
+                      <th>Chọn</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hook-idea-table-tbody"></tbody>
+                </table>
+              </div>
+              <div style="margin-top:8px;">
+                <button type="button" id="btn-toggle-hooks-list" data-testid="toggle-hooks-list" class="btn btn-outline" onclick="toggleHooksListVisibility()">👁️ Xem toàn bộ 15 thẻ Hook &amp; điểm chấm chi tiết</button>
+              </div>
+              <div id="hook-list-container" data-testid="hook-list-container" class="hook-list" style="display:none;margin-top:8px;"></div>
+            </div>
+
+            <!-- Trạm dán kịch bản thô -->
+            <div style="border-top:1px solid var(--border);padding-top:10px;">
+              <strong style="font-size:13px;">📥 Trạm nhập kịch bản có sẵn (Tự tách phân cảnh)</strong>
+              <textarea id="inp-raw-script-import" rows="3" placeholder="Dán lời thoại kịch bản sẵn có..." style="width:100%;padding:8px;border-radius:8px;border:1px solid #CBD5E1;font-size:12px;margin-top:6px;"></textarea>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;">
+                <select id="inp-import-scene-dur" style="padding:5px 8px;border-radius:8px;border:1px solid #CBD5E1;font-weight:700;">
+                  <option value="4">4 giây (~9–12 từ)</option>
+                  <option value="5" selected>5 giây (~11–15 từ)</option>
+                  <option value="8">8 giây (~18–23 từ)</option>
+                </select>
+                <button type="button" class="btn btn-orange" onclick="splitRawScriptFromUi()">✨ Phân tách kịch bản &amp; đồng bộ cảnh</button>
+              </div>
+            </div>
+
+            <!-- Khóa đồng nhất 6 lớp -->
+            <div style="border-top:1px solid var(--border);padding-top:10px;">
+              <strong style="font-size:13px;">🔒 Khóa Đồng Nhất 6 Lớp (Vision Profiler)</strong>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:8px;">
+                <div class="field-group">
+                  <label style="font-size:12px;">📏 Kích thước SP (D × R × C cm)</label>
+                  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;">
+                    <input id="fl-dim-l" type="number" step="0.5" placeholder="Dài" onchange="syncFlowLockFromUi()" />
+                    <input id="fl-dim-w" type="number" step="0.5" placeholder="Rộng" onchange="syncFlowLockFromUi()" />
+                    <input id="fl-dim-h" type="number" step="0.5" placeholder="Cao" onchange="syncFlowLockFromUi()" />
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label style="font-size:12px;">🧍 Chiều cao MC (cm)</label>
+                  <input id="fl-mc-height" type="number" value="168" min="130" max="210" onchange="syncFlowLockFromUi()" />
+                </div>
+                <div class="field-group">
+                  <label style="font-size:12px;">📐 Bố trí không gian</label>
+                  <select id="fl-placement-mode" onchange="syncFlowLockFromUi()">
+                    <option value="smart_auto">Smart Auto — Tỷ lệ 1:1</option>
+                    <option value="mc_hold">MC Cầm / Tương tác</option>
+                    <option value="in_place_replace">Thay vật cũ trong bối cảnh</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label style="font-size:12px;">👤 Giới tính MC</label>
+                  <select id="fl-char-gender" onchange="syncFlowLockFromUi()">
+                    <option value="Nữ">Nữ</option>
+                    <option value="Nam">Nam</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label style="font-size:12px;">👕 Trang phục MC</label>
+                  <input id="fl-outfit-profile" type="text" placeholder="Trang phục cố định..." onchange="syncFlowLockFromUi()" />
+                  <label style="font-size:11px;display:flex;align-items:center;gap:4px;margin-top:4px;">
+                    <input id="fl-use-prop-outfit" type="checkbox" onchange="syncFlowLockFromUi()" />
+                    Lấy đồ từ Đạo cụ (Zero Face Leakage)
+                  </label>
+                </div>
+                <div class="field-group">
+                  <label style="font-size:12px;">🧊 Hình học SP &amp; Giọng MC</label>
+                  <input id="fl-geometry-profile" type="text" placeholder="Hình học SP..." onchange="syncFlowLockFromUi()" />
+                  <input id="fl-voice-profile" type="text" placeholder="Hồ sơ giọng MC..." style="margin-top:4px;" onchange="syncFlowLockFromUi()" />
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                <button type="button" class="btn btn-orange" onclick="runVisionProfilerFromUi()">🔍 Quét Vision Profiler</button>
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('file-flow-prop').click()">👕 Tải ảnh Đạo cụ</button>
+                <input id="file-flow-prop" type="file" accept="image/*" style="display:none" onchange="uploadFlowRefImage(event, 'prop')" />
+                <button type="button" class="btn btn-outline" onclick="runPreFlightCheckFromUi()">🛡️ Pre-Flight Check</button>
+                <button type="button" class="btn btn-outline" onclick="generateCharacterSheetUi()">🎭 Bộ ảnh 4 góc</button>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <div class="step-footer-nav">
+          <button type="button" class="btn btn-outline" onclick="goToStep(1)">← Quay lại Bước 1</button>
+          <button type="button" class="btn btn-orange" data-testid="btn-to-step-3" onclick="proceedToStep3AndSave()">Tiếp tục Bước 3: Tái dựng Video →</button>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           BƯỚC 3: TÁI DỰNG TÀI SẢN & VIDEO (PRODUCTION PIPELINE)
+      ========================================================= -->
+      <section id="step-3-pipeline" class="slide-card step-panel" data-step="3">
+        <div class="slide-meta">
+          <span>BƯỚC 3 / 6 • DÂY CHUYỀN TÁI DỰNG TÀI SẢN &amp; VIDEO TUYẾN TÍNH</span>
+          <div class="section-tools">
+            <span id="pipeline-mode-pill" class="readiness-pill">Chế độ: Quay thật ($0)</span>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-bottom:12px;">
+          <button type="button" id="btn-run-full-pipeline" data-testid="run-full-pipeline-btn" class="btn btn-orange" onclick="runSequentialPipeline()">⚡ Chạy Toàn Bộ Pipeline (1 → 4)</button>
+          <button type="button" class="btn btn-outline" onclick="resetPipelineStages()">🔄 Đặt lại trạng thái</button>
+        </div>
+
+        <div class="pipeline-stages-grid">
+          <div class="pipeline-stage-card" id="pipe-stage-1" data-testid="pipe-stage-1">
+            <div class="pipe-head">
+              <strong>1. Lưu Storyboard &amp; Muse-Pack</strong>
+              <span class="pipe-badge" id="pipe-status-1" data-testid="pipe-status-1">Pending</span>
+            </div>
+            <p class="pipe-desc">Ghi <code>campaign.json</code>, đồng bộ giá/ngân sách và sinh <code>veo3-prompts.json</code> + <code>muse-pack</code>.</p>
+            <div class="pipe-foot">
+              <span id="pipe-time-1" class="pipe-time">--</span>
+              <button type="button" class="icon-pill-btn" data-testid="btn-pipe-1" onclick="runPipelineStage(1)">▶ Chạy bước 1</button>
+            </div>
+          </div>
+
+          <div class="pipeline-stage-card" id="pipe-stage-2" data-testid="pipe-stage-2">
+            <div class="pipe-head">
+              <strong>2. Tạo / Ghép AI Keyframes</strong>
+              <span class="pipe-badge" id="pipe-status-2" data-testid="pipe-status-2">Pending</span>
+            </div>
+            <p class="pipe-desc">Tạo <code>-start.png</code> / <code>-end.png</code> giữ nguyên 100% ảnh gốc cho các cảnh dùng AI.</p>
+            <div class="pipe-foot">
+              <span id="pipe-time-2" class="pipe-time">--</span>
+              <button type="button" class="icon-pill-btn" data-testid="btn-pipe-2" onclick="runPipelineStage(2)">▶ Chạy bước 2</button>
+            </div>
+          </div>
+
+          <div class="pipeline-stage-card" id="pipe-stage-3" data-testid="pipe-stage-3">
+            <div class="pipe-head">
+              <strong>3. Sinh Giọng đọc &amp; Audio</strong>
+              <span class="pipe-badge" id="pipe-status-3" data-testid="pipe-status-3">Pending</span>
+            </div>
+            <p class="pipe-desc">Sinh <code>voiceover-full.mp3</code> và phụ đề khớp chính xác tổng thời lượng phân cảnh.</p>
+            <div class="pipe-foot">
+              <span id="pipe-time-3" class="pipe-time">--</span>
+              <button type="button" class="icon-pill-btn" data-testid="btn-pipe-3" onclick="runPipelineStage(3)">▶ Chạy bước 3</button>
+            </div>
+          </div>
+
+          <div class="pipeline-stage-card" id="pipe-stage-4" data-testid="pipe-stage-4">
+            <div class="pipe-head">
+              <strong>4. Dựng Video Nháp Có Tiếng</strong>
+              <span class="pipe-badge" id="pipe-status-4" data-testid="pipe-status-4">Pending</span>
+            </div>
+            <p class="pipe-desc">Dựng <code>out/ffmpeg-9x16.mp4</code> (hoặc AI Motion) kèm nhạc nền &amp; phụ đề chuẩn 1080×1920.</p>
+            <div class="pipe-foot">
+              <span id="pipe-time-4" class="pipe-time">--</span>
+              <button type="button" class="icon-pill-btn" data-testid="btn-pipe-4" onclick="runPipelineStage(4)">▶ Chạy bước 4</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="action-console" class="console-box" style="margin-top:12px;">Sẵn sàng. Bấm "⚡ Chạy Toàn Bộ Pipeline (1 → 4)" hoặc chạy từng bước theo thứ tự.</div>
+
+        <div class="step-footer-nav">
+          <button type="button" class="btn btn-outline" onclick="goToStep(2)">← Quay lại Bước 2</button>
+          <button type="button" class="btn btn-orange" onclick="goToStep(4)">Tiếp tục Bước 4: Xem trước &amp; Sửa →</button>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           BƯỚC 4: XEM TRƯỚC, ĐẠO DIỄN & CHỈNH SỬA
+      ========================================================= -->
+      <section id="step-4-review" class="slide-card step-panel" data-step="4">
+        <div class="slide-meta">
+          <span>BƯỚC 4 / 6 • ĐỐI CHIẾU ẢNH GỐC ↔ KEYFRAME AI &amp; ĐẠO DIỄN TỪNG CẢNH</span>
+          <div class="section-tools">
+            <button type="button" class="icon-pill-btn" onclick="renderSideBySideCompare()">🔄 Làm mới đối chiếu</button>
+            <button type="button" class="icon-pill-btn" style="background:var(--orange);color:#FFF;border-color:var(--orange);" onclick="runFullRenderStep()">🎬 Dựng lại bản nháp</button>
+          </div>
+        </div>
+
+        <!-- ĐỐI CHIẾU TRỰC QUAN ẢNH GỐC VS KEYFRAME AI + XEM TRƯỚC VIDEO NHÁP -->
+        <div class="reel-builder-layout">
+          <div class="phone-frame" id="phone-mockup-frame">
+            <video id="phone-bg-video" loop playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.65;display:none;pointer-events:none;"></video>
+            <img id="phone-bg-image" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0.45;display:none;pointer-events:none;" />
+            <div style="font-size:11px;font-weight:800;color:#A3A3A3;z-index:2;" id="phone-brand-badge">VIETNAM ORIGINAL</div>
+            <div style="z-index:2;">
+              <div class="phone-ratio">9:16</div>
+              <div class="phone-res">1080 × 1920</div>
+              <div id="phone-scene-indicator" style="font-size:12px;color:var(--orange);margin-top:6px;font-weight:700;">Cảnh 1 / 4</div>
+            </div>
+            <div style="z-index:2;display:flex;gap:8px;align-items:center;">
+              <button class="phone-play-btn" onclick="togglePhonePreview()" id="phone-play-btn" title="Phát/Tạm dừng">▶</button>
+              <button class="phone-play-btn" style="width:42px;height:42px;font-size:15px;" onclick="togglePhoneMute()" id="phone-mute-btn" title="Bật/Tắt tiếng">🔊</button>
+            </div>
+            <div class="phone-sub-pill" style="z-index:2;" id="phone-subtitle-preview">Phụ đề chạy theo giọng đọc...</div>
+          </div>
+
+          <div class="spec-stack">
+            <!-- Trình phát giọng đọc -->
+            <div class="spec-row" style="flex-direction:column;align-items:stretch;gap:8px;border-color:var(--orange);background:var(--orange-soft);">
+              <strong style="color:var(--orange);">🎙️ TRÌNH PHÁT GIỌNG ĐỌC (`voiceover-full.mp3`)</strong>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;" id="voiceover-empty-state">
+                <button type="button" id="btn-voiceover-play" data-testid="voiceover-play-btn" class="icon-pill-btn" disabled onclick="playVoiceoverAudio()" style="opacity:0.55;cursor:not-allowed;">▶ Nghe thử giọng đọc</button>
+                <span id="voiceover-empty-label" data-testid="voiceover-empty-label" style="font-size:12px;font-weight:700;color:#9A3412;">Chưa có file giọng đọc — bấm Bước 2 để sinh giọng đọc</span>
+              </div>
+              <audio id="voiceover-audio-player" data-testid="voiceover-audio-player" controls style="width:100%;height:38px;display:none;"></audio>
+              <div style="font-size:12px;color:var(--text-muted);" id="reel-total-duration">16 giây — Khung dọc 1080×1920</div>
+            </div>
+
+            <!-- Đối chiếu song song Ảnh gốc vs Keyframe AI -->
+            <div style="background:#FFF;border:1px solid var(--border);border-radius:12px;padding:12px;">
+              <strong style="font-size:13px;display:block;margin-bottom:8px;">🔍 Đối chiếu Ảnh gốc (SP + Nhân vật) ↔ Keyframe AI từng cảnh</strong>
+              <div id="side-by-side-compare" data-testid="side-by-side-compare" class="compare-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BẢNG ĐẠO DIỄN PHÂN CẢNH -->
+        <div class="scene-table-wrap" style="margin-top:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <strong style="font-size:14px;text-transform:uppercase;">🎬 BẢNG ĐẠO DIỄN PHÂN CẢNH (SỬA TỪNG CẢNH)</strong>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select id="inp-scene-dur-preset" onchange="scheduleCostEstimate()" style="width:auto;padding:7px 10px;border-radius:999px;font-size:12px;font-weight:700;">
+                <option value="5" selected>⏱️ Mặc định 5s / cảnh</option>
+                <option value="8">⏱️ Mặc định 8s / cảnh</option>
               </select>
-              <button class="icon-pill-btn" onclick="copyAllVeo3BatchJson()">📋 Copy Toàn Bộ JSON Batch</button>
-              <button class="icon-pill-btn" onclick="openCurrentCampaignFile('muse-ai-pack.json')">📂 Mở `muse-ai-pack.json`</button>
-              <button class="icon-pill-btn" onclick="openCurrentCampaignFile('veo3-prompts.json')">📂 Mở `veo3-prompts.json`</button>
-              <button class="icon-pill-btn" onclick="openCurrentCampaignFile('prompts.md')">📂 Mở `prompts.md`</button>
-              <button class="icon-pill-btn" onclick="downloadCampaignFile('prompts.md', 'sieu-lenh-prompts.md')">📥 Tải `.md`</button>
+              <button type="button" class="btn btn-outline" onclick="addSceneRow()">+ Thêm cảnh</button>
+              <button type="button" class="btn btn-outline" onclick="addAiSceneWithCount()">+ Thêm cảnh AI</button>
+              <button type="button" class="btn btn-orange" data-testid="rerender-draft-btn" onclick="rerenderDraftFromStep4()">🎬 Dựng lại bản nháp</button>
             </div>
           </div>
-          <div id="veo3-studio-cards" class="source-grid" style="grid-template-columns:repeat(auto-fit,minmax(310px,1fr));"></div>
-        </div>
-      </details>
-
-      <!-- 3 Phương án bìa -->
-      <div class="source-grid" id="covers-container"></div>
-    </section>
-
-    <!-- SLIDE 06/08: RỒI MỚI DỰNG THÀNH REEL & LỒNG TIẾNG -->
-    <section id="slide-06" class="slide-card">
-      <div class="slide-meta">
-        <span>06 / 08 • TRỢ LÝ 06 • SINH GIỌNG ĐỌC & DỰNG THÀNH REEL</span>
-        <div class="section-tools">
-          <button class="icon-pill-btn help-btn" onclick="toggleHelpDrawer('help-slide-06')">❓ Hướng dẫn mục 06</button>
-          <button class="icon-pill-btn" onclick="openCurrentCampaignFile('campaign.json')">📂 Mở `campaign.json`</button>
-          <button class="icon-pill-btn" onclick="openCurrentCampaignFile('cutlist.md')">📂 Mở `cutlist.md`</button>
-          <button class="icon-pill-btn" onclick="openCurrentCampaignFile('media/audio/voiceover-full.mp3', true)">📂 Mở File Âm Thanh `.mp3`</button>
-          <button class="icon-pill-btn" onclick="downloadCampaignFile('media/audio/subtitles.srt', 'subtitles.srt')">📥 Tải phụ đề `.srt`</button>
-          <button class="icon-pill-btn" onclick="downloadCampaignFile('media/audio/subtitles.ass', 'subtitles.ass')">📥 Tải `.ass` (TikTok)</button>
-          <button class="icon-pill-btn" onclick="openCurrentCampaignFile('out/ffmpeg-9x16.mp4', true)">📂 Mở Video `.mp4`</button>
-        </div>
-      </div>
-
-      <div id="help-slide-06" class="help-drawer">
-        <strong>💡 Hướng dẫn Mục 06 (Tạo Giọng Đọc & Xuất Video Có Tiếng):</strong><br/>
-        • <strong>Tại sao trước đây video không có tiếng?</strong> Vì các clip mẫu chưa có bản thu lời thoại tiếng Việt. Giờ đây công cụ đã tích hợp bộ <strong>🎙️ Sinh Giọng Đọc & Âm Thanh (`generate-voiceover.mjs`)</strong>!<br/>
-        • <strong>Quy trình 3 bước chuẩn:</strong><br/>
-        &nbsp;&nbsp;1. Bấm <strong>💾 1. Lưu `campaign.json`</strong> để lưu kịch bản.<br/>
-        &nbsp;&nbsp;2. Bấm <strong>🎙️ 2. Sinh Giọng Đọc & Lồng Tiếng</strong> để tạo giọng thuyết minh tiếng Việt tự nhiên (nghe thử ngay trên thanh phát âm thanh).<br/>
-        &nbsp;&nbsp;3. Bấm <strong>🎬 3. Dựng Video Có Tiếng (`ffmpeg`)</strong> — hệ thống sẽ tự động ghép Ảnh Người thật + Ảnh SP thật (hoặc clip quay thật) cùng giọng đọc vừa tạo thành video MP4 dọc `1080×1920` có đầy đủ âm thanh!
-      </div>
-
-      <div>
-        <h2 class="slide-headline">
-          RỒI MỚI DỰNG
-          <span class="accent">THÀNH REEL.</span>
-        </h2>
-        <p class="slide-sub" style="margin-top:6px;">SINH GIỌNG ĐỌC TIẾNG VIỆT TỰ NHIÊN + GHÉP ẢNH/VIDEO NGƯỜI THẬT & SẢN PHẨM THẬT RA MP4 CÓ TIẾNG</p>
-      </div>
-
-      <div class="reel-builder-layout">
-        <!-- Khung điện thoại 9:16 -->
-        <div class="phone-frame" id="phone-mockup-frame">
-          <video id="phone-bg-video" loop playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.65;display:none;pointer-events:none;"></video>
-          <img id="phone-bg-image" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0.45;display:none;pointer-events:none;" />
-          <div style="font-size:11px;font-weight:800;color:#A3A3A3;z-index:2;" id="phone-brand-badge">VIETNAM ORIGINAL</div>
-          <div style="z-index:2;">
-            <div class="phone-ratio">9:16</div>
-            <div class="phone-res">1080 × 1920</div>
-            <div id="phone-scene-indicator" style="font-size:12px;color:var(--orange);margin-top:6px;font-weight:700;">Cảnh 1 / 4</div>
-          </div>
-          <div style="z-index:2;display:flex;gap:8px;align-items:center;">
-            <button class="phone-play-btn" onclick="togglePhonePreview()" id="phone-play-btn" title="Phát/Tạm dừng">▶</button>
-            <button class="phone-play-btn" style="width:42px;height:42px;font-size:15px;" onclick="togglePhoneMute()" id="phone-mute-btn" title="Bật/Tắt tiếng">🔊</button>
-          </div>
-          <div class="phone-sub-pill" style="z-index:2;" id="phone-subtitle-preview">
-            Phụ đề chạy theo giọng đọc...
-          </div>
+          <datalist id="footage-datalist"></datalist>
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Mã cảnh</th>
+                <th>Nguồn hình</th>
+                <th>Giây</th>
+                <th>Góc máy &amp; Trim</th>
+                <th>Lời thoại Tiếng Việt</th>
+                <th>Chỉ dẫn Hành động &amp; Thay thế</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="scenes-tbody" data-testid="scenes-tbody"></tbody>
+          </table>
         </div>
 
-        <!-- Cột thông số & nút lệnh -->
-        <div class="spec-stack">
-          <!-- Trình nghe thử Giọng đọc & Âm thanh vừa tạo -->
-          <div class="spec-row" style="flex-direction:column;align-items:stretch;gap:8px;border-color:var(--orange);background:var(--orange-soft);">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="color:var(--orange);">🎙️ TRÌNH PHÁT GIỌNG ĐỌC & LỜI THOẠI TIẾNG VIỆT (`voiceover-full.mp3`)</strong>
+        <!-- CÀI ĐẶT NÂNG CAO BƯỚC 4: HẬU KỲ, NHẠC NỀN, PROMPT VEO 3.1 & 3 BÌA -->
+        <details class="compact-fold" style="margin-top:12px;">
+          <summary>⚙️ Cài đặt nâng cao: Hậu kỳ LUT, Nhạc nền, Prompt Veo 3.1 / Whisk &amp; 3 Bìa Thumbnail</summary>
+          <div class="compact-fold-body" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="spec-row" style="flex-direction:column;align-items:stretch;gap:8px;border-color:#0EA5E9;background:#F0F9FF;">
+              <strong style="color:#0369A1;">🎛️ HẬU KỲ STUDIO PRO &amp; LÁ CHẮN BẢN QUYỀN</strong>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;font-size:12px;">
+                <label style="font-weight:700;">🎨 Live Color LUT:
+                  <select id="pp-live-lut" onchange="syncPostProdFromUi()" style="width:100%;margin-top:4px;padding:6px;border-radius:8px;border:1px solid #CBD5E1;">
+                    <option value="none">Mặc định (Giữ 100% màu gốc SP)</option>
+                    <option value="real_estate_warm">✨ Warm Luxury</option>
+                    <option value="tech_crisp">🧊 Tech Crisp</option>
+                    <option value="kodak_2383">🎞️ Kodak 2383</option>
+                  </select>
+                </label>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:700;padding-top:18px;">
+                  <input id="pp-room-tone" type="checkbox" checked onchange="syncPostProdFromUi()" />
+                  🎙️ Room Tone -36dB + Compressor
+                </label>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:700;padding-top:18px;">
+                  <input id="pp-fp-shield" type="checkbox" checked onchange="syncPostProdFromUi()" />
+                  🛡️ Audio Fingerprint (±1.2%)
+                </label>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:700;padding-top:18px;">
+                  <input id="pp-clean-meta" type="checkbox" checked onchange="syncPostProdFromUi()" />
+                  🔐 Làm sạch Metadata
+                </label>
+              </div>
             </div>
-            <audio id="voiceover-audio-player" controls style="width:100%;height:38px;"></audio>
-            <div style="font-size:12px;color:var(--text-muted);">Giọng đọc thuyết minh khớp từng cảnh trong kịch bản + nhạc nền ấm chuẩn 48kHz Stereo.</div>
-          </div>
 
-          <div class="spec-row">
-            <span>🔒</span>
-            <div>
-              <strong>Bám sát 100% Ảnh Người thật & Ảnh Sản phẩm thật đã đưa lên</strong>
-              <div style="font-size:12px;color:var(--text-muted);">Ghép trực tiếp ảnh/video gốc bằng FFmpeg & Remotion, không biến dạng khuôn mặt hay logo</div>
-            </div>
-          </div>
-          <div class="spec-row">
-            <span>🔤</span>
-            <div>
-              <strong id="reel-total-duration">16 giây — Khung dọc 1080×1920 (30fps, H.264 + AAC Stereo)</strong>
-              <div style="font-size:12px;color:var(--text-muted);">Tự động đồng bộ lời thoại tiếng Việt vào từng phân cảnh video</div>
-            </div>
-          </div>
-
-          <div class="spec-row" style="flex-direction:column;align-items:stretch;gap:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong>🎵 Nhạc nền Auto-Ducking (`assets/music/`) <span class="tip-badge" tabindex="0" data-tip="Thả file nhạc .mp3/.wav/.m4a vào đây. Khi dựng video, hệ thống tự động hạ nhỏ nhạc nền lúc có tiếng nói.">?</span></strong>
-              <button type="button" class="icon-pill-btn" onclick="openProjectFile('assets/music')">📂 Mở thư mục nhạc</button>
-            </div>
-            <div class="mini-dropzone" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="handleMusicDrop(event)" onclick="document.getElementById('mini-file-music').click()" style="padding:8px 10px;border:1.5px dashed #CBD5E1;border-radius:8px;background:#F8FAFC;cursor:pointer;font-size:12px;">
-              <strong>📥 Kéo thả Nhạc nền vào đây</strong> hoặc bấm chọn file (<code>.mp3, .wav, .m4a, .ogg</code>)
+            <div class="mini-dropzone" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="handleMusicDrop(event)" onclick="document.getElementById('mini-file-music').click()" style="padding:10px;border:1.5px dashed #CBD5E1;border-radius:8px;background:#F8FAFC;cursor:pointer;font-size:12px;">
+              <strong>🎵 Nhạc nền Auto-Ducking:</strong> Kéo thả hoặc chọn file (<code>.mp3, .wav, .m4a, .ogg</code>)
               <input id="mini-file-music" type="file" accept=".mp3,.wav,.m4a,.ogg,audio/*" style="display:none;" onchange="handleMusicFileInput(this)" />
             </div>
+
+            <div class="scene-table-wrap" style="border:2px solid var(--orange);background:#FFFDF9;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                <strong style="font-size:13px;color:var(--orange);">🎨 MUSE AI × WHISK 3-SLOT × VEO 3.1 STUDIO</strong>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                  <select id="inp-muse-style" onchange="onChangeMuseStyle(this.value)" style="padding:6px 8px;border-radius:8px;border:1px solid var(--orange);font-size:12px;font-weight:700;">
+                    <option value="tvc-studio-luxury">💎 TVC Studio Sang Trọng</option>
+                    <option value="warm-lifestyle">☀️ Lifestyle Tự Nhiên</option>
+                    <option value="clean-shopee-mall">🛍️ Shopee Mall Sắc Nét</option>
+                    <option value="tiktok-viral-contrast">🔥 TikTok Viral</option>
+                  </select>
+                  <button type="button" class="icon-pill-btn" onclick="copyAllVeo3BatchJson()">📋 Copy JSON Batch</button>
+                </div>
+              </div>
+              <div id="veo3-studio-cards" data-testid="veo3-studio-cards" class="source-grid" style="grid-template-columns:repeat(auto-fit,minmax(310px,1fr));"></div>
+            </div>
+
+            <div class="source-grid" id="covers-container" data-testid="covers-container"></div>
+          </div>
+        </details>
+
+        <div class="step-footer-nav">
+          <button type="button" class="btn btn-outline" onclick="goToStep(3)">← Quay lại Bước 3</button>
+          <button type="button" class="btn btn-orange" onclick="goToStep(5)">Tiếp tục Bước 5: Trợ lý QA →</button>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           BƯỚC 5: TRỢ LÝ KIỂM DUYỆT CUỐI (FINAL QA ASSISTANT)
+      ========================================================= -->
+      <section id="step-5-qa" class="slide-card step-panel" data-step="5">
+        <div class="slide-meta">
+          <span>BƯỚC 5 / 6 • TRỢ LÝ KIỂM DUYỆT CUỐI (QA ASSISTANT &amp; SSIM)</span>
+          <div class="section-tools">
+            <button type="button" class="icon-pill-btn" onclick="openCurrentCampaignFile('out/ffmpeg-9x16.mp4', true)">📂 Mở Video MP4</button>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-bottom:12px;">
+          <button type="button" class="btn" onclick="triggerBackendAction('validate')">✔️ Chạy `validate-assets.mjs`</button>
+          <button type="button" class="btn btn-orange" data-testid="run-qa-check-btn" onclick="runFinalQaCheck()">🔬 Chạy Kiểm định Tổng hợp (`verify-integrity.mjs` + QA)</button>
+        </div>
+
+        <div id="qa-assistant-list" data-testid="qa-assistant-list" class="qa-assistant-grid" style="margin-bottom:14px;"></div>
+
+        <div class="qc-layout">
+          <div class="qc-checklist">
+            <div style="font-weight:900;font-size:14px;text-transform:uppercase;margin-bottom:4px;">🛡️ CHECKLIST BẢO TOÀN SẢN PHẨM &amp; ÂM THANH</div>
+            <label class="qc-check-item">
+              <input type="checkbox" class="qc-cb" checked onchange="evaluateQcStatus()" />
+              <span>1. Người thật &amp; sản phẩm thật 100%: không méo mặt, không biến dạng logo</span>
+            </label>
+            <label class="qc-check-item">
+              <input type="checkbox" class="qc-cb" checked onchange="evaluateQcStatus()" />
+              <span>2. Video thành phẩm có đủ luồng âm thanh <code>AAC 48kHz Stereo</code></span>
+            </label>
+            <label class="qc-check-item">
+              <input type="checkbox" class="qc-cb" checked onchange="evaluateQcStatus()" />
+              <span>3. Giá bán, thông số và phụ đề khớp 100% <code>product.json</code></span>
+            </label>
+            <label class="qc-check-item">
+              <input type="checkbox" class="qc-cb" checked onchange="evaluateQcStatus()" />
+              <span>4. Hình ảnh khớp lời thoại từng cảnh, không chứa từ cấm</span>
+            </label>
+            <label class="qc-check-item">
+              <input type="checkbox" class="qc-cb" checked onchange="evaluateQcStatus()" />
+              <span>5. Bìa chọn từ khung hình thật &amp; đủ điều kiện nghiệm thu</span>
+            </label>
           </div>
 
-          <div class="btn-row" style="margin-top:8px;">
-            <button class="btn btn-outline" onclick="saveCampaignToServer()">💾 1. Lưu `campaign.json`</button>
-            <button class="btn" onclick="runFullVoiceoverStep()">🎙️ 2. Sinh Giọng Đọc & Lồng Tiếng</button>
-            <button class="btn btn-orange" onclick="runFullRenderStep()">🎬 3. Dựng Video Có Tiếng (`ffmpeg`)</button>
-            <button class="btn" onclick="triggerBackendAction('render-all-ratios')">📐 Xuất 3 Tỷ Lệ (9:16 + 1:1 + 16:9)</button>
-            <button class="btn" onclick="triggerBackendAction('export-cutlist')">📋 Xuất Cutlist CapCut</button>
-            <button class="btn" onclick="triggerBackendAction('sync-studio')">⚛️ Đồng bộ Remotion</button>
-            <div style="display:inline-flex;gap:6px;align-items:center;">
+          <div class="qc-status-cards">
+            <div id="qc-pass-banner" class="status-banner pass-card">
+              <h3>PASS</h3>
+              <div>Đủ điều kiện bàn giao reel — Sản phẩm nguyên vẹn &amp; Âm thanh khớp</div>
+            </div>
+            <div id="qc-fail-banner" class="status-banner fail-card" style="opacity:0.35;">
+              <h3>FAIL</h3>
+              <div>Cần rà soát lại cảnh/lời thoại chưa đạt trước khi nghiệm thu</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="step-footer-nav">
+          <button type="button" class="btn btn-outline" onclick="goToStep(4)">← Quay lại Bước 4</button>
+          <button type="button" class="btn btn-orange" onclick="goToStep(6)">Tiếp tục Bước 6: Xuất &amp; Nghiệm thu →</button>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           BƯỚC 6: XUẤT BẢN PHẨM & NGHIỆM THU
+      ========================================================= -->
+      <section id="step-6-export" class="slide-card step-panel" data-step="6">
+        <div class="slide-meta">
+          <span>BƯỚC 6 / 6 • XUẤT BẢN PHẨM 9:16, SỔ CHI PHÍ &amp; NGHIỆM THU</span>
+          <div class="section-tools">
+            <button class="icon-pill-btn" onclick="openProjectFile('campaigns/reel-sheet.json')">📂 Mở `reel-sheet.json`</button>
+            <button class="icon-pill-btn" onclick="loadBatchStatus()">🔄 Làm mới Sổ chi phí</button>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-bottom:14px;">
+          <button type="button" class="btn btn-orange" onclick="openCurrentCampaignFile('out/ffmpeg-9x16.mp4', true)">📥 Mở / Xuất Video 9:16 Hoàn Chỉnh</button>
+          <button type="button" class="btn btn-primary" data-testid="record-reel-btn" onclick="recordReelToSheet()">📒 Ghi Reel Đạt Vào Sổ Vận Hành</button>
+          <button type="button" class="btn btn-outline" onclick="exportSheetCsv()">⬇️ Xuất CSV Sổ Vận Hành</button>
+        </div>
+
+        <!-- TỔNG HỢP SỔ CHI PHÍ THỰC TẾ (ESTIMATED VS ACTUAL) -->
+        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:14px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div>
+              <strong style="font-size:13px;text-transform:uppercase;color:#0F172A;">💰 Sổ Chi Phí Thực Tế (<code>cost-ledger.jsonl</code>)</strong>
+              <div id="cost-vs-actual-summary" data-testid="cost-vs-actual-summary" style="font-size:12px;color:#475569;margin-top:4px;">Ước tính: $0.00 • Thực chi ghi nhận: $0.00</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:24px;font-weight:900;color:#EA580C;" id="ledger-total-usd" data-testid="ledger-total-usd">$0.00</div>
+              <div style="font-size:12px;color:#475569;" id="ledger-entries-count">0 lượt ghi nhận chi phí</div>
+            </div>
+          </div>
+          <ul id="ledger-recent-list" style="margin:8px 0 0;padding-left:18px;font-size:12px;color:#334155;max-height:110px;overflow:auto;"></ul>
+        </div>
+
+        <!-- SỔ VẬN HÀNH REEL -->
+        <div class="scene-table-wrap">
+          <strong style="font-size:14px;text-transform:uppercase;display:block;margin-bottom:10px;">📒 SỔ VẬN HÀNH REEL (<span id="sheet-total-count">0</span> REEL ĐÃ GHI)</strong>
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th>Mã Reel</th>
+                <th>Chế độ</th>
+                <th>Sản phẩm</th>
+                <th>Hook thắng</th>
+                <th>Thời lượng</th>
+                <th>Trạng thái QC</th>
+                <th>Đường dẫn đầu ra</th>
+              </tr>
+            </thead>
+            <tbody id="sheet-tbody" data-testid="sheet-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- CÀI ĐẶT NÂNG CAO BƯỚC 6: ĐA TỶ LỆ, REMOTION, CAPCUT & BATCH CSV -->
+        <details class="compact-fold" style="margin-top:12px;">
+          <summary>⚙️ Cài đặt nâng cao: Xuất 3 Tỷ lệ, CapCut/Premiere, Remotion &amp; Sản xuất hàng loạt CSV</summary>
+          <div class="compact-fold-body" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="btn-row">
+              <button type="button" class="btn" onclick="triggerBackendAction('render-all-ratios')">📐 Xuất 3 Tỷ Lệ (9:16 + 1:1 + 16:9)</button>
+              <button type="button" class="btn" onclick="triggerBackendAction('export-cutlist')">📋 Xuất Cutlist CapCut</button>
+              <button type="button" class="btn btn-outline" onclick="downloadCampaignFile('out/capcut-premiere-project.json', 'capcut-premiere-project.json')">📦 Tải CapCut/Premiere (.json)</button>
+              <button type="button" class="btn btn-outline" onclick="downloadCampaignFile('out/subtitles.srt', 'subtitles.srt')">📥 Tải Phụ Đề (.srt)</button>
+              <button type="button" class="btn" onclick="triggerBackendAction('sync-studio')">⚛️ Đồng bộ Remotion</button>
               <select id="remotion-render-ratio" style="padding:8px 10px;border-radius:8px;border:1px solid #CBD5E1;font-size:12px;font-weight:700;">
                 <option value="9x16">9:16 (TikTok)</option>
                 <option value="1x1">1:1 (Facebook)</option>
                 <option value="16x9">16:9 (YouTube)</option>
               </select>
-              <button class="btn btn-outline" onclick="renderRemotionFromUi()">🎬 Render Remotion MP4</button>
+              <button type="button" class="btn btn-outline" onclick="renderRemotionFromUi()">🎬 Render Remotion MP4</button>
+            </div>
+
+            <div id="slide-08-batch" style="border-top:1px solid var(--border);padding-top:12px;">
+              <label style="font-size:12px;font-weight:800;display:block;margin-bottom:6px;">📋 Sản xuất hàng loạt nhiều SKU (<code>assets/products/batch-template.csv</code>)</label>
+              <textarea id="batch-csv-input" rows="5" style="width:100%;font-family:monospace;font-size:12px;padding:10px;border:1px solid #CBD5E1;border-radius:10px;"></textarea>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+                <button type="button" class="btn btn-outline" onclick="runBatchFromUi(false)">📥 Nhập SKU từ CSV</button>
+                <button type="button" class="btn btn-primary" onclick="runBatchFromUi(true)">🚀 Chạy Lô Hàng Loạt (--run --resume)</button>
+              </div>
+              <p id="batch-summary-text" data-testid="batch-summary-text" style="font-size:13px;color:#334155;margin-top:8px;">Đang tải danh sách lô...</p>
             </div>
           </div>
+        </details>
 
-          <div id="action-console" class="console-box">Sẵn sàng. Bấm "🎙️ 2. Sinh Giọng Đọc" hoặc "🎬 3. Dựng Video Có Tiếng (ffmpeg)" để tạo ngay video có lời thoại...</div>
+        <div class="step-footer-nav">
+          <button type="button" class="btn btn-outline" onclick="goToStep(5)">← Quay lại Bước 5</button>
+          <button type="button" class="btn btn-primary" onclick="goToStep(1)">🔁 Bắt đầu chiến dịch mới</button>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
+  </div>
 
-    <!-- SLIDE 07/08: TRỢ LÝ CUỐI CÙNG KIỂM DUYỆT & SỔ VẬN HÀNH -->
-    <section id="slide-07" class="slide-card">
-      <div class="slide-meta">
-        <span>07 / 08 • TRỢ LÝ 07 • KIỂM DUYỆT ĐỘ NGUYÊN VẸN & SỔ VẬN HÀNH</span>
-        <div class="section-tools">
-          <button class="icon-pill-btn help-btn" onclick="toggleHelpDrawer('help-slide-07')">❓ Hướng dẫn mục 07</button>
-          <button class="icon-pill-btn" onclick="openProjectFile('campaigns/reel-sheet.json')">📂 Mở `reel-sheet.json`</button>
-          <button class="icon-pill-btn" onclick="openCurrentCampaignFile('out/ffmpeg-9x16.mp4', true)">📂 Xem Video Thành Phẩm</button>
-        </div>
-      </div>
-
-      <div id="help-slide-07" class="help-drawer">
-        <strong>💡 Hướng dẫn Mục 07 (Kiểm duyệt PASS/FAIL & Sổ vận hành):</strong><br/>
-        • Bấm <strong>🔬 Kiểm tra Video, Âm thanh & SSIM (`verify-integrity.mjs`)</strong> để máy tự động kiểm tra xem file MP4 xuất ra đã có đủ hình `1080×1920`, có đủ luồng tiếng `AAC 48kHz` và điểm ảnh khớp bản gốc chưa.<br/>
-        • Khi cả 5 tiêu chí đạt, bấm <strong>📒 Ghi Reel Đạt Vào Sổ Vận Hành</strong> để lưu lịch sử.
-      </div>
-
-      <div>
-        <h2 class="slide-headline">
-          TRỢ LÝ CUỐI CÙNG
-          <span class="accent">KIỂM DUYỆT.</span>
-        </h2>
-        <p class="slide-sub" style="margin-top:6px;">KIỂM TRA ĐỦ HÌNH 1080×1920, ĐỦ TIẾNG AAC STEREO & CHỈ SỐ SSIM KHÔNG BIẾN DẠNG</p>
-      </div>
-
-      <div class="qc-layout">
-        <div class="qc-checklist">
-          <div style="font-weight:900;font-size:14px;text-transform:uppercase;margin-bottom:4px;">🛡️ KIỂM DUYỆT BẢO TOÀN NGƯỜI THẬT, SẢN PHẨM THẬT & ÂM THANH</div>
-          <label class="qc-check-item">
-            <input type="checkbox" class="qc-cb" checked onchange="evaluateQcStatus()" />
-            <span>1. Người thật & sản phẩm thật 100%: không bị méo mặt, không biến dạng logo hay chữ trên bao bì</span>
-          </label>
-          <label class="qc-check-item">
-            <input type="checkbox" class="qc-cb" checked onchange="evaluateQcStatus()" />
-            <span>2. Video thành phẩm có đầy đủ luồng âm thanh & giọng đọc tiếng Việt (`AAC 48kHz Stereo`)</span>
-          </label>
-          <label class="qc-check-item">
-            <input type="checkbox" class="qc-cb" checked onchange="evaluateQcStatus()" />
-            <span>3. Giá bán, thông số và phụ đề tiếng Việt khớp 100% với `product.json`</span>
-          </label>
-          <label class="qc-check-item">
-            <input type="checkbox" class="qc-cb" checked onchange="evaluateQcStatus()" />
-            <span>4. Hình ảnh khớp lời thoại từng cảnh, không chứa từ cấm quảng cáo</span>
-          </label>
-          <label class="qc-check-item">
-            <input type="checkbox" class="qc-cb" checked onchange="evaluateQcStatus()" />
-            <span>5. Bìa chọn từ khung hình thật & đủ điều kiện bàn giao</span>
-          </label>
-
-          <div class="btn-row" style="margin-top:10px;">
-            <button class="btn" onclick="triggerBackendAction('validate')">✔️ Chạy `validate-assets.mjs`</button>
-            <button class="btn" onclick="triggerBackendAction('verify-integrity')">🔬 Kiểm tra Âm thanh & SSIM (`verify-integrity.mjs`)</button>
-            <button class="btn btn-orange" onclick="recordReelToSheet()">📒 Ghi Reel Đạt Vào Sổ Vận Hành</button>
-          </div>
-        </div>
-
-        <div class="qc-status-cards">
-          <div id="qc-pass-banner" class="status-banner pass-card">
-            <h3>PASS</h3>
-            <div>Bàn giao reel — Đủ hình thật, sản phẩm thật & giọng đọc tiếng Việt</div>
-          </div>
-          <div id="qc-fail-banner" class="status-banner fail-card inactive">
-            <h3>FAIL</h3>
-            <div>Trả lỗi kèm mốc thời gian, dựng lại cảnh lệch</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Sổ vận hành Reel -->
-      <div class="scene-table-wrap">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-          <strong style="font-size:14px;text-transform:uppercase;">📒 SỔ VẬN HÀNH REEL (<span id="sheet-total-count">0</span> REEL ĐÃ GHI)</strong>
-          <div style="display:flex;gap:8px;">
-            <button class="btn btn-outline" onclick="exportSheetCsv()">⬇️ Xuất CSV Sổ Vận Hành</button>
-          </div>
-        </div>
-        <table class="clean-table">
-          <thead>
-            <tr>
-              <th>Mã Reel</th>
-              <th>Chế độ</th>
-              <th>Sản phẩm</th>
-              <th>Hook thắng</th>
-              <th>Thời lượng</th>
-              <th>Trạng thái QC</th>
-              <th>Đường dẫn đầu ra (Bấm để mở file)</th>
-            </tr>
-          </thead>
-          <tbody id="sheet-tbody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- GIAI ĐOẠN 3: SẢN XUẤT HÀNG LOẠT (BATCH CSV) & SỔ CHI PHÍ -->
-    <section id="slide-08-batch" class="slide-card">
-      <div class="slide-meta">
-        <span>08 / 08 • SẢN XUẤT HÀNG LOẠT NHIỀU SKU (CSV) &amp; SỔ CHI PHÍ</span>
-        <div class="section-tools">
-          <button class="icon-pill-btn" onclick="openProjectFile('assets/products/batch-template.csv')">📂 Mở `batch-template.csv`</button>
-          <button class="icon-pill-btn" onclick="loadBatchStatus()">🔄 Làm mới Sổ chi phí</button>
-        </div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:16px;margin-top:12px;">
+  <!-- MODAL THU ÂM GIỌNG THẬT TRỰC TIẾP QUA MIC -->
+  <div id="flow-mic-modal" class="flow-modal-backdrop" role="dialog" aria-modal="true" aria-label="Thu âm giọng thật cho phân cảnh">
+    <div class="flow-modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1F2937;padding-bottom:10px;">
         <div>
-          <label style="font-size:12px;font-weight:800;display:block;margin-bottom:6px;">📋 Danh sách sản phẩm CSV (<code>assets/products/batch-template.csv</code>)</label>
-          <textarea id="batch-csv-input" rows="6" style="width:100%;font-family:monospace;font-size:12px;padding:10px;border:1px solid #CBD5E1;border-radius:10px;"></textarea>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
-            <button type="button" class="btn btn-outline" onclick="runBatchFromUi(false)">📥 Nhập SKU từ CSV (Chỉ tạo product.json)</button>
-            <button type="button" class="btn btn-primary" onclick="runBatchFromUi(true)">🚀 Chạy Lô Hàng Loạt (--run --resume)</button>
-          </div>
-          <p id="batch-summary-text" style="font-size:13px;color:#334155;margin-top:8px;">Đang tải danh sách lô...</p>
+          <strong style="font-size:14px;color:#34D399;" id="mic-modal-title">🎙️ THU ÂM GIỌNG THẬT CHO PHÂN CẢNH</strong>
+          <div style="font-size:11px;color:#94A3B8;" id="mic-modal-subtitle">Giọng thật của bạn sẽ được chuẩn hóa Compressor -24dB &amp; 48kHz Stereo</div>
         </div>
+        <button type="button" class="cn-toolbar-btn" onclick="closeMicRecorderModal()">✕</button>
+      </div>
+      <div id="mic-script-teleprompter" style="background:#0B0F14;border:1px solid #1F2937;border-radius:10px;padding:10px;font-size:13px;color:#F8FAFC;line-height:1.5;"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+        <span id="mic-rec-status" style="color:#94A3B8;font-weight:700;">Sẵn sàng ghi âm</span>
+        <strong id="mic-rec-timer" style="font-family:monospace;font-size:15px;color:#34D399;">0.0s</strong>
+      </div>
+      <div id="mic-waveform" class="mic-waveform"></div>
+      <audio id="mic-preview-audio" controls style="width:100%;height:36px;display:none;"></audio>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px;">
+        <label>Cắt đầu (giây): <input id="mic-trim-start" type="number" step="0.1" min="0" value="0" style="width:100%;margin-top:3px;padding:5px;border-radius:6px;background:#0B0F14;color:#FFF;border:1px solid #334155;" /></label>
+        <label>Cắt cuối (giây, 0 = giữ hết): <input id="mic-trim-end" type="number" step="0.1" min="0" value="0" style="width:100%;margin-top:3px;padding:5px;border-radius:6px;background:#0B0F14;color:#FFF;border:1px solid #334155;" /></label>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;">
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="btn-mic-start" class="cn-toolbar-btn cn-toolbar-btn--primary" onclick="startSceneMicRecording()">🔴 Bắt đầu thu Mic</button>
+          <button type="button" id="btn-mic-stop" class="cn-toolbar-btn" style="display:none;background:#DC2626;border-color:#DC2626;" onclick="stopSceneMicRecording()">⏹ Dừng thu</button>
+          <button type="button" class="cn-toolbar-btn" onclick="document.getElementById('mic-file-upload').click()">📂 Tải file audio</button>
+          <input id="mic-file-upload" type="file" accept="audio/*,.mp3,.wav,.m4a,.webm" style="display:none" onchange="handleMicAudioUpload(event)" />
+        </div>
+        <button type="button" id="btn-mic-save" class="cn-toolbar-btn cn-toolbar-btn--primary" disabled onclick="saveSceneMicRecording()">✅ Lưu vào phân cảnh</button>
+      </div>
+    </div>
+  </div>
 
-        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:14px;">
-          <strong style="font-size:13px;text-transform:uppercase;color:#0F172A;">💰 Sổ Chi Phí Thực Tế (<code>cost-ledger.jsonl</code>)</strong>
-          <div style="font-size:24px;font-weight:900;color:#EA580C;margin:8px 0;" id="ledger-total-usd">$0.00</div>
-          <div style="font-size:12px;color:#475569;margin-bottom:8px;" id="ledger-entries-count">0 lượt ghi nhận chi phí</div>
-          <ul id="ledger-recent-list" style="margin:0;padding-left:18px;font-size:12px;color:#334155;max-height:130px;overflow:auto;"></ul>
+  <!-- LIGHTBOX XEM ẢNH KÍCH THƯỚC LỚN -->
+  <div id="flow-lightbox-modal" class="flow-modal-backdrop" role="dialog" aria-modal="true" aria-label="Xem ảnh phóng to" onclick="if(event.target===this)closeFlowLightbox()">
+    <div class="lightbox-shell">
+      <div style="display:flex;justify-content:space-between;align-items:center;width:100%;gap:12px;">
+        <strong id="lb-title" style="font-size:14px;">Xem ảnh</strong>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="cn-toolbar-btn" onclick="stepFlowLightbox(-1)">← Trước</button>
+          <button type="button" class="cn-toolbar-btn" onclick="stepFlowLightbox(1)">Sau →</button>
+          <button type="button" class="cn-toolbar-btn" onclick="closeFlowLightbox()">✕ Đóng (ESC)</button>
         </div>
       </div>
-    </section>
+      <img id="lb-image" src="" alt="Preview" />
+      <div id="lb-caption" style="font-size:12px;color:#CBD5E1;max-width:720px;text-align:center;"></div>
+    </div>
   </div>
 
   <script src="script-template.js"></script>

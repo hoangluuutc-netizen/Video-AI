@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { CATEGORY_PRESETS, STYLE_PRESETS } from './video-remake.mjs';
 
 export { CATEGORY_PRESETS, STYLE_PRESETS };
@@ -20,8 +21,8 @@ export const CAMERA_PRESETS = {
 
 export const SFX_PRESETS = {
   'hook-eye-level': 'Crisp subtle studio whoosh transition, natural room tone, clear warm spoken voice',
-  'ugc-handheld': 'Subtle tactile sound of hands holding the matte bottle, gentle click of the flip-top lid, warm acoustic background hum',
-  'macro-product': 'Delicate metallic shimmer, crisp ice cubes clinking softly inside stainless steel, clean studio ambiance',
+  'ugc-handheld': 'Subtle tactile sound of hands holding the product, gentle natural click, warm acoustic background hum',
+  'macro-product': 'Delicate metallic shimmer, crisp studio foley detail, clean room ambiance',
   'cta-hero': 'Upbeat modern commercial chime, confident spoken call-to-action, warm background music swell'
 };
 
@@ -56,6 +57,34 @@ export const MUSE_STYLE_PRESETS = {
   }
 };
 
+// Live Color Grading LUTs kế thừa từ FLOW (chạy bằng FFmpeg eq/colorbalance thay vì JS pixel loop — nhanh & mượt 30fps)
+export const LIVE_LUT_PRESETS = {
+  none: {
+    id: 'none',
+    label: 'Mặc định (Giữ màu gốc sản phẩm 100%)',
+    ffmpegFilter: ''
+  },
+  real_estate_warm: {
+    id: 'real_estate_warm',
+    label: '✨ Warm Luxury (Tông ấm sang trọng)',
+    ffmpegFilter: 'colorbalance=rs=0.04:gs=0.015:bs=-0.03:rh=0.05:bh=-0.04,eq=contrast=1.04:saturation=1.04'
+  },
+  tech_crisp: {
+    id: 'tech_crisp',
+    label: '🧊 Tech Crisp (Sắc nét tương phản công nghệ)',
+    ffmpegFilter: 'colorbalance=bs=0.04:bh=0.03:rs=-0.02,eq=contrast=1.10:saturation=1.02,unsharp=3:3:0.5:3:3:0.0'
+  },
+  kodak_2383: {
+    id: 'kodak_2383',
+    label: '🎞️ Kodak 2383 (Điện ảnh Teal & Orange)',
+    ffmpegFilter: 'colorbalance=rs=-0.05:gs=0.02:bs=0.06:rh=0.07:gh=0.02:bh=-0.05,eq=contrast=1.08:saturation=1.06'
+  }
+};
+
+export function inferLiveLut(lutId = 'none') {
+  return LIVE_LUT_PRESETS[lutId] || LIVE_LUT_PRESETS.none;
+}
+
 export function inferCameraPreset(scene, idx = 0) {
   if (scene.cameraPreset && CAMERA_PRESETS[scene.cameraPreset]) {
     return CAMERA_PRESETS[scene.cameraPreset];
@@ -79,7 +108,255 @@ export function inferMuseStyle(scene, campaignStyleId = 'tvc-studio-luxury') {
   return MUSE_STYLE_PRESETS[key] || MUSE_STYLE_PRESETS['tvc-studio-luxury'];
 }
 
-export function buildScenePrompt(scene, product, character, idx = 0, campaignStyleId = 'tvc-studio-luxury') {
+/**
+ * Đơn giản hóa cử chỉ tay khi sinh video (Hand Choreography Simplifier từ FLOW)
+ * để giảm rủi ro biến dạng 5 ngón tay hoặc méo hình sản phẩm.
+ */
+function simplifyVideoAction(rawAction) {
+  const cleaned = String(rawAction || 'Natural presenter speaking directly to camera')
+    .replace(/["[\]{}]/g, '')
+    .trim();
+  if (cleaned.length <= 95) return cleaned;
+  return cleaned.slice(0, 92).trim() + '...';
+}
+
+/**
+ * Xác định cảnh chỉ tập trung đặc tả sản phẩm (Macro / Cận sản phẩm / POV không cần mặt MC).
+ */
+export function isProductFocusOnlyScene(scene = {}, idx = 0) {
+  if (scene.excludeCharacterFace === true) return true;
+  if (scene.type === 'real-product-closeup') return true;
+  if (scene.cameraPreset === 'macro-product') return true;
+  return false;
+}
+
+/**
+ * Lập sơ đồ ánh xạ ảnh tham chiếu động (Dynamic REF MAP) khớp 100% thứ tự thực tế gửi lên API.
+ * - Cảnh có MC: #1 MC Portrait -> #2 Sản phẩm chính -> #3 Cảnh 1 Anchor (từ cảnh 2+) -> #4 Đạo cụ/Trang phục -> Góc phụ SP -> Bối cảnh.
+ * - Cảnh cận SP / Macro: LOẠI BỎ ảnh mặt MC, đẩy Sản phẩm lên #1 -> Cảnh 1 Anchor (ánh sáng/mặt bàn) -> Bối cảnh/Đạo cụ.
+ * - Chế độ video: #1 First-Frame -> #2 End-Frame (nếu có) -> Last-Frame cảnh trước (nếu nối chuỗi) -> SP -> MC (nếu không macro).
+ */
+export function buildReferencePlan(
+  scene = {},
+  product = {},
+  character = {},
+  {
+    campaign = null,
+    campaignDir = '',
+    sceneIdx = 0,
+    mode = 'keyframe',
+    keyframeAbs = '',
+    endKeyframeAbs = '',
+    prevLastFrameAbs = '',
+    root = process.cwd(),
+    maxRefs = 10
+  } = {}
+) {
+  const items = [];
+  const seen = new Set();
+  const productOnly = isProductFocusOnlyScene(scene, sceneIdx);
+
+  const pushUnique = (relOrAbs, role, label, baseDir = root) => {
+    if (!relOrAbs) return;
+    const abs = path.isAbsolute(relOrAbs) ? relOrAbs : path.join(baseDir, relOrAbs);
+    const norm = path.resolve(abs);
+    if (seen.has(norm) || !fs.existsSync(norm)) return;
+    seen.add(norm);
+    items.push({ index: items.length + 1, role, label, absPath: norm });
+  };
+
+  const charRels = Object.values(character?.referenceImages || {}).filter(Boolean);
+  const prodRels = Object.values(product?.referenceImages || {}).filter(Boolean);
+  const flowLock = campaign?.flowLock || {};
+  const scene1Rel = sceneIdx > 0 ? campaign?.scenes?.[0]?.keyframeSrc || '' : '';
+
+  if (mode === 'video') {
+    pushUnique(keyframeAbs, 'first-frame', 'Exact Start Keyframe (Lock first-frame pixels & composition)', campaignDir || root);
+    pushUnique(endKeyframeAbs, 'end-frame', 'Exact End Keyframe (Target motion destination)', campaignDir || root);
+    if (prevLastFrameAbs) {
+      pushUnique(prevLastFrameAbs, 'prev-last-frame', 'Previous Scene Last Frame (Continuity lighting & set anchor)', campaignDir || root);
+    }
+    if (prodRels[0]) {
+      pushUnique(prodRels[0], 'product', `Exact Rigid Product "${product.name || 'Product'}" (1:1 shape, logo, colors)`, root);
+    }
+    if (!productOnly && charRels[0]) {
+      pushUnique(charRels[0], 'character', `MC Identity "${character.name || 'Presenter'}" (Exact face & hair)`, root);
+    }
+    if (scene1Rel && campaignDir) {
+      pushUnique(scene1Rel, 'scene1-anchor', 'Scene 1 Set Anchor (Locked room, lighting & props)', campaignDir);
+    }
+  } else {
+    if (productOnly) {
+      prodRels.forEach((rel, i) => {
+        pushUnique(rel, 'product', `Exact Rigid Product "${product.name || 'Product'}" View #${i + 1} (1:1 shape, logo, surface)`, root);
+      });
+      if (scene1Rel && campaignDir) {
+        pushUnique(scene1Rel, 'scene1-anchor', 'Scene 1 Environment Anchor (Match lighting, surface & props ONLY — no face)', campaignDir);
+      }
+      if (flowLock.backgroundImageSrc) {
+        pushUnique(flowLock.backgroundImageSrc, 'background', 'Locked Background Room & Lighting Reference', root);
+      }
+      if (flowLock.propImageSrc && !flowLock.usePropAsOutfit) {
+        pushUnique(flowLock.propImageSrc, 'prop', 'Locked Table/Set Props Reference', root);
+      }
+    } else {
+      if (charRels[0]) {
+        pushUnique(charRels[0], 'character', `MC Identity "${character.name || 'Presenter'}" (Primary face, hair & proportions)`, root);
+      }
+      if (prodRels[0]) {
+        pushUnique(prodRels[0], 'product', `Exact Rigid Product "${product.name || 'Product'}" (1:1 shape, logo & colors)`, root);
+      }
+      if (scene1Rel && campaignDir) {
+        pushUnique(scene1Rel, 'scene1-anchor', 'Scene 1 Master Continuity Anchor (Match exact room, lighting, outfit & props)', campaignDir);
+      }
+      if (flowLock.propImageSrc) {
+        const propLabel = flowLock.usePropAsOutfit
+          ? 'Outfit Garment Reference ONLY (Copy clothes only — STRICTLY IGNORE any face in this image)'
+          : 'Locked Set Props & Accessories Reference';
+        pushUnique(flowLock.propImageSrc, 'prop', propLabel, root);
+      }
+      if (flowLock.backgroundImageSrc) {
+        pushUnique(flowLock.backgroundImageSrc, 'background', 'Locked Background Environment & Architecture Reference', root);
+      }
+      prodRels.slice(1).forEach((rel, i) => {
+        pushUnique(rel, 'product-angle', `Product Multi-Angle View #${i + 2}`, root);
+      });
+      charRels.slice(1, 2).forEach((rel) => {
+        pushUnique(rel, 'character-angle', 'MC Secondary Reference View', root);
+      });
+    }
+  }
+
+  const bounded = items.slice(0, maxRefs).map((it, idx) => ({ ...it, index: idx + 1 }));
+  const refMapPrompt = bounded.length
+    ? `[DYNAMIC REF MAP — STRICT SLOT BINDING]: ${bounded.map((it) => `Image #${it.index}=${it.label}`).join(' | ')}.`
+    : '';
+
+  return {
+    items: bounded,
+    absPaths: bounded.map((it) => it.absPath),
+    refMapPrompt,
+    productOnly
+  };
+}
+
+/**
+ * Xây dựng bộ Consistency Lock + World Bible thừa kế & nâng cấp từ FLOW
+ * (Vision Profiling + Spatial Scale + Outfit Lock + Environment/Props Bible + Continuity Bridge + Scene-1 Anchor).
+ */
+export function buildFlowLockDirectives(flowLock = {}, product = {}, character = {}, idx = 0, scene = {}) {
+  const productOnly = isProductFocusOnlyScene(scene, idx);
+  const gender = flowLock.characterGenderProfile?.gender || flowLock.characterGender || '';
+  const mcHeight = Number(flowLock.mcHeightCm || 168);
+  const dims = flowLock.productDimensionsCm || {};
+  const hasDims = Boolean(dims.length || dims.width || dims.height);
+
+  const genderLock = productOnly
+    ? '[PRODUCT-ONLY MACRO FOCUS]: Frame 100% on the exact rigid product and locked tabletop/lighting. Do NOT insert presenter face into this close-up shot.'
+    : gender
+    ? `[STRICT GENDER & IDENTITY LOCK]: Subject is strictly ${gender.toUpperCase()} matching MC Identity image in REF MAP. NEVER swap gender or face.`
+    : '';
+
+  const outfitDesc = String(flowLock.characterOutfitProfile || '').trim();
+  let outfitLock = '';
+  if (!productOnly) {
+    if (flowLock.usePropAsOutfit) {
+      outfitLock = `[PROP-BASED OUTFIT REPLACEMENT - ZERO FACE LEAKAGE]: Keep ONLY face, hair, and identity from MC Identity image. Replace clothing with exact outfit from Prop Reference (${outfitDesc || 'prop garment'}). STRICTLY IGNORE any human face in the Prop image.`;
+    } else if (outfitDesc) {
+      outfitLock = `[STRICT OUTFIT LOCK]: Keep identical clothing across all scenes (${outfitDesc}). Zero outfit drift.`;
+    }
+  }
+
+  const geomDesc = String(flowLock.productGeometryProfile || '').trim();
+  const geometryLock = geomDesc
+    ? `[STRICT PRODUCT GEOMETRY LOCK]: ${geomDesc}. Rigid undistorted structure, 1:1 logo & finish.`
+    : '';
+
+  const placementMode = flowLock.productPlacementMode || 'smart_auto';
+  const modeLabel =
+    placementMode === 'in_place_replace'
+      ? 'In-Place Replace (remove old object cleanly)'
+      : placementMode === 'mc_hold'
+      ? 'MC Holding / Direct Interaction'
+      : 'Smart Auto Spatial Placement';
+  const dimsText = hasDims
+    ? ` Real dimensions: ${dims.length || '?'}x${dims.width || '?'}x${dims.height || '?'}cm vs ${mcHeight}cm MC.`
+    : ` Relative scale anchored to ${mcHeight}cm MC.`;
+  const spatialDesc = String(flowLock.spatialPlacementProfile || '').trim();
+  const spatialLock =
+    hasDims || spatialDesc || flowLock.productPlacementMode
+      ? `[SMART SPATIAL PLACEMENT & 1:1 SCALE]: Mode=${modeLabel}.${dimsText}${spatialDesc ? ` ${spatialDesc}` : ''}`
+      : '';
+
+  // World Bible: khóa bất biến Bối cảnh & Đạo cụ cố định xuyên suốt toàn bộ các phân cảnh
+  const envBible = String(flowLock.environmentBible || '').trim();
+  const propsBible = String(flowLock.propsBible || '').trim();
+  const worldParts = [];
+  if (envBible) worldParts.push(`Fixed Set & Lighting: ${envBible}`);
+  if (propsBible) worldParts.push(`Fixed Props Inventory: ${propsBible}`);
+  const worldBibleLock = worldParts.length
+    ? `[WORLD BIBLE — LOCKED SET & PROPS]: ${worldParts.join('. ')}. Keep identical room architecture, key-light direction, color temperature, and props across every cut — do NOT add, remove, or relocate props.`
+    : '';
+
+  // Continuity Bridge: cầu nối logic nhân quả giữa Cảnh N-1 -> N -> N+1
+  const bridge = scene?.continuityBridge || {};
+  const bridgeParts = [];
+  if (bridge.fromPrev) bridgeParts.push(`From prev scene: ${bridge.fromPrev}`);
+  if (bridge.productPosition) bridgeParts.push(`Product position: ${bridge.productPosition}`);
+  if (bridge.propsPresent) bridgeParts.push(`Props present: ${bridge.propsPresent}`);
+  if (bridge.endState) bridgeParts.push(`End pose/state: ${bridge.endState}`);
+  const continuityBridgeLock = bridgeParts.length
+    ? `[SCENE CONTINUITY BRIDGE]: ${bridgeParts.join(' | ')}.`
+    : '';
+
+  const voiceProfile = String(flowLock.characterVoiceProfile || '').trim();
+  const voiceLock = voiceProfile
+    ? `[STRICT VOICE TIMBRE LOCK]: ${voiceProfile}. Single consistent speaker voice, close studio mic, no echo.`
+    : '';
+
+  const scene1Anchor =
+    idx > 0
+      ? `[MASTER SCENE-1 CONTINUITY ANCHOR]: Scene #${idx + 1} MUST match Scene 1 lighting, room background, props placement${productOnly ? '' : ', outfit'}, and color temperature.`
+      : '';
+
+  // Ảnh tĩnh: LOẠI BỎ hành động động (nháy mắt / nhịp thở) và giữ môi tự nhiên để First-Frame sạch khi tạo video lip-sync
+  const deAiImage =
+    flowLock.deAiRealismEnabled !== false
+      ? `[ULTRA-REALISM STILL OPTICS]: RAW 35mm cinema still texture, natural skin pores and fabric grain, crisp optical focus, zero plastic AI skin${productOnly ? '.' : ', relaxed closed lips or gentle natural smile (clean first-frame anchor).'}`
+      : '';
+  const deAiVideo =
+    flowLock.deAiRealismEnabled !== false
+      ? '[SUBTLE DE-AI PRESERVATION]: Natural 35mm texture, biological eye blink and subtle chest breathing, zero facial or product geometry distortion.'
+      : '';
+
+  const handLock =
+    '[ANATOMICAL 5-FINGER GRIP & RIGID BODY]: 5 anatomically correct fingers, solid physical grip, slow smooth motion, zero product warp.';
+
+  return {
+    productOnly,
+    genderLock,
+    outfitLock,
+    geometryLock,
+    spatialLock,
+    worldBibleLock,
+    continuityBridgeLock,
+    voiceLock,
+    scene1Anchor,
+    deAiImage,
+    deAiVideo,
+    handLock
+  };
+}
+
+export function buildScenePrompt(
+  scene,
+  product,
+  character,
+  idx = 0,
+  campaignStyleId = 'tvc-studio-luxury',
+  flowLock = {},
+  options = {}
+) {
   const productLock = (product.immutableFeatures || []).join('; ');
   const forbidden = (product.forbiddenChanges || []).join('; ');
   const charLock = (character.immutableTraits || []).join('; ');
@@ -91,63 +368,108 @@ export function buildScenePrompt(scene, product, character, idx = 0, campaignSty
   const industryCue = industryLabel ? ` Category context: ${industryLabel}.` : '';
   const toneCue = toneStyle ? ` Visual style: ${toneStyle.prompt}.` : '';
   const dialogueVi = (scene.subtitle || '').trim();
+  const locks = buildFlowLockDirectives(flowLock, product, character, idx, scene);
+  const refMapLine = String(options.refMapPrompt || '').trim();
+  const videoRefMapLine = String(options.videoRefMapPrompt || refMapLine).trim();
+  const qcFixLine = options.qcFixDirective ? `[AUTO-QC MANDATORY FIX]: ${String(options.qcFixDirective).trim()}` : '';
 
   // 1. Prompt chuẩn Muse AI / Google Whisk 3-Slot (Subject + Scene + Style)
   const whisk3SlotPrompt = [
     `[MUSE AI / GOOGLE WHISK 3-SLOT REMIX — 9:16 VERTICAL]`,
-    `• [SLOT 1 - SUBJECT (Chủ thể khóa cứng 100%)]: ${character.name} (${charLock}) holding/presenting ${product.name} (${productLock}). Preserve exact face and product geometry/logo.`,
-    `• [SLOT 2 - SCENE (Bối cảnh & Hành động)]: ${scene.setting || 'Modern clean studio/lifestyle backdrop'}.${industryCue} Action: ${scene.visualAction}`,
-    `• [SLOT 3 - STYLE (Ánh sáng & Màu phim)]: ${museStyle.stylePrompt}.${toneCue} Camera: ${cameraSpec}.`,
+    refMapLine,
+    locks.productOnly
+      ? `• [SLOT 1 - SUBJECT (Sản phẩm khóa cứng 100% — Không mặt MC)]: ${product.name} (${productLock}). ${locks.genderLock} ${locks.geometryLock}`.trim()
+      : `• [SLOT 1 - SUBJECT (Chủ thể khóa cứng 100%)]: ${character.name} (${charLock}) holding/presenting ${product.name} (${productLock}). ${locks.genderLock} ${locks.outfitLock} ${locks.geometryLock}`.trim(),
+    `• [SLOT 2 - SCENE (Bối cảnh, Đạo cụ & Hành động)]: ${scene.setting || 'Modern clean studio/lifestyle backdrop'}.${industryCue} ${locks.spatialLock} ${locks.worldBibleLock} ${locks.continuityBridgeLock} Action: ${scene.visualAction}`.trim(),
+    `• [SLOT 3 - STYLE (Ánh sáng & Màu phim)]: ${museStyle.stylePrompt}.${toneCue} ${locks.deAiImage} Camera: ${cameraSpec}.`.trim(),
+    locks.scene1Anchor,
     `• [STRICT NEGATIVE]: ${DEFAULT_NEGATIVE}. ${forbidden}.`
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 
   const keyframePrompt = [
-    `Commercial e-commerce photography, 4K photorealistic, ${museStyle.stylePrompt}.`,
-    `Subject (CHARACTER LOCK - Reference Image 1): ${character.name} — ${charLock}.`,
-    `Product (INGREDIENT LOCK - Reference Image 2): ${product.name} (${productLock}).`,
+    qcFixLine,
+    refMapLine,
+    `Commercial e-commerce still photography, 4K photorealistic, ${museStyle.stylePrompt}.`,
+    locks.deAiImage,
+    locks.productOnly
+      ? locks.genderLock
+      : `Subject (MC Identity): ${character.name} — ${charLock}. ${locks.genderLock} ${locks.outfitLock}`.trim(),
+    `Product (Rigid 1:1 Ingredient): ${product.name} (${productLock}). ${locks.geometryLock}`.trim(),
+    locks.spatialLock,
+    locks.worldBibleLock,
+    locks.continuityBridgeLock,
+    locks.scene1Anchor,
     `Camera & Framing: ${cameraSpec}.`,
-    `Action & Composition: ${scene.visualAction}`,
+    `Key Still Pose & Composition: ${scene.visualAction}`,
+    locks.handLock,
     `Setting: ${scene.setting || 'Bright modern lifestyle studio setting'}.`,
     `Strict constraints: Preserve 100% exact product geometry, logo, label typography, and color finish from the product reference image. ${forbidden}.`,
     `Negative: ${DEFAULT_NEGATIVE}`
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 
-  // 2. Prompt chuẩn Veo 3.1 (Ingredients-to-Video + First/Last Frame Continuity + Native Audio/Dialogue)
+  // 2. Prompt chuẩn Veo 3.1 (Đưa Action + Dialogue + Camera lên vị trí ưu tiên — KHÔNG BAO GIỜ bị cắt cụt!)
   const veo3Prompt = [
-    `[VEO 3.1 + MUSE AI FRAMES-TO-VIDEO — 9:16 VERTICAL 1080p]`,
-    `• Character Reference (Image 1): ${character.name} (${charLock}). Keep facial identity, hairstyle, and outfit 100% consistent across all scenes.`,
-    `• Product Ingredient Reference (Image 2): ${product.name} (${productLock}). Preserve exact shape, proportions, surface finish, and logo without any distortion.`,
-    `• Frame Continuity (Start Frame -> End Frame): Smoothly transition from Start Keyframe (medium hero shot) to End Keyframe (focused product emphasis) over ${scene.durationSec || 4}s.`,
+    `[VEO 3.1 + WORLD LOCK FRAMES-TO-VIDEO — 9:16 VERTICAL 1080p]`,
+    videoRefMapLine ? `• ${videoRefMapLine}` : '',
     `• Camera & Lens: ${cameraSpec}.`,
-    `• Style & Color Grade: ${museStyle.stylePrompt}.`,
-    `• Scene Action (${scene.durationSec || 4}s): ${scene.visualAction}`,
+    `• Scene Action (${scene.durationSec || 4}s): ${simplifyVideoAction(scene.visualAction)}`,
     dialogueVi
-      ? `• Native Audio & Lip-Sync Dialogue (Vietnamese): Character speaks naturally in Vietnamese with warm, clear delivery: "${dialogueVi}"`
+      ? `• Native Audio & Lip-Sync Dialogue (Vietnamese): Character speaks naturally in Vietnamese with accurate lip-sync: "${dialogueVi}"`
       : `• Native Audio: No spoken dialogue.`,
+    locks.voiceLock ? `• ${locks.voiceLock}` : '',
+    locks.productOnly
+      ? `• ${locks.genderLock}`
+      : `• Character Lock: ${character.name} (${charLock}). ${locks.genderLock} ${locks.outfitLock}`.trim(),
+    `• Product Ingredient Lock: ${product.name} (${productLock}). ${locks.geometryLock}`.trim(),
+    locks.spatialLock ? `• ${locks.spatialLock}` : '',
+    locks.worldBibleLock ? `• ${locks.worldBibleLock}` : '',
+    locks.continuityBridgeLock ? `• ${locks.continuityBridgeLock}` : '',
+    locks.scene1Anchor ? `• ${locks.scene1Anchor}` : '',
+    `• Frame Continuity (Start -> End Frame): Smooth controlled motion from Start Keyframe to End Keyframe over ${scene.durationSec || 4}s. ${locks.handLock} ${locks.deAiVideo}`,
+    `• Style & Color Grade: ${museStyle.stylePrompt}.`,
     `• Sound Effects (SFX) & Ambience: ${sfxSpec}.`,
     `• Strict Negative Constraints: ${DEFAULT_NEGATIVE}. ${forbidden}.`
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 
-  // 3. Prompt chuẩn Gemini Omni 1.2 Flash (Reference Image 1 + Reference Image 2 + Start/End Frame + 3s Motion Reference Video)
+  // 2b. Compact Motion-Only Prompt (Ưu tiên Action + Dialogue + Hand Lock lên ĐẦU — dành cho model giới hạn ký tự, giữ nguyên 100% lời thoại!)
+  const compactMotionPrompt = [
+    `First-Frame Lock (${scene.durationSec || 4}s 9:16): ${simplifyVideoAction(scene.visualAction)}.`,
+    dialogueVi ? `Vietnamese lip-sync dialogue: "${dialogueVi}".` : '',
+    `Camera: ${cameraSpec.split(',')[0]}.`,
+    locks.productOnly
+      ? `Keep exact rigid undistorted ${product.name}, logo & locked surface lighting (zero warp).`
+      : `Keep exact face of ${character.name}, locked outfit, room/props & rigid undistorted ${product.name} (5-finger grip, zero logo warp).`,
+    locks.voiceLock ? locks.voiceLock.slice(0, 120) : ''
+  ].filter(Boolean).join(' ');
+
+  // 3. Prompt chuẩn Gemini Omni 1.2 Flash (Reference-to-Video + Start/End Frame + 3s Motion Reference Video)
   const omniFlashR2VPrompt = [
+    videoRefMapLine,
     `In a single continuous commercial shot (${scene.durationSec || 4}s, 9:16 portrait, 1080p, ${museStyle.stylePrompt}):`,
-    `The person from the first reference image (${character.name}, ${charLock}) holds and demonstrates the exact product from the second reference image (${product.name}, ${productLock}), following the camera framing and pacing of the 3-second reference video.`,
-    `Transition smoothly from the starting keyframe pose to a close, clear showcase of the product at the ending frame.`,
-    `Action: ${scene.visualAction}`,
+    locks.productOnly
+      ? `Macro focus strictly on the exact product (${product.name}, ${productLock}) following the camera framing and pacing of the reference video.`
+      : `The person (${character.name}, ${charLock}) holds and demonstrates the exact product (${product.name}, ${productLock}), following the camera framing and pacing of the 3-second reference video.`,
+    locks.outfitLock,
+    locks.spatialLock,
+    locks.worldBibleLock,
+    locks.continuityBridgeLock,
+    `Action: ${simplifyVideoAction(scene.visualAction)}.`,
     `Camera: ${cameraSpec}.`,
-    dialogueVi ? `Audio & Dialogue: The character speaks clearly in Vietnamese: "${dialogueVi}".` : `Audio: Subtle studio ambience, no dialogue.`,
-    `Sound design: ${sfxSpec}.`,
-    `Use the given images as strict character and product references so the face, logo, and product geometry remain 100% unchanged. No warped text, no extra fingers.`
-  ].join(' ');
+    dialogueVi ? `Audio & Dialogue: Speaks clearly in Vietnamese with accurate lip-sync: "${dialogueVi}".` : `Audio: Subtle studio ambience, no dialogue.`,
+    `Sound design: ${sfxSpec}. ${locks.handLock} ${locks.deAiVideo}`,
+    `Strict 1:1 identity, locked room/props and product geometry preservation; no warped text, no extra fingers.`
+  ].filter(Boolean).join(' ');
 
   return {
     whisk3SlotPrompt,
     keyframePrompt,
     videoPrompt: veo3Prompt,
     veo3Prompt,
+    compactMotionPrompt,
     omniFlashR2VPrompt,
     cameraSpec,
     sfxSpec,
-    museStyle
+    museStyle,
+    productOnly: locks.productOnly
   };
 }

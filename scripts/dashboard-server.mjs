@@ -37,6 +37,10 @@ import { normalizeReelRow } from './lib/reel-sheet.mjs';
 import { createJobQueue } from './lib/job-queue.mjs';
 import { recordReelSheet } from './run-optimal-pipeline.mjs';
 import { planLipSync } from './lib/kol-lipsync.mjs';
+import { checkConsistencyPreFlight, splitRawScriptToScenes } from './lib/triad-sync.mjs';
+import { isProductFocusOnlyScene } from './lib/prompt-builder.mjs';
+import { DEFAULT_QC_THRESHOLD, evaluateKeyframeWithVision } from './lib/vision-qc.mjs';
+import { runFullVisionProfile } from './vision-profiler.mjs';
 
 const execFileAsync = promisify(execFile);
 const ROOT = process.cwd();
@@ -81,7 +85,10 @@ const MIME_TYPES = {
   '.mov': 'video/quicktime',
   '.m4v': 'video/mp4',
   '.mp3': 'audio/mpeg',
-  '.wav': 'audio/wav'
+  '.wav': 'audio/wav',
+  '.webm': 'audio/webm',
+  '.srt': 'text/plain; charset=utf-8',
+  '.ass': 'text/plain; charset=utf-8'
 };
 
 function readJsonSafe(filePath, fallback) {
@@ -202,6 +209,21 @@ function sanitizeFileName(name) {
 
 // Mọi script nặng đi qua 1 hàng đợi tuần tự, chạy bất đồng bộ: trước đây execFileSync treo cả server
 // (Auto-Pilot/dựng 3 tỷ lệ mất vài phút → KOL Studio, trạng thái lô... đều đứng chờ).
+function normalizeCampaignSlug(raw) {
+  const str = String(raw ?? '').trim();
+  if (!str || str.includes('..') || str.includes('/') || str.includes('\\')) return null;
+  const ascii = str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  return safeSlug(ascii);
+}
+
 const heavyJobs = createJobQueue();
 
 function runScript(scriptRel, args = []) {
@@ -1041,16 +1063,274 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const campaign = body.campaign;
-      if (!campaign || !campaign.id || !/^[a-z0-9-]+$/.test(campaign.id)) {
+      const cid = normalizeCampaignSlug(campaign?.id);
+      if (!campaign || !cid) {
         return sendJson(res, 400, { ok: false, output: 'ID chiến dịch không hợp lệ (chỉ dùng chữ thường, số, dấu gạch ngang).' });
       }
-      const targetDir = path.join(ROOT, 'campaigns', campaign.id);
-      fs.mkdirSync(targetDir, { recursive: true });
+      campaign.id = cid;
+      const targetDir = path.join(ROOT, 'campaigns', cid);
+      await fs.promises.mkdir(targetDir, { recursive: true });
       const campPath = path.join(targetDir, 'campaign.json');
+      await fs.promises.writeFile(campPath, JSON.stringify(campaign, null, 2) + '\n', 'utf8');
+      return sendJson(res, 200, {
+        ok: true,
+        campaignId: cid,
+        output: `Đã lưu chiến dịch tại campaigns/${cid}/campaign.json`,
+        state: loadWorkspaceState()
+      });
+    } catch (e) {
+      return sendJson(res, 500, { ok: false, output: e.message });
+    }
+  }
+
+  // ===== MÔ-ĐUN KẾ THỪA & TỐI ƯU TỪ FLOW: VISION PROFILER, TRIAD SYNC, THU ÂM MIC, CHECKPOINT =====
+  if (req.method === 'POST' && url.pathname === '/api/flow/vision-profile') {
+    try {
+      const body = await readBody(req);
+      const cid = safeSlug(body.campaignId) || 'sample-campaign';
+      const campPath = path.join(CAMPAIGNS_DIR, cid, 'campaign.json');
+      if (!fs.existsSync(campPath)) return sendJson(res, 404, { ok: false, output: `Chưa tìm thấy chiến dịch ${cid}.` });
+      const campaign = readJsonSafe(campPath, {});
+      campaign.flowLock = { ...(campaign.flowLock || {}), ...(body.flowLock || {}) };
+      const product = readJsonSafe(path.join(ASSETS_DIR, 'products', campaign.productId || 'sample-product', 'product.json'), {});
+      const character = readJsonSafe(path.join(ASSETS_DIR, 'characters', campaign.characterId || 'sample-kol', 'character.json'), {});
+
+      const profile = await runFullVisionProfile({ campaign, product, character, root: ROOT });
+      campaign.flowLock = {
+        ...campaign.flowLock,
+        productGeometryProfile: profile.productGeometryProfile,
+        characterGenderProfile: profile.characterGenderProfile,
+        characterOutfitProfile: profile.characterOutfitProfile,
+        spatialPlacementProfile: profile.spatialPlacementProfile,
+        environmentBible: profile.environmentBible,
+        propsBible: profile.propsBible
+      };
       fs.writeFileSync(campPath, JSON.stringify(campaign, null, 2) + '\n', 'utf8');
       return sendJson(res, 200, {
         ok: true,
-        output: `Đã lưu chiến dịch tại campaigns/${campaign.id}/campaign.json`,
+        profile,
+        output: `✨ Đã quét Hồ sơ Đồng nhất + World Bible (${profile.source}): MC ${profile.characterGenderProfile?.gender || ''}, khóa hình học sản phẩm, bối cảnh & đạo cụ!`,
+        state: loadWorkspaceState()
+      });
+    } catch (e) {
+      return sendJson(res, 500, { ok: false, output: `Lỗi Vision Profiler: ${e.message}` });
+    }
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/flow/split-script') {
+    try {
+      const body = await readBody(req);
+      const scenes = splitRawScriptToScenes(body.rawText || '', {
+        durationSec: Number(body.durationSec || 5),
+        mode: body.mode || 'real-footage',
+        productName: body.productName || 'sản phẩm',
+        characterName: body.characterName || 'MC',
+        footageId: body.footageId || ''
+      });
+      if (!scenes.length) return sendJson(res, 400, { ok: false, output: 'Vui lòng nhập hoặc dán nội dung kịch bản trước khi phân tách.' });
+      const preFlight = checkConsistencyPreFlight({
+        campaign: { scenes },
+        product: { name: body.productName || '' },
+        character: {}
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        scenes,
+        triadSummary: preFlight,
+        output: `Đã phân tách kịch bản thành ${scenes.length} phân cảnh chuẩn nhịp nói (Điểm Triad Sync trung bình: ${preFlight.avgTriadScore}%).`
+      });
+    } catch (e) {
+      return sendJson(res, 500, { ok: false, output: e.message });
+    }
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/flow/preflight') {
+    try {
+      const body = await readBody(req);
+      const cid = safeSlug(body.campaignId) || 'sample-campaign';
+      const campPath = path.join(CAMPAIGNS_DIR, cid, 'campaign.json');
+      const campaign = body.campaign || readJsonSafe(campPath, {});
+      const product = readJsonSafe(path.join(ASSETS_DIR, 'products', campaign.productId || 'sample-product', 'product.json'), {});
+      const character = readJsonSafe(path.join(ASSETS_DIR, 'characters', campaign.characterId || 'sample-kol', 'character.json'), {});
+      const aiCfg = readJsonSafe(AI_CONFIG_PATH, {});
+      const report = checkConsistencyPreFlight({ campaign, product, character, aiConfig: aiCfg });
+      return sendJson(res, 200, { ok: report.ok, report });
+    } catch (e) {
+      return sendJson(res, 500, { ok: false, output: e.message });
+    }
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/flow/upload-scene-audio') {
+    try {
+      const body = await readBody(req);
+      const cid = safeSlug(body.campaignId) || 'sample-campaign';
+      const sceneId = safeSlug(body.sceneId);
+      if (!sceneId) return sendJson(res, 400, { ok: false, output: 'Thiếu sceneId hợp lệ.' });
+      const rawB64 = String(body.dataBase64 || '').replace(/^data:[^;]+;base64,/, '');
+      if (!rawB64) return sendJson(res, 400, { ok: false, output: 'Thiếu dữ liệu âm thanh base64.' });
+
+      const campDir = path.join(CAMPAIGNS_DIR, cid);
+      const campPath = path.join(campDir, 'campaign.json');
+      const audioDir = path.join(campDir, 'media', 'audio');
+      fs.mkdirSync(audioDir, { recursive: true });
+
+      const ext = path.extname(String(body.fileName || '.webm')).toLowerCase() || '.webm';
+      const rawTmp = path.join(audioDir, `_mic-${sceneId}${ext}`);
+      const finalWav = path.join(audioDir, `${sceneId}.wav`);
+      fs.writeFileSync(rawTmp, Buffer.from(rawB64, 'base64'));
+
+      const ffArgs = ['-y', '-v', 'error'];
+      if (Number(body.trimStart) > 0) ffArgs.push('-ss', String(Number(body.trimStart)));
+      ffArgs.push('-i', rawTmp);
+      if (Number(body.trimEnd) > Number(body.trimStart || 0)) {
+        ffArgs.push('-t', String(Number(body.trimEnd) - Number(body.trimStart || 0)));
+      }
+      ffArgs.push('-af', 'acompressor=threshold=-24dB:ratio=4:attack=3:release=250:makeup=2', '-ar', '48000', '-ac', '2', finalWav);
+      execFileSync('ffmpeg', ffArgs, { windowsHide: true });
+      if (fs.existsSync(rawTmp)) fs.rmSync(rawTmp, { force: true });
+
+      if (fs.existsSync(campPath)) {
+        const campaign = readJsonSafe(campPath, {});
+        const sc = (campaign.scenes || []).find((s) => s.id === sceneId);
+        if (sc) {
+          sc.audioSrc = path.posix.join('media', 'audio', `${sceneId}.wav`);
+          sc.audioSource = body.source || 'record';
+          fs.writeFileSync(campPath, JSON.stringify(campaign, null, 2) + '\n', 'utf8');
+        }
+      }
+
+      return sendJson(res, 200, {
+        ok: true,
+        audioUrl: `/campaigns/${cid}/media/audio/${sceneId}.wav?t=${Date.now()}`,
+        audioSrc: path.posix.join('media', 'audio', `${sceneId}.wav`),
+        output: `🎙️ Đã lưu & chuẩn hóa giọng thật (-24dB Compressor, 48kHz Stereo) cho cảnh "${sceneId}"!`,
+        state: loadWorkspaceState()
+      });
+    } catch (e) {
+      return sendJson(res, 500, { ok: false, output: `Lỗi lưu âm thanh cảnh: ${e.message}` });
+    }
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/flow/approve-keyframes') {
+    try {
+      const body = await readBody(req);
+      const cid = safeSlug(body.campaignId) || 'sample-campaign';
+      const campPath = path.join(CAMPAIGNS_DIR, cid, 'campaign.json');
+      if (!fs.existsSync(campPath)) return sendJson(res, 404, { ok: false, output: `Không tìm thấy chiến dịch ${cid}.` });
+      const campaign = readJsonSafe(campPath, {});
+      const allowSet = Array.isArray(body.approvedSceneIds) ? new Set(body.approvedSceneIds) : null;
+      let count = 0;
+      for (const sc of campaign.scenes || []) {
+        if (!allowSet || allowSet.has(sc.id)) {
+          sc.qcStatus = 'approved';
+          count++;
+        }
+      }
+      fs.writeFileSync(campPath, JSON.stringify(campaign, null, 2) + '\n', 'utf8');
+      return sendJson(res, 200, {
+        ok: true,
+        output: `✅ Đã duyệt Checkpoint Keyframe cho ${count} phân cảnh — sẵn sàng bước dựng video!`,
+        state: loadWorkspaceState()
+      });
+    } catch (e) {
+      return sendJson(res, 500, { ok: false, output: e.message });
+    }
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/flow/vision-qc') {
+    try {
+      const body = await readBody(req);
+      const cid = safeSlug(body.campaignId) || 'sample-campaign';
+      const campDir = path.join(CAMPAIGNS_DIR, cid);
+      const campPath = path.join(campDir, 'campaign.json');
+      if (!fs.existsSync(campPath)) return sendJson(res, 404, { ok: false, output: `Không tìm thấy chiến dịch ${cid}.` });
+      const campaign = readJsonSafe(campPath, {});
+      const product = readJsonSafe(path.join(ASSETS_DIR, 'products', campaign.productId || 'sample-product', 'product.json'), {});
+      const character = readJsonSafe(path.join(ASSETS_DIR, 'characters', campaign.characterId || 'sample-kol', 'character.json'), {});
+      const threshold = Math.max(50, Math.min(99, Number(body.threshold || DEFAULT_QC_THRESHOLD)));
+      const targetSceneId = body.sceneId ? safeSlug(body.sceneId) : '';
+
+      const findFirst = (obj) => {
+        for (const rel of Object.values(obj || {})) {
+          if (!rel) continue;
+          const abs = path.isAbsolute(rel) ? rel : path.join(ROOT, rel);
+          if (fs.existsSync(abs)) return abs;
+        }
+        return '';
+      };
+      const prodAbs = findFirst(product.referenceImages);
+      const charAbs = findFirst(character.referenceImages);
+      const s1Rel = campaign.scenes?.[0]?.keyframeSrc || campaign.scenes?.[0]?.startKeyframeSrc || '';
+      const s1Abs = s1Rel ? (path.isAbsolute(s1Rel) ? s1Rel : path.join(campDir, s1Rel)) : '';
+
+      const reports = [];
+      for (let i = 0; i < (campaign.scenes || []).length; i++) {
+        const sc = campaign.scenes[i];
+        if (targetSceneId && sc.id !== targetSceneId) continue;
+        const imgRel = sc.keyframeSrc || sc.startKeyframeSrc || '';
+        const imgAbs = imgRel ? (path.isAbsolute(imgRel) ? imgRel : path.join(campDir, imgRel)) : '';
+        if (!imgAbs || !fs.existsSync(imgAbs)) continue;
+
+        const rep = await evaluateKeyframeWithVision({
+          generatedImgAbs: imgAbs,
+          productImgAbs: prodAbs,
+          charImgAbs: charAbs,
+          scene1ImgAbs: i > 0 ? s1Abs : '',
+          scene: sc,
+          product,
+          character,
+          flowLock: campaign.flowLock || {},
+          isProductOnly: isProductFocusOnlyScene(sc, i),
+          threshold,
+          root: ROOT
+        });
+        sc.qcReport = rep;
+        if (rep.passed && body.autoApprove) sc.qcStatus = 'approved';
+        reports.push({ sceneId: sc.id, ...rep });
+      }
+
+      fs.writeFileSync(campPath, JSON.stringify(campaign, null, 2) + '\n', 'utf8');
+      const passedCount = reports.filter((r) => r.passed).length;
+      const failedCount = reports.length - passedCount;
+      return sendJson(res, 200, {
+        ok: true,
+        passedCount,
+        failedCount,
+        reports,
+        output: `🔍 Auto-QC Vision Gate hoàn tất: ${passedCount}/${reports.length} cảnh đạt ngưỡng >= ${threshold} điểm.`,
+        state: loadWorkspaceState()
+      });
+    } catch (e) {
+      return sendJson(res, 500, { ok: false, output: `Lỗi Auto-QC Vision Gate: ${e.message}` });
+    }
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/flow/upload-ref-image') {
+    try {
+      const body = await readBody(req);
+      const cid = safeSlug(body.campaignId) || 'sample-campaign';
+      const kind = body.kind === 'background' ? 'background' : 'prop';
+      const rawB64 = String(body.dataBase64 || '').replace(/^data:[^;]+;base64,/, '');
+      if (!rawB64) return sendJson(res, 400, { ok: false, output: 'Thiếu dữ liệu ảnh.' });
+      const cleanName = sanitizeFileName(body.fileName || `${kind}.png`);
+      const refDir = path.join(CAMPAIGNS_DIR, cid, 'media', 'refs');
+      fs.mkdirSync(refDir, { recursive: true });
+      const absOut = path.join(refDir, `${kind}-${cleanName}`);
+      fs.writeFileSync(absOut, Buffer.from(rawB64, 'base64'));
+      const relPath = path.posix.join('campaigns', cid, 'media', 'refs', `${kind}-${cleanName}`);
+
+      const campPath = path.join(CAMPAIGNS_DIR, cid, 'campaign.json');
+      if (fs.existsSync(campPath)) {
+        const campaign = readJsonSafe(campPath, {});
+        campaign.flowLock = campaign.flowLock || {};
+        if (kind === 'background') campaign.flowLock.backgroundImageSrc = relPath;
+        else campaign.flowLock.propImageSrc = relPath;
+        fs.writeFileSync(campPath, JSON.stringify(campaign, null, 2) + '\n', 'utf8');
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        relPath,
+        output: `Đã lưu ảnh ${kind === 'background' ? 'Bối cảnh' : 'Đạo cụ/Trang phục'} tại ${relPath}`,
         state: loadWorkspaceState()
       });
     } catch (e) {
@@ -1060,13 +1340,15 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && url.pathname === '/api/run-action') {
     try {
-      const { action, campaignId, museStyle } = await readBody(req);
-      // campaignId thành tên thư mục → chặn ../
-      if (campaignId && !safeSlug(campaignId)) {
+      const { action, campaignId, museStyle, sceneId, campaign: inlineCampaign } = await readBody(req);
+      // campaignId thành tên thư mục → chuẩn hóa slug & chặn ../
+      const normalizedCid = campaignId ? normalizeCampaignSlug(campaignId) : 'sample-campaign';
+      if (campaignId && !normalizedCid) {
         return sendJson(res, 400, { ok: false, output: `Mã chiến dịch không hợp lệ: "${campaignId}".` });
       }
-      const cid = safeSlug(campaignId) || 'sample-campaign';
+      const cid = normalizedCid || 'sample-campaign';
       const campRel = path.posix.join('campaigns', cid, 'campaign.json');
+      const campAbs = path.join(ROOT, 'campaigns', cid, 'campaign.json');
       let result;
       let mediaUrl = '';
 
@@ -1097,10 +1379,23 @@ const server = http.createServer(async (req, res) => {
           };
         }
       } else if (action === 'generate-prompts' || action === 'generate-veo3-pack' || action === 'generate-muse-pack') {
-        const styleArg = String(museStyle || '');
-        if (styleArg) {
-          await runScript('scripts/generate-muse-pack.mjs', [campRel, styleArg]);
+        // Đảm bảo thư mục chiến dịch và file campaign.json tồn tại trước khi chạy script
+        await fs.promises.mkdir(path.dirname(campAbs), { recursive: true });
+        if (inlineCampaign && typeof inlineCampaign === 'object') {
+          await fs.promises.writeFile(
+            campAbs,
+            JSON.stringify({ ...inlineCampaign, id: cid }, null, 2) + '\n',
+            'utf8'
+          );
         }
+        if (!fs.existsSync(campAbs)) {
+          return sendJson(res, 400, {
+            ok: false,
+            output: `Không tìm thấy file chiến dịch "${campAbs}". Hãy lưu chiến dịch ở Bước 2 trước khi chạy "${action}".`
+          });
+        }
+        // generate-prompts.mjs đã tự gọi generateMuseKeyframesAndPack() theo campaign.museStyle bên trong,
+        // tránh chạy lặp 2 lần gây chậm gấp đôi khi tạo chiến dịch mới.
         result = await runScript('scripts/generate-prompts.mjs', [campRel]);
         const packPath = path.join(ROOT, 'campaigns', cid, 'veo3-prompts.json');
         if (fs.existsSync(packPath)) {
@@ -1122,8 +1417,11 @@ const server = http.createServer(async (req, res) => {
         mediaUrl = `/campaigns/${cid}/media/audio/voiceover-full.mp3?t=${Date.now()}`;
       } else if (action === 'build-keyframes') {
         const aiCfg = loadAiConfig();
-        if (aiCfg.hasGeminiKey && aiCfg.renderEngine === 'gemini-cloud') {
-          result = await runScript('scripts/generate-media.mjs', [campRel, '--mode', 'keyframe']);
+        const useCloudImg = aiCfg.renderEngine === 'gemini-cloud' || (aiCfg.imageModel && aiCfg.imageModel !== 'ffmpeg-real-composite');
+        if (aiCfg.hasGeminiKey && useCloudImg) {
+          const args = [campRel, '--mode', 'keyframe'];
+          if (sceneId && safeSlug(sceneId)) args.push('--scene', safeSlug(sceneId));
+          result = await runScript('scripts/generate-media.mjs', args);
         } else {
           result = buildLocalKeyframesFromRealImages(campRel);
         }

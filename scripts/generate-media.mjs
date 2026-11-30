@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { buildScenePrompt, readJson } from './lib/prompt-builder.mjs';
+import { execFileSync } from 'node:child_process';
+import { buildReferencePlan, buildScenePrompt, readJson } from './lib/prompt-builder.mjs';
+import { checkConsistencyPreFlight } from './lib/triad-sync.mjs';
 import { FAL_IMAGE_ENDPOINTS, FAL_VIDEO_ENDPOINTS, generateFalImage, generateFalVideo } from './lib/fal-client.mjs';
 import { PRICE_TABLE_USD, estimateAiCost, assertWithinBudget, recordCost, falBilledSeconds } from './lib/cost-ledger.mjs';
 import { aiCacheKey, getCachedAi, putCachedAi } from './lib/ai-cache.mjs';
+import { DEFAULT_QC_THRESHOLD, evaluateKeyframeWithVision, shouldRetryKeyframe } from './lib/vision-qc.mjs';
 
 function hashFiles(paths) {
   return (paths || [])
@@ -48,6 +51,9 @@ function parseArgs(argv) {
   let sceneFilter = '';
   let dryRun = false;
   let selective = false;
+  let autoQc = false;
+  let autoApproveQc = false;
+  let chainFrames = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -59,25 +65,42 @@ function parseArgs(argv) {
       dryRun = true;
     } else if (arg === '--selective') {
       selective = true;
+    } else if (arg === '--auto-qc') {
+      autoQc = true;
+    } else if (arg === '--auto-approve-qc') {
+      autoApproveQc = true;
+      autoQc = true;
+    } else if (arg === '--chain-frames') {
+      chainFrames = true;
     } else if (!arg.startsWith('--')) {
       campaignArg = arg;
     }
   }
-  return { campaignArg, mode, sceneFilter, dryRun, selective };
+  return { campaignArg, mode, sceneFilter, dryRun, selective, autoQc, autoApproveQc, chainFrames };
 }
 
-function collectReferenceAbsPaths(product, character) {
-  const out = [];
-  const candidates = [
-    ...Object.values(product.referenceImages || {}),
-    ...Object.values(character.referenceImages || {})
-  ];
-  for (const rel of candidates) {
-    if (!rel) continue;
-    const abs = path.isAbsolute(rel) ? rel : path.join(ROOT, rel);
-    if (fs.existsSync(abs)) out.push(abs);
+function extractLastFrameFromVideo(videoAbs, outPngAbs) {
+  if (!videoAbs || !fs.existsSync(videoAbs)) return '';
+  fs.mkdirSync(path.dirname(outPngAbs), { recursive: true });
+  try {
+    execFileSync('ffmpeg', ['-y', '-v', 'error', '-sseof', '-0.12', '-i', videoAbs, '-frames:v', '1', outPngAbs]);
+    if (fs.existsSync(outPngAbs) && fs.statSync(outPngAbs).size > 512) return outPngAbs;
+  } catch {
+    try {
+      execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', videoAbs, '-frames:v', '1', outPngAbs]);
+      if (fs.existsSync(outPngAbs) && fs.statSync(outPngAbs).size > 512) return outPngAbs;
+    } catch { /* ignore */ }
   }
-  return out;
+  return '';
+}
+
+function findFirstExistingAbs(obj = {}, baseDir = ROOT) {
+  for (const rel of Object.values(obj || {})) {
+    if (!rel) continue;
+    const abs = path.isAbsolute(rel) ? rel : path.join(baseDir, rel);
+    if (fs.existsSync(abs)) return abs;
+  }
+  return '';
 }
 
 function guessMimeType(filePath) {
@@ -138,31 +161,15 @@ function extractBase64Media(response, kind) {
   return null;
 }
 
-async function processSceneKeyframe(scene, ctx) {
-  const { campaignDir, product, character, apiKey, falKey, dryRun } = ctx;
-  const { keyframePrompt } = buildScenePrompt(scene, product, character);
-  const refAbs = collectReferenceAbsPaths(product, character);
-  const refParts = refAbs.map(toImagePart);
-  const input = [...refParts, { type: 'text', text: keyframePrompt }];
-  const model = process.env.GEMINI_IMAGE_MODEL || 'gemini-nano-banana-2.1';
-  const relOut = path.posix.join('media', 'keyframes', `${scene.id}.png`);
-  const absOut = path.join(campaignDir, relOut);
-
-  if (dryRun) {
-    console.log(`[DRY-RUN][keyframe] Cảnh "${scene.id}" | model=${model} | refs=${refParts.length} | out=${relOut}`);
-    return { sceneId: scene.id, updated: false };
-  }
-
+async function renderKeyframeOnce({ absOut, model, keyframePrompt, refAbs, apiKey, falKey, sceneId, campaignDir }) {
   const cacheKey = aiCacheKey({ endpoint: `keyframe:${model}`, payload: { keyframePrompt }, imageHashes: hashFiles(refAbs) });
   const cachedFile = getCachedAi(cacheKey, 'png');
   fs.mkdirSync(path.dirname(absOut), { recursive: true });
   if (cachedFile) {
     fs.copyFileSync(cachedFile, absOut);
-    recordCost(campaignDir, { step: 'keyframe', model, usd: 0, cacheHit: true, sceneId: scene.id });
-    console.log(`[AI Cache][keyframe] Cảnh "${scene.id}" -> $0`);
-    scene.keyframeSrc = relOut;
-    scene.qcStatus = 'pending';
-    return { sceneId: scene.id, updated: true, out: relOut };
+    recordCost(campaignDir, { step: 'keyframe', model, usd: 0, cacheHit: true, sceneId });
+    console.log(`[AI Cache][keyframe] Cảnh "${sceneId}" -> $0`);
+    return { cacheHit: true };
   }
 
   if (FAL_IMAGE_ENDPOINTS[model]) {
@@ -170,22 +177,129 @@ async function processSceneKeyframe(scene, ctx) {
     const buf = await generateFalImage({ apiKey: falKey, modelKey: model, prompt: keyframePrompt, referenceImagePaths: refAbs });
     fs.writeFileSync(absOut, buf);
   } else {
+    const refParts = refAbs.map(toImagePart);
+    const input = [...refParts, { type: 'text', text: keyframePrompt }];
     const response = await callInteractionsApi(apiKey, model, input);
     const b64 = extractBase64Media(response, 'image');
     if (!b64) {
-      throw new Error(`Không nhận được dữ liệu ảnh từ API cho cảnh "${scene.id}"`);
+      throw new Error(`Không nhận được dữ liệu ảnh từ API cho cảnh "${sceneId}"`);
     }
     fs.writeFileSync(absOut, Buffer.from(b64, 'base64'));
   }
   putCachedAi(cacheKey, absOut, 'png');
-  recordCost(campaignDir, { step: 'keyframe', model, usd: PRICE_TABLE_USD[model] ?? 0, cacheHit: false, sceneId: scene.id });
+  recordCost(campaignDir, { step: 'keyframe', model, usd: PRICE_TABLE_USD[model] ?? 0, cacheHit: false, sceneId });
+  return { cacheHit: false };
+}
+
+async function processSceneKeyframe(scene, ctx) {
+  const { campaign, campaignDir, product, character, apiKey, falKey, dryRun, autoQc, autoApproveQc, qcThreshold } = ctx;
+  const sceneIdx = Math.max(0, (campaign.scenes || []).findIndex((s) => s.id === scene.id));
+  const refPlan = buildReferencePlan(scene, product, character, {
+    campaign,
+    campaignDir,
+    sceneIdx,
+    mode: 'keyframe',
+    root: ROOT
+  });
+  const built = buildScenePrompt(scene, product, character, sceneIdx, campaign.museStyle, campaign.flowLock || {}, {
+    refMapPrompt: refPlan.refMapPrompt
+  });
+  const model = process.env.GEMINI_IMAGE_MODEL || 'gemini-nano-banana-2.1';
+  const relOut = path.posix.join('media', 'keyframes', `${scene.id}.png`);
+  const absOut = path.join(campaignDir, relOut);
+
+  if (dryRun) {
+    console.log(
+      `[DRY-RUN][keyframe] Cảnh "${scene.id}" | model=${model} | productOnly=${refPlan.productOnly} | refs=${refPlan.absPaths.length} | out=${relOut}`
+    );
+    if (refPlan.refMapPrompt) console.log(`  ${refPlan.refMapPrompt}`);
+    return { sceneId: scene.id, updated: false };
+  }
+
+  await renderKeyframeOnce({
+    absOut,
+    model,
+    keyframePrompt: built.keyframePrompt,
+    refAbs: refPlan.absPaths,
+    apiKey,
+    falKey,
+    sceneId: scene.id,
+    campaignDir
+  });
+
   scene.keyframeSrc = relOut;
   scene.qcStatus = 'pending';
+
+  // Auto-QC Vision Gate: chấm 4 tiêu chí & tự sửa prompt vẽ lại tối đa 1 lần nếu dưới ngưỡng
+  if (autoQc) {
+    const prodAbs = findFirstExistingAbs(product.referenceImages, ROOT);
+    const charAbs = findFirstExistingAbs(character.referenceImages, ROOT);
+    const s1Rel = sceneIdx > 0 ? campaign.scenes?.[0]?.keyframeSrc || '' : '';
+    const s1Abs = s1Rel ? (path.isAbsolute(s1Rel) ? s1Rel : path.join(campaignDir, s1Rel)) : '';
+    let qcReport = await evaluateKeyframeWithVision({
+      generatedImgAbs: absOut,
+      productImgAbs: prodAbs,
+      charImgAbs: charAbs,
+      scene1ImgAbs: s1Abs,
+      scene,
+      product,
+      character,
+      flowLock: campaign.flowLock || {},
+      isProductOnly: refPlan.productOnly,
+      threshold: qcThreshold || DEFAULT_QC_THRESHOLD,
+      apiKey,
+      root: ROOT
+    });
+
+    if (shouldRetryKeyframe(qcReport, qcThreshold || DEFAULT_QC_THRESHOLD)) {
+      console.warn(
+        `[Auto-QC] Cảnh "${scene.id}" đạt minScore=${qcReport.minScore} (< ${qcThreshold || DEFAULT_QC_THRESHOLD}). Tự sửa prompt và vẽ lại 1 lần: ${qcReport.fixDirective}`
+      );
+      const retryBuilt = buildScenePrompt(scene, product, character, sceneIdx, campaign.museStyle, campaign.flowLock || {}, {
+        refMapPrompt: refPlan.refMapPrompt,
+        qcFixDirective: qcReport.fixDirective
+      });
+      await renderKeyframeOnce({
+        absOut,
+        model,
+        keyframePrompt: retryBuilt.keyframePrompt,
+        refAbs: refPlan.absPaths,
+        apiKey,
+        falKey,
+        sceneId: scene.id,
+        campaignDir
+      });
+      qcReport = await evaluateKeyframeWithVision({
+        generatedImgAbs: absOut,
+        productImgAbs: prodAbs,
+        charImgAbs: charAbs,
+        scene1ImgAbs: s1Abs,
+        scene,
+        product,
+        character,
+        flowLock: campaign.flowLock || {},
+        isProductOnly: refPlan.productOnly,
+        threshold: qcThreshold || DEFAULT_QC_THRESHOLD,
+        apiKey,
+        root: ROOT
+      });
+      qcReport.retried = true;
+    }
+
+    scene.qcReport = qcReport;
+    if (qcReport.passed && autoApproveQc) {
+      scene.qcStatus = 'approved';
+    }
+    console.log(
+      `[Auto-QC][${qcReport.source}] Cảnh "${scene.id}": ${qcReport.passed ? 'PASS' : 'NEEDS_REVIEW'} (min=${qcReport.minScore}, avg=${qcReport.avgScore})`
+    );
+  }
+
   return { sceneId: scene.id, updated: true, out: relOut };
 }
 
 async function processSceneVideo(scene, ctx) {
-  const { campaignDir, product, character, apiKey, falKey, dryRun } = ctx;
+  const { campaign, campaignDir, product, character, apiKey, falKey, dryRun, chainFrames } = ctx;
   if (scene.qcStatus !== 'approved') {
     console.warn(`[BỎ QUA][video] Cảnh "${scene.id}" có qcStatus="${scene.qcStatus || 'pending'}" (chưa được duyệt "approved").`);
     return { sceneId: scene.id, updated: false, skipped: true };
@@ -198,24 +312,52 @@ async function processSceneVideo(scene, ctx) {
     return { sceneId: scene.id, updated: false, skipped: true };
   }
 
-  const { videoPrompt, veo3Prompt, omniFlashR2VPrompt } = buildScenePrompt(scene, product, character);
+  const sceneIdx = Math.max(0, (campaign.scenes || []).findIndex((s) => s.id === scene.id));
   const model = process.env.GEMINI_VIDEO_MODEL || 'gemini-omni-1.2-flash';
+  const endKeyframeAbs = scene.endKeyframeSrc
+    ? (path.isAbsolute(scene.endKeyframeSrc) ? scene.endKeyframeSrc : path.join(campaignDir, scene.endKeyframeSrc))
+    : '';
+  const refPlan = buildReferencePlan(scene, product, character, {
+    campaign,
+    campaignDir,
+    sceneIdx,
+    mode: 'video',
+    keyframeAbs,
+    endKeyframeAbs,
+    prevLastFrameAbs: chainFrames ? ctx.prevLastFrameAbs || '' : '',
+    root: ROOT,
+    maxRefs: model.includes('veo') ? 3 : 6
+  });
+  const { videoPrompt, veo3Prompt, compactMotionPrompt, omniFlashR2VPrompt } = buildScenePrompt(
+    scene,
+    product,
+    character,
+    sceneIdx,
+    campaign.museStyle,
+    campaign.flowLock || {},
+    { videoRefMapPrompt: refPlan.refMapPrompt }
+  );
   const relOut = path.posix.join('media', 'clips', `${scene.id}.mp4`);
   const absOut = path.join(campaignDir, relOut);
 
   if (dryRun) {
-    console.log(`[DRY-RUN][video] Cảnh "${scene.id}" | model=${model} | keyframe=${scene.keyframeSrc} | out=${relOut}`);
+    console.log(
+      `[DRY-RUN][video] Cảnh "${scene.id}" | model=${model} | keyframe=${scene.keyframeSrc} | refs=${refPlan.absPaths.length} | chain=${Boolean(chainFrames)} | out=${relOut}`
+    );
+    if (refPlan.refMapPrompt) console.log(`  ${refPlan.refMapPrompt}`);
     return { sceneId: scene.id, updated: false };
   }
 
-  const endKeyframeAbs = scene.endKeyframeSrc
-    ? (path.isAbsolute(scene.endKeyframeSrc) ? scene.endKeyframeSrc : path.join(campaignDir, scene.endKeyframeSrc))
-    : '';
   const dur = Number(scene.durationSec || 5);
+  const chosenPrompt = FAL_VIDEO_ENDPOINTS[model]
+    ? (compactMotionPrompt || veo3Prompt || videoPrompt)
+    : model.includes('omni')
+    ? omniFlashR2VPrompt
+    : (veo3Prompt || videoPrompt);
   const cacheKey = aiCacheKey({
     endpoint: `video:${model}`,
-    payload: { prompt: veo3Prompt || videoPrompt, dur },
-    imageHashes: hashFiles([keyframeAbs, endKeyframeAbs])
+    payload: { prompt: chosenPrompt, dur },
+    imageHashes: hashFiles(refPlan.absPaths)
   });
   const cachedFile = getCachedAi(cacheKey, 'mp4');
   fs.mkdirSync(path.dirname(absOut), { recursive: true });
@@ -225,6 +367,14 @@ async function processSceneVideo(scene, ctx) {
     recordCost(campaignDir, { step: 'video', model, usd: 0, cacheHit: true, sceneId: scene.id });
     console.log(`[AI Cache][video] Cảnh "${scene.id}" -> $0`);
     scene.videoSrc = relOut;
+    if (chainFrames) {
+      const lfRel = path.posix.join('media', 'keyframes', `${scene.id}-lastframe.png`);
+      const lfAbs = extractLastFrameFromVideo(absOut, path.join(campaignDir, lfRel));
+      if (lfAbs) {
+        scene.lastFrameSrc = lfRel;
+        ctx.prevLastFrameAbs = lfAbs;
+      }
+    }
     return { sceneId: scene.id, updated: true, out: relOut };
   }
 
@@ -233,18 +383,15 @@ async function processSceneVideo(scene, ctx) {
     const buf = await generateFalVideo({
       apiKey: falKey,
       modelKey: model,
-      prompt: veo3Prompt || videoPrompt,
+      prompt: chosenPrompt,
       startImagePath: keyframeAbs,
       endImagePath: endKeyframeAbs,
       durationSec: dur
     });
     fs.writeFileSync(absOut, buf);
   } else {
-    // Truyền đồng thời Keyframe Đầu + Keyframe Cuối (nếu có) + Ảnh Nhân vật + Ảnh Sản phẩm (Ingredients-to-Video / Frames-to-Video)
-    const refParts = collectReferenceParts(product, character);
-    const endPart = endKeyframeAbs && fs.existsSync(endKeyframeAbs) ? [toImagePart(endKeyframeAbs)] : [];
-    const chosenPrompt = model.includes('omni') ? omniFlashR2VPrompt : (veo3Prompt || videoPrompt);
-    const input = [toImagePart(keyframeAbs), ...endPart, ...refParts.slice(0, 2), { type: 'text', text: chosenPrompt }];
+    // Truyền ảnh đúng 100% thứ tự Dynamic REF MAP (First-Frame, End-Frame, Last-Frame cảnh trước, SP, MC)
+    const input = [...refPlan.absPaths.map(toImagePart), { type: 'text', text: chosenPrompt }];
     const response = await callInteractionsApi(apiKey, model, input);
     const b64 = extractBase64Media(response, 'video');
     if (!b64) {
@@ -255,6 +402,15 @@ async function processSceneVideo(scene, ctx) {
   putCachedAi(cacheKey, absOut, 'mp4');
   recordCost(campaignDir, { step: 'video', model, usd: Math.round(dur * (PRICE_TABLE_USD[model] ?? 0) * 100) / 100, cacheHit: false, sceneId: scene.id });
   scene.videoSrc = relOut;
+  if (chainFrames) {
+    const lfRel = path.posix.join('media', 'keyframes', `${scene.id}-lastframe.png`);
+    const lfAbs = extractLastFrameFromVideo(absOut, path.join(campaignDir, lfRel));
+    if (lfAbs) {
+      scene.lastFrameSrc = lfRel;
+      ctx.prevLastFrameAbs = lfAbs;
+      console.log(`[Last-Frame Chain] Đã trích khung cuối "${scene.id}" -> ${lfRel} làm neo cho cảnh kế tiếp.`);
+    }
+  }
   return { sceneId: scene.id, updated: true, out: relOut };
 }
 
@@ -265,10 +421,10 @@ async function main() {
   if (!process.env.FAL_KEY && aiCfg.falApiKey) process.env.FAL_KEY = aiCfg.falApiKey;
   if (!process.env.GEMINI_IMAGE_MODEL && aiCfg.imageModel) process.env.GEMINI_IMAGE_MODEL = aiCfg.imageModel;
   if (!process.env.GEMINI_VIDEO_MODEL && aiCfg.videoModel) process.env.GEMINI_VIDEO_MODEL = aiCfg.videoModel;
-  const { campaignArg, mode, sceneFilter, dryRun, selective } = parseArgs(process.argv.slice(2));
+  const { campaignArg, mode, sceneFilter, dryRun, selective, autoQc, autoApproveQc, chainFrames } = parseArgs(process.argv.slice(2));
 
   if (mode !== 'keyframe' && mode !== 'video') {
-    console.error('Cách dùng: node scripts/generate-media.mjs <campaign.json> --mode <keyframe|video> [--scene <id>] [--selective] [--dry-run]');
+    console.error('Cách dùng: node scripts/generate-media.mjs <campaign.json> --mode <keyframe|video> [--scene <id>] [--selective] [--auto-qc] [--chain-frames] [--dry-run]');
     process.exit(1);
   }
 
@@ -300,6 +456,14 @@ async function main() {
   const product = readJson(path.join(ROOT, 'assets', 'products', campaign.productId, 'product.json'));
   const character = readJson(path.join(ROOT, 'assets', 'characters', campaign.characterId, 'character.json'));
   const campaignDir = path.dirname(campaignPath);
+
+  // Pre-flight Check: Chặn rò rỉ mặt (Zero Face Leakage) & kiểm tra lệch thời lượng Veo 8s
+  const preFlight = checkConsistencyPreFlight({ campaign, product, character, aiConfig: aiCfg });
+  if (!preFlight.ok) {
+    for (const err of preFlight.errors) console.error(err);
+    process.exit(1);
+  }
+  for (const warn of preFlight.warnings) console.warn(`[Pre-flight] ${warn}`);
 
   let targets = campaign.scenes.filter((s) => {
     const isAi = s.type === 'ai-lifestyle' || s.type === 'ai-experience';
@@ -337,9 +501,37 @@ async function main() {
     return;
   }
 
-  const ctx = { campaignDir, product, character, apiKey, falKey, dryRun };
+  const useAutoQc = autoQc || Boolean(aiCfg.autoVisionQc);
+  const useChainFrames = chainFrames || Boolean(campaign.flowLock?.chainLastFrame);
+  const ctx = {
+    campaign,
+    campaignDir,
+    product,
+    character,
+    apiKey,
+    falKey,
+    dryRun,
+    autoQc: useAutoQc,
+    autoApproveQc,
+    qcThreshold: Number(aiCfg.visionQcThreshold || DEFAULT_QC_THRESHOLD),
+    chainFrames: useChainFrames,
+    prevLastFrameAbs: ''
+  };
   const worker = mode === 'keyframe' ? processSceneKeyframe : processSceneVideo;
-  const results = await Promise.allSettled(targets.map((s) => worker(s, ctx)));
+  // Chạy tuần tự khi vẽ keyframe (Cảnh 2..N nhận Cảnh 1 Anchor) HOẶC khi bật Last-Frame Continuity Chain cho video
+  let results;
+  if ((mode === 'keyframe' || useChainFrames) && targets.length > 1) {
+    results = [];
+    for (const sc of targets) {
+      try {
+        results.push({ status: 'fulfilled', value: await worker(sc, ctx) });
+      } catch (reason) {
+        results.push({ status: 'rejected', reason });
+      }
+    }
+  } else {
+    results = await Promise.allSettled(targets.map((s) => worker(s, ctx)));
+  }
 
   let hasUpdated = false;
   let hasError = false;

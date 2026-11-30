@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { buildScenePrompt, inferMuseStyle, readJson } from './lib/prompt-builder.mjs';
+import { buildReferencePlan, buildScenePrompt, inferMuseStyle, readJson } from './lib/prompt-builder.mjs';
 import { loadCatalog } from './lib/footage.mjs';
 import { generateMuseKeyframesAndPack } from './generate-muse-pack.mjs';
 
@@ -86,7 +86,29 @@ export function generateVeo3PromptsAndPack(campaignArg = 'campaigns/sample-campa
   const batchScenes = [];
 
   campaign.scenes.forEach((scene, idx) => {
-    const built = buildScenePrompt(scene, product, character, idx, campaignStyleId);
+    const startKeyframeRel = scene.startKeyframeSrc || path.posix.join('media', 'keyframes', `${scene.id}-start.png`);
+    const endKeyframeRel = scene.endKeyframeSrc || path.posix.join('media', 'keyframes', `${scene.id}-end.png`);
+    const imgRefPlan = buildReferencePlan(scene, product, character, {
+      campaign,
+      campaignDir: campDir,
+      sceneIdx: idx,
+      mode: 'keyframe',
+      root: ROOT
+    });
+    const vidRefPlan = buildReferencePlan(scene, product, character, {
+      campaign,
+      campaignDir: campDir,
+      sceneIdx: idx,
+      mode: 'video',
+      keyframeAbs: path.join(campDir, scene.keyframeSrc || startKeyframeRel),
+      endKeyframeAbs: path.join(campDir, endKeyframeRel),
+      root: ROOT,
+      maxRefs: 4
+    });
+    const built = buildScenePrompt(scene, product, character, idx, campaignStyleId, campaign.flowLock || {}, {
+      refMapPrompt: imgRefPlan.refMapPrompt,
+      videoRefMapPrompt: vidRefPlan.refMapPrompt
+    });
     const refClipRel = path.posix.join('media', 'ref-clips', `${scene.id}-ref3s.mp4`);
     const refClipAbs = path.join(campDir, refClipRel);
     let hasRefClip = false;
@@ -94,8 +116,6 @@ export function generateVeo3PromptsAndPack(campaignArg = 'campaigns/sample-campa
       hasRefClip = extractSampleRefClip(sampleVideoAbs, scene.trimStartSec ?? idx * 4, 3, refClipAbs);
     }
 
-    const startKeyframeRel = scene.startKeyframeSrc || path.posix.join('media', 'keyframes', `${scene.id}-start.png`);
-    const endKeyframeRel = scene.endKeyframeSrc || path.posix.join('media', 'keyframes', `${scene.id}-end.png`);
     const keyframeRel = scene.keyframeSrc || startKeyframeRel;
     const sceneThumbRel = `assets/footage/analysis/video-m-u/scene-${(idx % 4) + 1}.jpg`;
     const outClipRel = path.posix.join('media', 'clips', `${scene.id}.mp4`);
@@ -123,6 +143,7 @@ export function generateVeo3PromptsAndPack(campaignArg = 'campaigns/sample-campa
       },
       whisk3SlotPrompt: built.whisk3SlotPrompt,
       veo3Prompt: built.veo3Prompt,
+      compactMotionPrompt: built.compactMotionPrompt,
       omniFlashR2VPrompt: built.omniFlashR2VPrompt,
       keyframePrompt: built.keyframePrompt,
       outputClip: outClipRel

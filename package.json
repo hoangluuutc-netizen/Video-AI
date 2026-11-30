@@ -1,0 +1,13 @@
+{
+  "name": "ai-video-ecommerce-pipeline",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --import ./scripts/tests/setup-chan-mang-ngoai.mjs --test scripts/tests/*.test.mjs",
+    "test:e2e": "playwright test",
+    "validate": "node scripts/validate-assets.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

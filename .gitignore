@@ -34,3 +34,7 @@ campaigns/*/cutlist.csv
 .DS_Store
 Thumbs.db
 *.log
+
+# Kết quả Playwright (không commit)
+test-results/
+playwright-report/

@@ -389,3 +389,64 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 - **Bộ dự trù API theo từng tác vụ (Token + VNĐ) (`scripts/lib/cost-ledger.mjs`, `scripts/dashboard-server.mjs`, `dashboard/app.js`):**
   - Bổ sung `DEFAULT_USD_TO_VND` (`25500`), `usdToVnd()`, `estimateTaskTokens()`, mở rộng `estimateAiCost()` và `estimateVideoCost()` trả chi tiết 4 tác vụ (`llm`, `keyframe`, `video`, `tts`) kèm số token ước tính, giá USD & VNĐ.
   - Cập nhật bảng dự trù trên Dashboard hiển thị tổng `$USD (~VNĐ)`, tổng token và chi tiết từng tác vụ theo đúng `5s/cảnh` hoặc `8s/cảnh`.
+
+## 2026-11-27 — Triển khai Phương án 2: Thừa kế toàn diện tinh hoa từ Google FLOW (Dual-Mode Canvas Node + Vision Lock 6 lớp + Hậu kỳ Studio Pro FFmpeg)
+- **Động cơ Triad Sync & Pre-flight (`scripts/lib/triad-sync.mjs`):** Chấm điểm đồng nhất `0–100%` giữa Lời thoại (`2.2–2.9 từ/s`), Hành động diễn xuất và Thời lượng cảnh; chặn cứng **Zero Face Leakage** khi bật lấy trang phục từ ảnh Đạo cụ mà thiếu ảnh MC; bổ sung Trạm dán kịch bản thô tự phân rã thành 3–10 phân cảnh không lặp góc máy liền kề.
+- **Vision Profiler 6 lớp & Khắc phục lỗi cắt 440 ký tự (`scripts/vision-profiler.mjs`, `scripts/lib/prompt-builder.mjs`, `scripts/generate-media.mjs`):**
+  - Tự trích xuất `productGeometryProfile`, `characterGenderProfile`, `characterOutfitProfile`, `spatialPlacementProfile` kết hợp kích thước sản phẩm thực (`D×R×C cm`) và chiều cao MC (`mcHeightCm`).
+  - Khóa thứ tự ảnh tham chiếu `#1 MC Identity -> #2 Master Scene-1 Anchor (cho Cảnh 2+) -> #3 Đạo cụ -> #4 Sản phẩm gốc`.
+  - Đưa `Camera + Action + Vietnamese Dialogue` lên đầu trong `veo3Prompt` và `compactMotionPrompt`, triệt tiêu hoàn toàn lỗi cắt cụt lời thoại ở ký tự 440.
+- **Hậu kỳ Studio Pro & Lá chắn Bản quyền chạy bằng FFmpeg (`scripts/export-cutlist.mjs`):**
+  - Bổ sung 3 bộ Live Color LUTs (`Warm Luxury`, `Tech Crisp`, `Kodak 2383`), chuẩn hóa giọng bằng `acompressor (-24dB, ratio 4:1)`, lót **Room Tone `-36dB`**, trộn nhạc nền Auto-Ducking + **Audio Fingerprint Shield (`atempo=1.012`)**, làm sạch Metadata + gán **Unique Shield Hash**, và tự xuất `out/subtitles.srt` + `out/capcut-premiere-project.json`.
+- **Giao diện Dual-Mode, Canvas Node 4 cột, Lightbox & Thu âm Mic (`dashboard/index.html`, `dashboard/app.js`, `dashboard/styles.css`, `scripts/dashboard-server.mjs`):**
+  - Thanh chuyển Dual-Mode `[📋 7 Trợ Lý] | [🕸️ Canvas Node]` đồng bộ 100% state: sơ đồ 4 cột kéo thả tự do + Zoom/Pan + dây nối SVG Bezier phát sáng.
+  - Modal **Thu âm giọng thật qua Mic** cho từng cảnh có sóng âm Waveform 30 cột thời gian thực, cắt `trimStart/trimEnd`, chuẩn hóa WAV 48kHz lưu trực tiếp lên server (`/api/flow/upload-scene-audio`).
+  - **Lightbox phóng to ảnh** (`ESC` / `←` / `→`) và **Checkpoint duyệt ảnh thật** (`/api/flow/approve-keyframes`).
+  - Bổ sung bộ unit test `scripts/tests/flow-inheritance.test.mjs`.
+
+## 2026-11-27 — Triển khai Gói 8: World Lock, Dynamic REF MAP, Auto-QC Vision Gate & Color-Safe FFmpeg
+- **Nâng cấp Fal.ai Multi-Image (`scripts/lib/fal-client.mjs`):** Bổ sung `buildFalImageRequest()` và tự động chuyển sang endpoint `fal-ai/flux-pro/kontext/multi` (`image_urls`) khi có `>= 2` ảnh tham chiếu (truyền đồng thời MC + Sản phẩm + Cảnh 1 Anchor thay vì chỉ 1 ảnh).
+- **Dynamic REF MAP, World Bible & Lọc mặt MC cho cảnh Macro (`scripts/lib/prompt-builder.mjs`, `scripts/vision-profiler.mjs`, `scripts/lib/triad-sync.mjs`, `scripts/generate-prompts.mjs`):**
+  - Bổ sung `isProductFocusOnlyScene()` và `buildReferencePlan()` tạo bảng `REF MAP` khớp 100% thứ tự thực tế mảng ảnh gửi API (`#1 MC -> #2 Sản phẩm -> #3 Cảnh 1 Anchor` ở cảnh thường; tự loại ảnh mặt MC và đẩy Sản phẩm lên `#1` ở cảnh Macro/Cận SP).
+  - Bổ sung `environmentBible` + `propsBible` (`World Bible`) vào `vision-profiler.mjs` & `prompt-builder.mjs`, thêm `continuityBridge` (`fromPrev`, `productPosition`, `propsPresent`, `endState`) vào `splitRawScriptToScenes()`, bỏ hành động động (`eye blink`) khỏi `keyframePrompt`, và cảnh báo sớm lệch thời lượng khi chọn Veo 8s mà cảnh đặt 5s.
+- **Auto-QC Vision Gate & Last-Frame Continuity Chain (`scripts/lib/vision-qc.mjs`, `scripts/generate-media.mjs`, `scripts/dashboard-server.mjs`):**
+  - Tạo mới `scripts/lib/vision-qc.mjs` chấm 4 tiêu chí (`productFidelity`, `faceAndOutfitMatch`, `backgroundAndPropsMatch`, `handAnatomy`) có fallback `$0` cục bộ; tích hợp cờ `--auto-qc` (tự sửa prompt & vẽ lại tối đa 1 lần khi điểm `< 85`) và `--chain-frames` (trích khung cuối Video Cảnh `N` làm neo cho Cảnh `N+1`).
+  - Mở thêm API `POST /api/flow/vision-qc` trên Dashboard Server.
+- **Bảo vệ màu gốc sản phẩm & Chuyển cảnh mượt (`scripts/export-cutlist.mjs`, `scripts/run-optimal-pipeline.mjs`):**
+  - Tách `lutFilter` chỉ áp lên phông nền `[bg0]`, giữ nguyên 100% màu sắc gốc của ảnh sản phẩm thật `[prod]`.
+  - Bổ sung `buildXfadeConcatArgs()` hỗ trợ chuyển cảnh `cross_dissolve` / `smooth_slide` bằng FFmpeg `xfade + acrossfade` (không nháy đen), giữ `hard_cut` mặc định.
+  - Nối tự động `vision-profiler.mjs` (Bước 1.5) và `checkConsistencyPreFlight` vào `scripts/run-optimal-pipeline.mjs`.
+- **Kiểm định:** `node --check` (10 tệp), `node scripts/validate-assets.mjs`, `node --test scripts/tests/*.test.mjs` (**175/175 PASS**), và `node scripts/smoke-test.mjs` đạt **100%**.
+
+## 2026-11-30 — Sửa triệt để lỗi đồng bộ State (State Desync), chuẩn hóa tiền tệ VND & Bổ sung Playwright E2E
+- **Đồng bộ State khi đổi Sản phẩm / Nhân vật (`dashboard/app.js`, `dashboard/index.html`):**
+  - Cập nhật tức thì ảnh preview + đường dẫn sản phẩm/nhân vật ở `renderExistingAssetPreviews()` (bỏ điều kiện chặn khi đã có thẻ `<img>`).
+  - Sinh động `extractedIdea`, 4 thẻ cảnh ở Mục 02 (`renderSampleAnalysisCard()`), `Scene Action` Cảnh 1–4 + Prompt Veo 3.1 + 3 Bìa Thumbnail ở Mục 05 theo `activeProduct` / `activeCharacter` hiện tại; bổ sung banner cảnh báo `#sync-stale-banner` (`data-testid="sync-stale-banner"`) và nút `#reapply-sync-btn` cho Mục 03–04.
+- **Chuẩn hóa tiền tệ VND & Chi phí Local `$0` (`dashboard/script-template.js`, `dashboard/app.js`):**
+  - Thêm `ScriptTemplate.formatVND()` (VD: `849000` → `849.000đ`) áp dụng xuyên suốt dropdown Mục 02, Kịch bản 6 khối Mục 04, Bìa Thumbnail & Prompt Veo 3.1 Mục 05.
+  - Khi bộ não AI ở chế độ Local `$0`, tự động `disabled` `#cfg-ai-scene-count`, hiển thị nhãn `"Chế độ Local $0 — không gọi Cloud AI (0 token API)"`, và đồng bộ Mục 08 CSV về `$0.00/video • Tổng lô: $0.00`.
+- **Tối ưu UX/UI:**
+  - Thu gọn mặc định danh sách 15 thẻ Hook ở Mục 03 kèm nút mở rộng `toggle-hooks-list`.
+  - Thêm trạng thái rỗng + nút Play `disabled` ở Mục 06 (`"Chưa có file giọng đọc — bấm Bước 2 để sinh giọng đọc"`).
+  - Chuyển ô lời thoại & chỉ dẫn hành động ở Mục 05 sang `<textarea>` tự giãn chiều cao (`autoResizeTextarea`).
+- **Playwright E2E (`package.json`, `playwright.config.ts`, `tests/e2e/system-sync.spec.ts`):**
+  - Cài `@playwright/test` + Chromium, gắn `data-testid` ổn định và chạy đạt **4/4 test E2E PASS**, **175/175 unit test PASS**, `validate-assets.mjs` & `smoke-test.mjs` đạt **100%**.
+
+## 2026-11-30 (Đợt 2) — Tái cấu trúc UI/UX Quy trình 6 Bước, Reactive Defaults & Smart Conflict Guards
+- **Tái cấu trúc 6 bước tuần tự (`dashboard/index.html`, `dashboard/styles.css`, `dashboard/app.js`):**
+  - Gỡ bỏ slide giới thiệu tĩnh (`slide-01`) và gộp cụm tải ảnh/video trùng lặp giữa Slide 02 & 05 về duy nhất **Bước 2 (Tài sản & Chiến lược)**.
+  - Gom toàn bộ giao diện thành **Stepper 6 bước**: (1) Bộ não & Ngân sách → (2) Tài sản & Chiến lược → (3) Tái dựng Video (Pipeline 4 chặng `Pending/Running/Done/Error`) → (4) Xem trước, Đối chiếu Ảnh gốc ↔ Keyframe AI & Đạo diễn từng cảnh → (5) Trợ lý QA (`verify-integrity.mjs` + checklist tự động) → (6) Xuất bản phẩm 9:16, Sổ chi phí thực tế (Ước tính vs. Thực chi) & Sổ vận hành.
+  - Đưa các tùy chọn kỹ thuật nâng cao (Phụ đề/Demucs, 15 thẻ Hook, Khóa 6 lớp, Hậu kỳ LUT/Room Tone, Veo 3.1/Whisk, Đa tỷ lệ/Remotion/Batch CSV) vào các Accordion thu gọn.
+- **Reactive Defaults, Smart Conflict Guards & Backend (`dashboard/app.js`, `scripts/dashboard-server.mjs`):**
+  - Đổi mode thực thi (`real-footage` ↔ `hybrid-ai` / `ai-motion`) tự động cập nhật nguồn cảnh mặc định (`ai-lifestyle`/`ai-experience` cho mở đầu/trải nghiệm, giữ `real-product-closeup` cho cận SP).
+  - Thêm đèn báo `"✅ Sẵn sàng"` / `"⚠️ Thiếu API Key"` ở Bước 1, nút `"🔄 Tạo lại"` riêng 1 cảnh (`--scene <id>` qua `/api/run-action` `build-keyframes`), và `#conflict-guard-banner` chặn cấu hình xung đột / bỏ bước / lệch giọng đọc.
+- **Kiểm định:** `node --test scripts/tests/*.test.mjs` (**175/175 PASS**), `node scripts/validate-assets.mjs` (**OK**), `node scripts/smoke-test.mjs` (**100%**), `npx.cmd playwright test` (**7/7 PASS**: `system-sync.spec.ts` + `workflow-6steps.spec.ts`).
+- **Sửa lỗi Slug mới khi chạy `generate-muse-pack` (`scripts/dashboard-server.mjs`, `dashboard/app.js`, `dashboard/index.html`):**
+  - Chuẩn hóa tự động `Mã chiến dịch (Slug)` về chữ thường không dấu (`a-z0-9-`) ở cả Frontend (`normalizeCampaignSlugClient()`) và Backend (`normalizeCampaignSlug()`).
+  - Bắt buộc tạo thư mục `campaigns/<slug>` và ghi `campaign.json` trước khi chạy `generate-prompts.mjs` ở Chặng 1 (`generate-muse-pack`), trả lỗi chi tiết khi lưu thất bại thay vì bỏ qua im lặng, và loại bỏ lời gọi trùng lặp `generate-muse-pack.mjs`.
+  - Bổ sung E2E test kiểm chứng tạo Slug mới có chữ hoa và chạy Chặng 1 thành công (**8/8 Playwright E2E PASS**).
+
+## 2026-12-01 — Claude: Vòng 0 chu trình tối ưu — chốt mốc nền
+- Commit Gói 8 của Antigravity (đang dở từ 27-11) cùng Playwright và 2 kịch bản e2e. Commit riêng dữ liệu làm việc của chủ dự án: sản phẩm "Vòi sen phòng tắm", chiến dịch mẫu 6 cảnh, ảnh Linh Đan mới, video tham khảo.
+- Sửa `scripts/lib/vision-qc.mjs`: truyền `apiKey: ''` vẫn tự lấy `GEMINI_API_KEY` trong `.env`, nên **unit test gọi Gemini Vision có tính phí** và trượt trên máy có key. Thêm `scripts/tests/setup-chan-mang-ngoai.mjs` để chặn mạng ngoài trong mọi unit test (`npm test`).
+- Kiểm định: `npm test` 176/176 (đã chặn mạng ngoài), validate 100%, smoke 100%, typecheck 0 lỗi. e2e chưa chạy vì đang ghi vào dữ liệu thật; việc này giao Codex.

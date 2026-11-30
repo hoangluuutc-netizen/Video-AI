@@ -5,7 +5,8 @@ import path from 'node:path';
 const FAL_QUEUE_BASE = 'https://queue.fal.run';
 
 export const FAL_IMAGE_ENDPOINTS = {
-  'fal-flux-kontext': 'fal-ai/flux-pro/kontext'
+  'fal-flux-kontext': 'fal-ai/flux-pro/kontext',
+  'fal-flux-kontext-multi': 'fal-ai/flux-pro/kontext/multi'
 };
 
 export const FAL_VIDEO_ENDPOINTS = {
@@ -77,17 +78,28 @@ export async function downloadToBuffer(url) {
   return Buffer.from(await res.arrayBuffer());
 }
 
-export async function generateFalImage({ apiKey, modelKey = 'fal-flux-kontext', prompt, referenceImagePaths = [], aspectRatio = '9:16' }) {
-  const endpoint = FAL_IMAGE_ENDPOINTS[modelKey] || FAL_IMAGE_ENDPOINTS['fal-flux-kontext'];
-  const validPaths = referenceImagePaths.filter((p) => p && fs.existsSync(p));
+export function buildFalImageRequest({ modelKey = 'fal-flux-kontext', prompt, referenceImagePaths = [], aspectRatio = '9:16', serializePath = fileToDataUri }) {
+  const validPaths = (referenceImagePaths || []).filter((p) => p && fs.existsSync(p));
+  const useMulti = validPaths.length >= 2 && (modelKey === 'fal-flux-kontext' || modelKey === 'fal-flux-kontext-multi');
+  const endpoint = useMulti
+    ? FAL_IMAGE_ENDPOINTS['fal-flux-kontext-multi']
+    : (FAL_IMAGE_ENDPOINTS[modelKey] || FAL_IMAGE_ENDPOINTS['fal-flux-kontext']);
+
   const payload = {
     prompt,
     aspect_ratio: aspectRatio,
     output_format: 'png'
   };
-  if (validPaths.length > 0) {
-    payload.image_url = fileToDataUri(validPaths[0]);
+  if (useMulti) {
+    payload.image_urls = validPaths.slice(0, 4).map(serializePath);
+  } else if (validPaths.length > 0) {
+    payload.image_url = serializePath(validPaths[0]);
   }
+  return { endpoint, payload, refCount: useMulti ? payload.image_urls.length : (payload.image_url ? 1 : 0) };
+}
+
+export async function generateFalImage({ apiKey, modelKey = 'fal-flux-kontext', prompt, referenceImagePaths = [], aspectRatio = '9:16' }) {
+  const { endpoint, payload } = buildFalImageRequest({ modelKey, prompt, referenceImagePaths, aspectRatio });
   const data = await runFalQueue(apiKey, endpoint, payload, { maxPolls: 60, intervalMs: 2000 });
   const imgUrl = data?.images?.[0]?.url || data?.image?.url;
   if (!imgUrl) throw new Error('Fal.ai không trả về URL ảnh.');

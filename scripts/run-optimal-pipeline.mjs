@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { analyzeSampleVideo } from './analyze-sample-video.mjs';
 import { generateCampaignVoiceover } from './generate-voiceover.mjs';
 import { readJson } from './lib/prompt-builder.mjs';
+import { checkConsistencyPreFlight } from './lib/triad-sync.mjs';
 import { prepareForHeavyPhase } from './lib/resource-gate.mjs';
 import { getApprovalState } from './lib/kol-consent.mjs';
 import { upsertReel } from './lib/reel-sheet.mjs';
@@ -45,7 +46,33 @@ export async function runOptimalPipeline(
     console.log('⚡ [AUTO-PILOT] BƯỚC 1/6: Dùng lại kết quả phân tích Video Mẫu (skipSampleAnalysis=true).');
   }
 
-  // Bước 2: Sinh bộ Prompt Veo 3.1 / Omni 1.2 (chuẩn ToolKichBan 7 trụ cột) & Cắt Clip Mẫu 3 giây
+  // Bước 1.5: Quét Hồ sơ Đồng nhất (Vision Profiler — fallback $0 nếu không có key) & Pre-flight chống rò rỉ mặt
+  const latestBeforeProfile = readJson(campaignPath);
+  if (!latestBeforeProfile.flowLock?.productGeometryProfile || !latestBeforeProfile.flowLock?.environmentBible) {
+    runStep(
+      'BƯỚC 1.5/6: Quét Hồ sơ Đồng nhất & World Bible (vision-profiler.mjs)',
+      'scripts/vision-profiler.mjs',
+      [campaignRelPath]
+    );
+  }
+  const checkedCampaign = readJson(campaignPath);
+  const checkedProduct = readJson(path.join(ROOT, 'assets', 'products', checkedCampaign.productId, 'product.json'));
+  const checkedChar = readJson(path.join(ROOT, 'assets', 'characters', checkedCampaign.characterId, 'character.json'));
+  const preAiCfgPath = path.join(ROOT, 'assets', 'brand-kit', 'ai-config.json');
+  const preAiCfg = fs.existsSync(preAiCfgPath) ? readJson(preAiCfgPath) : {};
+  const preFlight = checkConsistencyPreFlight({
+    campaign: checkedCampaign,
+    product: checkedProduct,
+    character: checkedChar,
+    aiConfig: preAiCfg
+  });
+  if (!preFlight.ok) {
+    throw new Error(`Pre-flight thất bại:\n- ${preFlight.errors.join('\n- ')}`);
+  }
+  for (const w of preFlight.warnings) console.warn(`[Pre-flight] ${w}`);
+  console.log(`[Pre-flight] Triad Sync trung bình: ${preFlight.avgTriadScore}% (${preFlight.warnings.length} cảnh báo nhẹ).`);
+
+  // Bước 2: Sinh bộ Prompt Veo 3.1 / Omni 1.2 (chuẩn ToolKichBan 7 trụ cột + World Bible + Dynamic REF MAP) & Cắt Clip Mẫu 3 giây
   if (!skipPrompts) {
     runStep(
       'BƯỚC 2/6: Sinh Bộ Prompt Veo 3.1 / Omni 1.2 & Cắt Clip Mẫu 3s',
