@@ -1,9 +1,9 @@
 # HANDOVER — Tạo video AI
 
 - **Ngày:** 2026-12-01
-- **Agent:** Claude
-- **Mã task:** TOIUU-V0 — Vòng 0 của chu trình tối ưu 5 vòng (dọn nền + lưới an toàn)
-- **Trạng thái:** Đang làm — đã chốt mốc nền, chuẩn bị giao Codex làm e2e trên bản sao dữ liệu
+- **Agent:** Codex
+- **Mã task:** TOIUU-V0-E2E — e2e Playwright trên bản sao dữ liệu (TASK: `D:\AI\_DIEU_PHOI\TASK_TOIUU-V0-E2E.md`)
+- **Trạng thái:** Đã giao Codex trên nhánh task/TOIUU-V0-E2E
 
 ## Đã làm
 
