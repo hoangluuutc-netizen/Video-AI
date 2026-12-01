@@ -1,5 +1,14 @@
 # HANDOVER — Tạo video AI
 
+## Cập nhật 2026-12-01 — TOIUU-V2-GIA (P4)
+
+- **Agent:** Codex · **Nhánh:** `task/TOIUU-V2-GIA` · **Trạng thái:** Đã làm, chờ nghiệm thu.
+- Đã thêm `formatVnd` dùng chung cho giá FFmpeg/Remotion; đồng bộ quy tắc `formatVND` trong dashboard. Dữ liệu giá gốc không bị sửa.
+- **Tệp sửa:** `scripts/lib/vnd.mjs`, `scripts/export-cutlist.mjs`, `scripts/sync-studio.mjs`, `dashboard/script-template.js`, `scripts/tests/vnd.test.mjs`, `HANDOVER.md`.
+- **Kiểm tra:** `npm.cmd test` — đạt, 185/185; `node scripts/validate-assets.mjs` — đạt (2 sản phẩm, 2 nhân vật, 3 templates, 2 chiến dịch).
+- Không sửa `product.json`, không gọi API tính phí, không commit.
+- **Tiếp theo:** Claude/chủ dự án xem diff và nghiệm thu; Claude xử lý commit theo quy trình.
+
 - **Ngày:** 2026-12-01
 - **Agent:** Codex
 - **Mã task:** TOIUU-V2-GIA — Vòng 2 / P4: giá VND trên video (`D:/AI/_DIEU_PHOI/TASK_TOIUU-V2-GIA.md`)

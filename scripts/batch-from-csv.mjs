@@ -9,6 +9,7 @@ import { generateCampaignVoiceover } from './generate-voiceover.mjs';
 import { runPhasedPipeline } from './lib/phased-batch.mjs';
 import { prepareForHeavyPhase } from './lib/resource-gate.mjs';
 import { resolveLocalTtsConfig, withManagedLocalTts, unloadLocalTts } from './lib/local-tts-client.mjs';
+import { formatVnd } from './lib/vnd.mjs';
 
 function parseCsvLine(line) {
   const out = [];
@@ -129,7 +130,8 @@ export async function runBatch(rows, { runner, resume = false, root = ROOT } = {
       campObj.title = `Chiến dịch ${productObj.name}`;
       campObj.productId = id;
       campObj.hookText = `Đừng mua ${productObj.name} nếu bạn chưa xem 3 chi tiết này!`;
-      campObj.ctaText = `Chỉ ${productObj.salePrice} hôm nay — Đặt ngay!`;
+      // Giá định dạng VND; bỏ "hôm nay" (cam kết thời hạn chưa có căn cứ) — thống nhất với CTA của mẫu kịch bản
+      campObj.ctaText = `Giá ưu đãi ${formatVnd(productObj.salePrice || productObj.price)} — Đặt ngay!`;
       const tmpCamp = `${campPath}.tmp-${process.pid}`;
       fs.writeFileSync(tmpCamp, JSON.stringify(campObj, null, 2) + '\n', 'utf8');
       fs.renameSync(tmpCamp, campPath);

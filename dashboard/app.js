@@ -2067,7 +2067,8 @@ function buildCampaignPayload() {
     postProduction: collectPostProdPayload(),
     platforms: ['tiktok', 'shopee', 'facebook', 'web'],
     hookText: winner.text,
-    ctaText: `Chỉ ${product.salePrice || product.price} hôm nay — Đặt ngay!`,
+    // Giá định dạng VND lúc hiển thị (Remotion in ctaText lên video); bỏ "hôm nay" — cam kết thời hạn chưa có căn cứ
+    ctaText: `Giá ưu đãi ${ScriptTemplate.formatVND(product.salePrice || product.price)} — Đặt ngay!`,
     scenes: cleanScenes
   };
   if (mode === 'real-footage') {

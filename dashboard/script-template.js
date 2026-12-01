@@ -88,10 +88,10 @@ var ScriptTemplate = (function () {
     if (!str) return '';
     // Chỉ format khi chuỗi là giá tiền (số thuần hoặc số kèm ./,/đ/₫/VND/vnđ)
     if (!/^[\d.,\s]+(đ|₫|vn[dđ])?$/i.test(str)) return str;
-    const digits = str.replace(/[^\d]/g, '');
+    const digits = str.replace(/\D/g, '');
     if (!digits) return str;
     const num = Number(digits);
-    if (!Number.isFinite(num) || num <= 0) return str;
+    if (!Number.isSafeInteger(num)) return str;
     return `${num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}đ`;
   }
 

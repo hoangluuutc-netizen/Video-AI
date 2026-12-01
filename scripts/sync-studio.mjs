@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readJson } from './lib/prompt-builder.mjs';
 import { loadCatalog } from './lib/footage.mjs';
+import { formatVnd } from './lib/vnd.mjs';
 
 const ROOT = process.cwd();
 
@@ -92,8 +93,8 @@ function main() {
     accentColor: brand.accentColor || '#F59E0B',
     productName: product.name,
     sku: product.sku || product.id,
-    price: product.price,
-    salePrice: product.salePrice || product.price,
+    price: formatVnd(product.price),
+    salePrice: formatVnd(product.salePrice || product.price),
     discountBadge: product.discountBadge || '',
     highlights: product.highlights || [],
     hookText: campaign.hookText || '',

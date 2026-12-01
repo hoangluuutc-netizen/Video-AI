@@ -8,6 +8,7 @@ import { generateCampaignVoiceover } from './generate-voiceover.mjs';
 import { detectVideoEncoder, execFfmpegAsync, runWithConcurrency, hasFfmpegFilter } from './lib/ffmpeg-encoder.mjs';
 import { getApprovalState } from './lib/kol-consent.mjs';
 import { generateSceneAss } from './lib/ass-subtitles.mjs';
+import { formatVnd } from './lib/vnd.mjs';
 import { TIKTOK_REELS_9x16, buildVerticalLayerFilters, computeVerticalLayout, fitVerticalSubtitle, getVerticalTextOverlayRects } from './lib/safe-zone.mjs';
 
 // Sinh ASS theo từng cảnh từ words.json (thời gian tương đối cảnh) để burn-in trong lượt encode của cảnh đó
@@ -32,6 +33,14 @@ function ensureSceneAssFiles(campaign, campaignDir) {
 
 function escFilterPath(p) {
   return p.replace(/\\/g, '/').replace(/:/g, '\\:');
+}
+
+export function buildSalePriceTexts(product = {}) {
+  const price = formatVnd(product.salePrice || product.price);
+  return {
+    badge: `FLASH SALE CHỈ ${price} • ĐẶT NGAY`,
+    cta: `${price} • ĐẶT NGAY`
+  };
 }
 
 // Kiểu phụ đề hiệu lực: chiến dịch ghi đè > cấu hình Bộ não > 'box' (như cũ)
@@ -247,14 +256,14 @@ export async function renderSceneSegmentAsync(scene, idx, ctx, tmpDir) {
   if (sceneLayoutIdx === 0) topBadgeText = 'CẢNH BÁO QUAN TRỌNG TRƯỚC KHI MUA';
   else if (sceneLayoutIdx === 1) topBadgeText = `TRẢI NGHIỆM THỰC TẾ • ${product.name.slice(0, 26).toUpperCase()}`;
   else if (scene.type === 'real-product-closeup' || sceneLayoutIdx === 2) topBadgeText = 'KIỂM CHỨNG 100% CHI TIẾT THẬT';
-  else topBadgeText = `FLASH SALE CHỈ ${product.salePrice || product.price} • ĐẶT NGAY`;
+  else topBadgeText = buildSalePriceTexts(product).badge;
 
   const topFile = path.join(tmpDir, `top-${idx}.txt`);
   fs.writeFileSync(topFile, wrapVietnameseText(topBadgeText, 30), 'utf8');
   const topFileEsc = topFile.replace(/\\/g, '/').replace(/:/g, '\\:');
 
   const priceText = verticalLayout?.price
-    ? `${product.salePrice || product.price} • ĐẶT NGAY`
+    ? buildSalePriceTexts(product).cta
     : '';
   const priceFile = path.join(tmpDir, `price-${idx}.txt`);
   fs.writeFileSync(priceFile, priceText, 'utf8');
