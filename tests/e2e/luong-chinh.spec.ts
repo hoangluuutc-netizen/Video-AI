@@ -182,6 +182,8 @@ test('D — @cham Tạo giọng và dựng MP4 không cắt lời trên bản sa
 
   // Trích một khung có phụ đề của video dựng trên bản sao và kiểm tra không còn dải hộp phụ đề dưới vạch an toàn.
   const overlayRects = getVerticalTextOverlayRects();
+  expect(overlayRects.subtitle).toMatchObject({ x: 60, y: 1250, width: 870, height: 190 });
+  expect(overlayRects.subtitle.y + overlayRects.subtitle.height).toBe(1440);
   const cropTop = overlayRects.subtitle.y;
   const cropHeight = TIKTOK_REELS_9x16.height - cropTop;
   const rgb = execFileSync('ffmpeg', [

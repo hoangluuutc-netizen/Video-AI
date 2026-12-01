@@ -2,30 +2,39 @@
 
 - **Ngày:** 2026-12-01
 - **Agent:** Codex
-- **Mã task:** TOIUU-V2-BOCUC — Vòng 2 / P2: cài đặt 4 bố cục 9:16 do Claude thiết kế (`D:/AI/_DIEU_PHOI/TASK_TOIUU-V2-BOCUC.md`)
-- **Trạng thái:** Đã giao Codex trên nhánh `task/TOIUU-V2-BOCUC` (từ `main` + mã P2 Vòng 1 lấy từ `task/TOIUU-V1-SAFEZONE`).
+- **Mã task:** TOIUU-V2-BOCUC — Vòng 2 / P2: cài đặt 4 bố cục 9:16 theo `D:/AI/_DIEU_PHOI/TASK_TOIUU-V2-BOCUC.md`.
+- **Trạng thái:** Đã viết · đã chạy · đã test đạt trên nhánh `task/TOIUU-V2-BOCUC`, nền `5deb898`. Chờ chủ dự án nghiệm thu; chưa commit.
 
-## Chu trình tối ưu — đọc ở đâu
+## Đã làm
 
-- Kết quả từng vòng: `docs/toi-uu/VONG_1.md` · chỉ số: `docs/toi-uu/CHI_SO.md` (đo: `node scripts/do-chi-so.mjs`) · sổ quyết định: `docs/toi-uu/SO_QUYET_DINH.md`.
+- Cài đúng tọa độ 4 ô nhân vật và 4 ô sản phẩm trong TASK; sản phẩm giữ tỷ lệ, căn giữa, không crop, chuyển động dọc ±14 px. Giữ chuỗi crop và zoompan Ken Burns hiện có cho nhân vật.
+- Đặt hook `(60,120,870,86)`, phụ đề `(60,1250,870,190)`, vạch cam cao 6 px; CTA/giá bố cục 3 `(60,1170,870,60)`. ASS dùng `MarginV=500`, `MarginL=84`, `MarginR=174`.
+- Phụ đề hộp giới hạn tối đa 3 dòng: trên 3 dòng giảm cỡ 34 xuống 30, rồi cắt gọn với `…` nếu vẫn dài.
+- Viết đủ 5 nhóm test bắt buộc, gồm kiểm tra tọa độ/3 tỷ lệ ảnh và bốn bố cục, filter, phụ đề, cùng đo khung phụ đề trong e2e D.
+
+## Tệp đã sửa
+
+- `scripts/lib/safe-zone.mjs`
+- `scripts/export-cutlist.mjs`
+- `scripts/lib/ass-subtitles.mjs`
+- `scripts/tests/safe-zone.test.mjs`
+- `scripts/tests/ass-subtitles.test.mjs`
+- `tests/e2e/luong-chinh.spec.ts` (kịch bản D)
+- `docs/NHAT_KY.md`
+- `HANDOVER.md`
+
+## Kiểm tra đã chạy
+
+- `npm test`: PowerShell chặn `npm.ps1` theo Execution Policy; chạy shim tương đương `npm.cmd test`: **đạt, 183/183**.
+- `npx.cmd playwright test -g "D —" --reporter=line`: **đạt, 1/1**.
+- Không gọi API tính phí; không commit.
+
+## Thiết kế / bước tiếp theo
+
+- Không phát hiện tọa độ nào cần đổi; giữ nguyên bảng trong TASK.
+- Chờ Claude/chủ dự án nghiệm thu diff và thực hiện các bước nghiệm thu ngoài phạm vi Codex (cả bộ kiểm tra/dựng khung hình theo TASK). Sau nghiệm thu, Claude xử lý commit.
+
+## Chu trình tối ưu — tài liệu tham chiếu
+
+- Kết quả từng vòng: `docs/toi-uu/VONG_1.md` · chỉ số: `docs/toi-uu/CHI_SO.md` · sổ quyết định: `docs/toi-uu/SO_QUYET_DINH.md`.
 - TASK: `D:\AI\_DIEU_PHOI\TASK_TOIUU-*.md`; kết quả thợ: `D:\AI\_DIEU_PHOI\ket-qua-codex\` và `ket-qua-agy\`.
-
-## Vòng 1 (01/12)
-
-- ✅ P1 Vision QC trung thực — không chấm được thì "CHƯA CHẤM", không tự duyệt (`6c2b904`).
-- ✅ P3 Tối giản giao diện — 1 đường chạy pipeline, bỏ nút trùng, xóa 6 hàm không ai gọi (`4d65acc`).
-- ⛔ P2 Vùng an toàn TikTok — dừng sau 3 lần nghiệm thu không đạt; nhánh `task/TOIUU-V1-SAFEZONE` (`e761f4e`) giữ làm nền cho Vòng 2.
-
-## Bước tiếp theo
-
-1. Vòng 2 / P2: giao Codex `TASK_TOIUU-V2-BOCUC.md` (4 bố cục 9:16 Claude thiết kế cố định; sơ đồ `D:\AI\_DIEU_PHOI\thiet-ke-bo-cuc-TOIUU-V2.png`) trên nhánh `task/TOIUU-V2-BOCUC` tách từ `task/TOIUU-V1-SAFEZONE`.
-2. Nghiệm thu: cả bộ kiểm tra + đo độc lập bằng ảnh thật + dựng khung hình gửi chủ dự án xem.
-
-## Lệnh kiểm tra
-
-`npm test` (unit, chặn mạng ngoài) · `npm run test:e2e` (bản sao dữ liệu) · `node scripts/validate-assets.mjs` · `node scripts/smoke-test.mjs` · `cd studio && npm.cmd run typecheck`
-
-## Lưu ý
-
-- Không chạy Playwright/AI tính phí trên dữ liệu thật; e2e luôn dùng `.e2e-tmp/data`.
-- Codex chạy trong sandbox không ghi được `.git` → Claude commit khi nghiệm thu.

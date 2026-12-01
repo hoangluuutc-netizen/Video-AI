@@ -462,3 +462,7 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 ## 2026-12-01 — Claude: Vòng 1 chu trình tối ưu — xong
 - P1 Vision QC trung thực (`6c2b904`); P3 tối giản giao diện (`4d65acc`, Codex thay Antigravity vì hết hạn mức). P2 vùng an toàn dừng sau 3 lần nghiệm thu không đạt; chuyển Vòng 2 với bố cục do Claude thiết kế (`D:\AI\_DIEU_PHOI\TASK_TOIUU-V2-BOCUC.md`).
 - Kiểm định cuối: unit 178/178, e2e 17/17, validate + smoke đạt, dữ liệu thật không đổi. Chỉ số: `docs/toi-uu/CHI_SO.md`.
+
+## 2026-12-01 — Codex: TOIUU-V2-BOCUC (P2)
+- Cài 4 bố cục 9:16 theo đúng bảng tọa độ đã duyệt; giữ Ken Burns cho nhân vật, ảnh sản phẩm giữ tỷ lệ/căn giữa/không crop. Cập nhật vị trí phụ đề ASS, giới hạn phụ đề 3 dòng và đo khung trong e2e D.
+- Kiểm tra: `npm.cmd test` 183/183; `npx.cmd playwright test -g "D —" --reporter=line` 1/1. Chờ nghiệm thu; không gọi API tính phí, không commit.

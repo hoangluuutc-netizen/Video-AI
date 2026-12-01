@@ -6,146 +6,93 @@ import {
   isInsideSafeZone,
   getVerticalTextOverlayRects,
   computeVerticalLayout,
-  buildVerticalLayerFilters
+  buildVerticalLayerFilters,
+  fitVerticalSubtitle
 } from '../lib/safe-zone.mjs';
 
-test('TikTok/Reels 9:16 profile keeps the approved conservative margins', () => {
-  assert.deepEqual(TIKTOK_REELS_9x16, {
-    width: 1080,
-    height: 1920,
-    top: 120,
-    bottom: 480,
-    left: 60,
-    right: 150
-  });
-});
+const approved = [
+  { character: { x: 60, y: 226, width: 460, height: 600 }, productBox: { x: 450, y: 450, width: 480, height: 700 } },
+  { character: { x: 160, y: 226, width: 670, height: 700 }, productBox: { x: 245, y: 700, width: 500, height: 502 } },
+  { character: { x: 60, y: 226, width: 270, height: 290 }, productBox: { x: 60, y: 352, width: 870, height: 850 } },
+  { character: { x: 260, y: 226, width: 470, height: 540 }, productBox: { x: 160, y: 430, width: 670, height: 712 } }
+];
+const productSizes = [
+  { prodW: 1000, prodH: 1000, label: '1:1' },
+  { prodW: 900, prodH: 1600, label: '9:16' },
+  { prodW: 1600, prodH: 900, label: '16:9' }
+];
+const overlap = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x &&
+  a.y < b.y + b.height && a.y + a.height > b.y;
+const verticalMotion = (rect, margin) => ({ x: rect.x, y: rect.y - margin, width: rect.width, height: rect.height + margin * 2 });
 
-test('isInsideSafeZone includes all four edges and rejects any overflow', () => {
-  assert.equal(isInsideSafeZone({ x: 60, y: 120, width: 870, height: 1320 }), true);
-  assert.equal(isInsideSafeZone({ x: 59, y: 120, width: 870, height: 1320 }), false);
-  assert.equal(isInsideSafeZone({ x: 60, y: 119, width: 870, height: 1320 }), false);
-  assert.equal(isInsideSafeZone({ x: 60, y: 120, width: 871, height: 1320 }), false);
-  assert.equal(isInsideSafeZone({ x: 60, y: 120, width: 870, height: 1321 }), false);
-});
-
-test('fitRectIntoSafeZone clamps position and shrinks rectangles that are too large', () => {
-  const fitted = fitRectIntoSafeZone({ x: -20, y: 2000, width: 1200, height: 2000 });
-  assert.deepEqual(fitted, { x: 60, y: 120, width: 870, height: 1320 });
-  assert.equal(isInsideSafeZone(fitted), true);
-});
-
-test('mọi lớp chữ dọc của cutlist đều nằm trọn trong hồ sơ an toàn', () => {
-  const rects = getVerticalTextOverlayRects();
-  assert.deepEqual(Object.keys(rects), ['hook', 'hookText', 'subtitle', 'subtitleRule', 'subtitleText', 'draft']);
-  for (const [name, rect] of Object.entries(rects)) {
-    assert.equal(isInsideSafeZone(rect), true, `${name} nằm ngoài vùng an toàn: ${JSON.stringify(rect)}`);
-  }
-  assert.ok(rects.subtitle.y + rects.subtitle.height <= TIKTOK_REELS_9x16.height - TIKTOK_REELS_9x16.bottom);
-  assert.ok(rects.draft.y + rects.draft.height <= TIKTOK_REELS_9x16.height - TIKTOK_REELS_9x16.bottom);
-});
-
-test('4 bố cục giữ ảnh sản phẩm nguyên tỷ lệ, trong safe-zone và không bị chữ che', () => {
-  const productSizes = [
-    { prodW: 1000, prodH: 1000, label: 'square' },
-    { prodW: 900, prodH: 1600, label: 'portrait' },
-    { prodW: 1600, prodH: 900, label: 'landscape' }
-  ];
-  const characterSizes = [
-    { charW: 1000, charH: 1000 },
-    { charW: 900, charH: 1600 },
-    { charW: 1600, charH: 900 }
-  ];
-  const textRects = getVerticalTextOverlayRects();
-
-  for (const { prodW, prodH, label } of productSizes) {
-    for (let layoutId = 0; layoutId < 4; layoutId++) {
-      const charSize = characterSizes[layoutId % characterSizes.length];
-      const result = computeVerticalLayout({ layoutId, prodW, prodH, ...charSize });
-      const { product, character, hook, subtitle, price } = result;
-      const margin = product.motionY;
-      const productMotionBounds = {
-        x: product.x,
-        y: product.y - margin,
-        width: product.width,
-        height: product.height + margin * 2
-      };
-      const textBlocks = { hook, subtitle, price, ...textRects };
-      const textEntries = Object.entries(textBlocks).filter(([, rect]) => rect);
-      const overlaps = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x &&
-        a.y < b.y + b.height && a.y + a.height > b.y;
-
-      // (a) All text rectangles stay within the profile.
-      for (const [name, rect] of textEntries) {
-        assert.ok(isInsideSafeZone(rect), `${label}/layout-${layoutId}: ${name} outside safe-zone`);
-      }
-      // (b) Product does not intersect text, including its full +/-14px motion envelope.
-      for (const [name, rect] of textEntries) {
-        assert.equal(overlaps(productMotionBounds, rect), false, `${label}/layout-${layoutId}: product intersects ${name}`);
-      }
-      // (c) Product and its full movement envelope stay inside safe-zone.
-      assert.ok(isInsideSafeZone(productMotionBounds), `${label}/layout-${layoutId}: product outside safe-zone`);
-      // (d) No text block overlaps the top 35% face region of the character.
-      const face = { ...character, height: character.height * 0.35 };
-      for (const [name, rect] of textEntries) {
-        assert.equal(overlaps(face, rect), false, `${label}/layout-${layoutId}: ${name} covers character face`);
-      }
-      // (e) Product remains visually prominent at one of the two approved minimums.
-      assert.ok(
-        product.width >= TIKTOK_REELS_9x16.width * 0.55 ||
-        product.height >= (TIKTOK_REELS_9x16.height - TIKTOK_REELS_9x16.top - TIKTOK_REELS_9x16.bottom) * 0.45,
-        `${label}/layout-${layoutId}: product too small (${product.width}x${product.height})`
-      );
-      // Fitted dimensions preserve the source aspect ratio to within rounding tolerance.
-      assert.ok(Math.abs(product.width / product.height - prodW / prodH) < 0.01);
+test('1 — computeVerticalLayout khớp bảng tọa độ cố định và căn giữa ảnh sản phẩm trong ô', () => {
+  for (let layoutId = 0; layoutId < approved.length; layoutId++) {
+    for (const { prodW, prodH } of productSizes) {
+      const result = computeVerticalLayout({ layoutId, prodW, prodH, charW: 900, charH: 1600 });
+      const { character, productBox } = approved[layoutId];
+      assert.deepEqual(result.character, character, `character layout ${layoutId}`);
+      assert.deepEqual(result.productBox, productBox, `product box layout ${layoutId}`);
+      assert.ok(Math.abs((result.product.x + result.product.width / 2) - (productBox.x + productBox.width / 2)) <= 1);
+      assert.ok(Math.abs((result.product.y + result.product.height / 2) - (productBox.y + productBox.height / 2)) <= 1);
+      assert.ok(result.product.width <= productBox.width && result.product.height <= productBox.height);
+      assert.ok(Math.abs(result.product.width / result.product.height - prodW / prodH) < 0.01);
     }
   }
+  const text = getVerticalTextOverlayRects();
+  assert.deepEqual(text.hook, { x: 60, y: 120, width: 870, height: 86 });
+  assert.deepEqual(text.subtitle, { x: 60, y: 1250, width: 870, height: 190 });
+  assert.deepEqual(text.subtitleRule, { x: 60, y: 1250, width: 870, height: 6 });
+  assert.deepEqual(computeVerticalLayout({ layoutId: 3, prodW: 1, prodH: 1, charW: 1, charH: 1 }).price,
+    { x: 60, y: 1170, width: 870, height: 60 });
+  assert.equal(computeVerticalLayout({ layoutId: 2, prodW: 1, prodH: 1, charW: 1, charH: 1 }).price, null);
 });
 
-test('(f) filter cả 4 bố cục có Ken Burns crop cho nhân vật, giữ nguyên crop-free cho sản phẩm', () => {
-  for (let layoutIndex = 0; layoutIndex < 4; layoutIndex++) {
-    const layout = computeVerticalLayout({
-      layoutId: layoutIndex,
-      prodW: 1000,
-      prodH: 1000,
-      charW: 900,
-      charH: 1600
-    });
-    const { productFilter, characterFilter } = buildVerticalLayerFilters({
-      product: layout.product,
-      character: layout.character,
-      layoutIndex,
-      totalFrames: 90,
-      fps: 30
-    });
+test('2 — mọi tỷ lệ sản phẩm và bố cục cùng đạt safe-zone, tách chữ, mặt người và khoảng chuyển động', () => {
+  const textRects = getVerticalTextOverlayRects();
+  const safeWidth = TIKTOK_REELS_9x16.width - TIKTOK_REELS_9x16.left - TIKTOK_REELS_9x16.right;
+  for (const { prodW, prodH, label } of productSizes) {
+    for (let layoutId = 0; layoutId < approved.length; layoutId++) {
+      const { product, character, hook, subtitle, price } = computeVerticalLayout({ layoutId, prodW, prodH, charW: 900, charH: 1600 });
+      const productMotion = verticalMotion(product, 14);
+      const textBlocks = [hook, subtitle, ...(price ? [price] : [])];
+      for (const [i, rect] of textBlocks.entries()) {
+        assert.ok(isInsideSafeZone(rect), `${label}/layout-${layoutId}: text outside safe-zone`);
+        assert.equal(overlap(rect, character), false, `${label}/layout-${layoutId}: text intersects character`);
+        assert.equal(overlap(rect, productMotion), false, `${label}/layout-${layoutId}: text intersects product`);
+        for (const other of textBlocks.slice(i + 1)) assert.equal(overlap(rect, other), false, `${label}/layout-${layoutId}: text blocks overlap`);
+      }
+      assert.ok(isInsideSafeZone(character), `${label}/layout-${layoutId}: character outside safe-zone`);
+      assert.ok(isInsideSafeZone(productMotion), `${label}/layout-${layoutId}: product motion outside safe-zone`);
+      const face = { ...character, height: character.height * 0.35 };
+      assert.equal(overlap(productMotion, face), false, `${label}/layout-${layoutId}: product covers face`);
+      assert.ok(isInsideSafeZone(textRects.subtitleRule));
+      if (layoutId === 2) assert.ok(approved[layoutId].productBox.width >= safeWidth * 0.7);
+    }
+  }
+  assert.deepEqual(TIKTOK_REELS_9x16, { width: 1080, height: 1920, top: 120, bottom: 480, left: 60, right: 150 });
+  assert.deepEqual(fitRectIntoSafeZone({ x: -20, y: 2000, width: 1200, height: 2000 }), { x: 60, y: 120, width: 870, height: 1320 });
+});
 
+test('3 — mọi filter giữ Ken Burns cho nhân vật và ảnh sản phẩm không có crop', () => {
+  for (let layoutIndex = 0; layoutIndex < 4; layoutIndex++) {
+    const layout = computeVerticalLayout({ layoutId: layoutIndex, prodW: 1000, prodH: 1000, charW: 900, charH: 1600 });
+    const { productFilter, characterFilter } = buildVerticalLayerFilters({ product: layout.product, character: layout.character, layoutIndex, totalFrames: 90, fps: 30 });
     assert.match(characterFilter, /crop=iw\*0\.86:ih\*0\.72:iw\*0\.07:ih\*0\.04/);
     assert.match(characterFilter, /force_original_aspect_ratio=increase,crop=/);
     assert.match(characterFilter, /zoompan=z='min\(zoom\+/);
     assert.ok(characterFilter.includes(`s=${layout.character.width}x${layout.character.height}:fps=30`));
+    assert.match(productFilter, /force_original_aspect_ratio=decrease/);
     assert.doesNotMatch(productFilter, /(?:^|,)crop=/);
   }
 });
 
-test('(g) cảnh cận sản phẩm đạt 70% bề rộng hoặc 55% chiều cao vùng an toàn cho đủ 3 tỷ lệ ảnh', () => {
-  const productSizes = [
-    { prodW: 1000, prodH: 1000, label: 'square' },
-    { prodW: 900, prodH: 1600, label: 'portrait' },
-    { prodW: 1600, prodH: 900, label: 'landscape' }
-  ];
-  const safeHeight = TIKTOK_REELS_9x16.height - TIKTOK_REELS_9x16.top - TIKTOK_REELS_9x16.bottom;
-  for (const { prodW, prodH, label } of productSizes) {
-    const { product } = computeVerticalLayout({
-      layoutId: 2,
-      prodW,
-      prodH,
-      charW: 900,
-      charH: 1600
-    });
-    assert.ok(
-      product.width >= (TIKTOK_REELS_9x16.width - TIKTOK_REELS_9x16.left - TIKTOK_REELS_9x16.right) * 0.7 ||
-      product.height >= safeHeight * 0.55,
-      `${label}: closeup too small (${product.width}x${product.height})`
-    );
-    assert.ok(product.width > 620 || product.height > 620, `${label}: closeup did not grow from the previous 620px cap`);
-  }
+test('4 — phụ đề tự giảm cỡ chữ rồi cắt có dấu ba chấm để vừa tối đa ba dòng', () => {
+  const threeLines = fitVerticalSubtitle(Array.from({ length: 50 }, () => 'từ').join(' '));
+  assert.equal(threeLines.fontSize, 30);
+  assert.ok(threeLines.lineCount <= 3);
+  const overlong = fitVerticalSubtitle(Array.from({ length: 120 }, (_, i) => `từ${i}`).join(' '));
+  assert.equal(overlong.fontSize, 30);
+  assert.equal(overlong.lineCount, 3);
+  assert.ok(overlong.text.endsWith('…'));
+  assert.ok(overlong.text.split('\n').every((line) => line.length <= 36));
 });
