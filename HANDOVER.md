@@ -42,3 +42,8 @@
 
 - Không chạy Playwright hay AI tính phí trên dữ liệu thật; e2e luôn dùng `.e2e-tmp/data`.
 - Codex chạy trong sandbox không ghi được `.git` → Claude commit khi nghiệm thu.
+
+## P7 Giữ định dạng giá trong chữ chiến dịch cũ (01/12)
+
+- Thêm `formatPriceMentions` cho hook/CTA/badge/phụ đề và chữ highlight; chỉ định dạng cụm số trùng giá sản phẩm. Bản đưa vào TTS và dữ liệu gốc giữ nguyên.
+- Đã chạy `npm.cmd test` (193/193) và `npx.cmd playwright test -g "D —" --reporter=line` (1/1, bản sao dữ liệu). Chờ Claude nghiệm thu; không commit.

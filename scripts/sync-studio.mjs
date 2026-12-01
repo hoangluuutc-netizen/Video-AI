@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readJson } from './lib/prompt-builder.mjs';
 import { isFootageTrusted, loadCatalog } from './lib/footage.mjs';
-import { formatVnd } from './lib/vnd.mjs';
+import { formatPriceMentions, formatVnd } from './lib/vnd.mjs';
 
 const ROOT = process.cwd();
 
@@ -31,6 +31,7 @@ function main() {
   const campaignDir = path.dirname(campaignPath);
   const brand = readJson(path.join(ROOT, 'assets', 'brand-kit', 'brand.json'));
   const product = readJson(path.join(ROOT, 'assets', 'products', campaign.productId, 'product.json'));
+  const prices = [product.price, product.salePrice];
 
   const studioPublic = path.join(ROOT, 'studio', 'public');
   const publicBase = path.posix.join('campaigns', campaign.id);
@@ -51,7 +52,7 @@ function main() {
       for (const item of rawWords) {
         if (item?.sceneId && Array.isArray(item.words)) {
           wordsByScene.set(item.sceneId, item.words.map((w) => ({
-            display: String(w.display || ''),
+            display: formatPriceMentions(w.display || '', prices),
             start: Number(w.start || 0),
             end: Number(w.end || 0)
           })));
@@ -75,7 +76,7 @@ function main() {
       id: scene.id,
       type: scene.type,
       durationSec: scene.durationSec,
-      subtitle: scene.subtitle,
+      subtitle: formatPriceMentions(scene.subtitle || '', prices),
       visualAction: scene.visualAction,
       setting: scene.setting,
       qcStatus: scene.qcStatus,
@@ -98,10 +99,10 @@ function main() {
     sku: product.sku || product.id,
     price: formatVnd(product.price),
     salePrice: formatVnd(product.salePrice || product.price),
-    discountBadge: product.discountBadge || '',
+    discountBadge: formatPriceMentions(product.discountBadge || '', prices),
     highlights: product.highlights || [],
-    hookText: campaign.hookText || '',
-    ctaText: campaign.ctaText || '',
+    hookText: formatPriceMentions(campaign.hookText || '', prices),
+    ctaText: formatPriceMentions(campaign.ctaText || '', prices),
     productImageSrc,
     subtitleStyle,
     scenes

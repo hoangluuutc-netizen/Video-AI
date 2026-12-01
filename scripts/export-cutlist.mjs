@@ -8,11 +8,11 @@ import { generateCampaignVoiceover } from './generate-voiceover.mjs';
 import { detectVideoEncoder, execFfmpegAsync, runWithConcurrency, hasFfmpegFilter } from './lib/ffmpeg-encoder.mjs';
 import { getApprovalState } from './lib/kol-consent.mjs';
 import { generateSceneAss } from './lib/ass-subtitles.mjs';
-import { formatVnd } from './lib/vnd.mjs';
+import { formatPriceMentions, formatVnd } from './lib/vnd.mjs';
 import { TIKTOK_REELS_9x16, buildVerticalLayerFilters, computeVerticalLayout, fitVerticalSubtitle, getVerticalTextOverlayRects } from './lib/safe-zone.mjs';
 
 // Sinh ASS theo từng cảnh từ words.json (thời gian tương đối cảnh) để burn-in trong lượt encode của cảnh đó
-function ensureSceneAssFiles(campaign, campaignDir) {
+function ensureSceneAssFiles(campaign, campaignDir, prices = []) {
   const wordsPath = path.join(campaignDir, 'media', 'audio', 'words.json');
   if (!fs.existsSync(wordsPath)) return 0;
   let rows = [];
@@ -25,7 +25,11 @@ function ensureSceneAssFiles(campaign, campaignDir) {
   let n = 0;
   for (const sc of campaign.scenes || []) {
     if (!byScene[sc.id]?.length) continue;
-    generateSceneAss(sc, byScene[sc.id], path.join(campaignDir, 'media', 'audio', `scene-${sc.id}.ass`), { width: 1080, height: 1920 });
+    const displayWords = byScene[sc.id].map((word) => ({
+      ...word,
+      display: formatPriceMentions(word.display || '', prices)
+    }));
+    generateSceneAss(sc, displayWords, path.join(campaignDir, 'media', 'audio', `scene-${sc.id}.ass`), { width: 1080, height: 1920 });
     n++;
   }
   return n;
@@ -246,7 +250,8 @@ export async function renderSceneSegmentAsync(scene, idx, ctx, tmpDir) {
   }
 
   // Tạo file text UTF-8 cho phụ đề & banner để không lỗi dấu tiếng Việt
-  const fittedSubtitle = fitVerticalSubtitle(scene.subtitle || '', 36);
+  const prices = [product.price, product.salePrice];
+  const fittedSubtitle = fitVerticalSubtitle(formatPriceMentions(scene.subtitle || '', prices), 36);
   const subText = fittedSubtitle.text;
   const subFile = path.join(tmpDir, `sub-${idx}.txt`);
   fs.writeFileSync(subFile, subText || ' ', 'utf8');
@@ -360,7 +365,7 @@ function formatSrtTimestamp(sec) {
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
 }
 
-export function exportCapCutPremiereBundle({ campaign, dir, outDir, uniqueHash, postProduction = {} }) {
+export function exportCapCutPremiereBundle({ campaign, dir, outDir, uniqueHash, postProduction = {}, prices = [] }) {
   fs.mkdirSync(outDir, { recursive: true });
   let cur = 0;
   const srtBlocks = [];
@@ -369,7 +374,7 @@ export function exportCapCutPremiereBundle({ campaign, dir, outDir, uniqueHash, 
     const start = cur;
     const end = cur + dur;
     cur = end;
-    srtBlocks.push(`${i + 1}\n${formatSrtTimestamp(start)} --> ${formatSrtTimestamp(end)}\n${(sc.subtitle || `[Phân cảnh ${i + 1}]`).trim()}\n`);
+    srtBlocks.push(`${i + 1}\n${formatSrtTimestamp(start)} --> ${formatSrtTimestamp(end)}\n${formatPriceMentions(sc.subtitle || `[Phân cảnh ${i + 1}]`, prices).trim()}\n`);
     return {
       clip_index: i + 1,
       scene_id: sc.id,
@@ -646,7 +651,7 @@ async function main() {
       burnAss = hasFfmpegFilter('ass');
       if (!burnAss) console.warn('[Phụ đề] FFmpeg thiếu libass — giữ khung phụ đề cả câu (drawtext).');
       else {
-        const n = ensureSceneAssFiles(campaign, dir);
+        const n = ensureSceneAssFiles(campaign, dir, [product.price, product.salePrice]);
         if (!n) {
           burnAss = false;
           console.warn('[Phụ đề] Chưa có words.json — chạy lại với --regen-voice để căn từ; tạm giữ khung phụ đề cả câu.');
@@ -701,7 +706,7 @@ async function main() {
     const uniqueHash = generateUniqueVideoHash();
     const bgmAbs = findBackgroundMusic(campaign);
     applyStudioAudioAndShield(outFile, { bgmPath: bgmAbs, tmpDir, postProduction, uniqueHash });
-    const { srtPath, bundlePath } = exportCapCutPremiereBundle({ campaign, dir, outDir, uniqueHash, postProduction });
+    const { srtPath, bundlePath } = exportCapCutPremiereBundle({ campaign, dir, outDir, uniqueHash, postProduction, prices: [product.price, product.salePrice] });
     console.log(
       `[Studio Audio & Shield] Compressor -24dB + RoomTone=${postProduction.roomToneAmbienceEnabled !== false} + BGM=${bgmAbs ? path.basename(bgmAbs) : 'none'} + Hash=${uniqueHash}`
     );

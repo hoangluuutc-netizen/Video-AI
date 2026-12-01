@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { formatVnd } from '../lib/vnd.mjs';
+import { formatPriceMentions, formatVnd } from '../lib/vnd.mjs';
 import { buildSalePriceTexts } from '../export-cutlist.mjs';
 
 const cases = [
@@ -30,6 +30,23 @@ test('formatVnd và formatVND trong dashboard trả cùng kết quả cho các k
     assert.equal(formatVnd(raw), expected, `formatVnd: ${label}`);
     assert.equal(context.ScriptTemplate.formatVND(raw), expected, `formatVND: ${label}`);
   }
+});
+
+test('formatPriceMentions chỉ định dạng đúng giá sản phẩm trong chữ hiển thị', () => {
+  const prices = ['1899000', '849000'];
+  assert.equal(formatPriceMentions('Chỉ 849000 hôm nay — Đặt ngay!', prices), 'Chỉ 849.000đ hôm nay — Đặt ngay!');
+  assert.equal(formatPriceMentions('Giá gốc 1899000đ', prices), 'Giá gốc 1.899.000đ');
+  assert.equal(formatPriceMentions('849.000đ', prices), '849.000đ');
+  assert.equal(formatPriceMentions('849 000 VND', prices), '849.000đ');
+  assert.equal(formatPriceMentions('Đừng mua nếu chưa xem 3 điều này!', prices), 'Đừng mua nếu chưa xem 3 điều này!');
+  assert.equal(formatPriceMentions('Giảm 50% năm 2024', prices), 'Giảm 50% năm 2024');
+  assert.equal(formatPriceMentions('Mã 123456', prices), 'Mã 123456');
+  assert.equal(formatPriceMentions('Chỉ 500 hôm nay', ['500']), 'Chỉ 500 hôm nay');
+  assert.equal(formatPriceMentions(null, prices), '');
+  assert.equal(formatPriceMentions(undefined, prices), '');
+  assert.equal(formatPriceMentions('', prices), '');
+  const once = formatPriceMentions('Chỉ 849000 — giá gốc 1899000', prices);
+  assert.equal(formatPriceMentions(once, prices), once);
 });
 
 test('export-cutlist tạo badge và CTA với giá VND khi dữ liệu giá còn thô', () => {
