@@ -2,9 +2,9 @@
 
 - **Ngày:** 2026-12-01
 - **Agent:** Codex
-- **Mã task:** TOIUU-V3-NEN — Vòng 3 / P6: Remotion không đưa ảnh/clip AI chưa duyệt lên nền rõ nét (`D:\AI\_DIEU_PHOI\TASK_TOIUU-V3-NEN.md`)
-- **Nhánh:** `task/TOIUU-V3-NEN`
-- **Trạng thái:** Đã giao Codex (01/12). P5 đã gộp `dae474f`; Vòng 2 đóng.
+- **Mã task:** TOIUU-V3-GIACHU — Vòng 3 / P7: giá trong chữ chiến dịch cũ (hook, CTA, phụ đề) định dạng VND lúc hiển thị (`D:/AI/_DIEU_PHOI/TASK_TOIUU-V3-GIACHU.md`)
+- **Nhánh:** `task/TOIUU-V3-GIACHU`
+- **Trạng thái:** Đã giao Codex (01/12). P6 đã gộp `0e1c8d6`.
 
 ## Chu trình tối ưu — đọc ở đâu
 
@@ -18,7 +18,7 @@
 
 ## Bước tiếp theo
 
-1. Claude nghiệm thu P6 bằng render khung hình. Sau đó P7 (giá trong chữ chiến dịch cũ) — `docs/toi-uu/VONG_3.md`.
+1. Codex làm P7 theo TASK; Claude nghiệm thu bằng dựng FFmpeg + Remotion trên bản sao. Sau đó đóng Vòng 3 — `docs/toi-uu/VONG_3.md`.
 
 ## P5 Remotion (01/12) — Codex làm, Claude nghiệm thu đạt
 
@@ -27,7 +27,7 @@
 - Đã chạy: `cd studio && npm.cmd run typecheck` đạt; `npm.cmd test` đạt 186/186. `npm test` bị PowerShell chặn `npm.ps1`, nên chạy cùng script qua `npm.cmd`.
 - Claude render 4 khung (68/248/405/525): chữ trong vùng an toàn. Cảnh 3/4: ảnh nền keyframe có sẵn tràn sát mép (ảnh, không phải chữ) — có từ trước, đưa vào Vòng 3.
 
-## P6 Remotion nền chưa duyệt (01/12) — Codex làm, chờ Claude nghiệm thu
+## P6 Remotion nền chưa duyệt (01/12) — Codex làm, Claude nghiệm thu đạt (`0e1c8d6`)
 
 - Lượt 1: nền chưa duyệt bị làm mờ cho cả video và keyframe; gradient và lớp trước giữ nguyên.
 - Lượt 2: chỉ footage đã tin cậy (productId khớp hoặc chiến dịch đặt `replaceSampleWithOwnAssets: false`) mới sắc nét; footage khác bị làm mờ kể cả QC approved. `sync-studio` chỉ thêm `footageTrusted` cho cảnh `real-footage`.
