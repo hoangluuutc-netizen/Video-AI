@@ -41,6 +41,8 @@ import { checkConsistencyPreFlight, splitRawScriptToScenes } from './lib/triad-s
 import { isProductFocusOnlyScene } from './lib/prompt-builder.mjs';
 import { DEFAULT_QC_THRESHOLD, applyVisionQcReport, evaluateKeyframeWithVision } from './lib/vision-qc.mjs';
 import { runFullVisionProfile } from './vision-profiler.mjs';
+import { detectPngTransparency } from './lib/png-alpha.mjs';
+import { pickProductDisplayImage } from './lib/product-image.mjs';
 
 const execFileAsync = promisify(execFile);
 const ROOT = process.cwd();
@@ -577,24 +579,42 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { ok: false, output: `Mã đích không hợp lệ: "${targetId}" (chỉ chữ thường, số, "-", "_").` });
       }
       if (kind === 'product') {
+        const productSlot = slot || 'front';
+        if (!['front', 'transparent', 'detail'].includes(productSlot)) {
+          return sendJson(res, 400, { ok: false, output: `Ô ảnh không hợp lệ: "${productSlot}"` });
+        }
         const pid = safeSlug(targetId) || 'sample-product';
         const prodDir = path.join(ROOT, 'assets', 'products', pid);
         fs.mkdirSync(prodDir, { recursive: true });
         const destAbs = path.join(prodDir, cleanName);
         fs.writeFileSync(destAbs, buffer);
         const relPath = path.posix.join('assets', 'products', pid, cleanName);
+        const autoDetectedTransparent = productSlot === 'front' && detectPngTransparency(buffer) === 'transparent';
+        const detectedSlot = autoDetectedTransparent
+          ? 'transparent'
+          : productSlot;
 
         const pJsonPath = path.join(prodDir, 'product.json');
+        let hasCutout = false;
         if (fs.existsSync(pJsonPath)) {
           const pData = readJsonSafe(pJsonPath, {});
           pData.referenceImages = pData.referenceImages || {};
-          pData.referenceImages[slot || 'front'] = relPath;
+          pData.referenceImages[detectedSlot] = relPath;
           fs.writeFileSync(pJsonPath, JSON.stringify(pData, null, 2) + '\n', 'utf8');
+          hasCutout = Boolean(pickProductDisplayImage(pData.referenceImages, ROOT)?.isCutout);
         }
+        // Nhắc theo ảnh video THỰC SỰ dùng: đã có ảnh tách nền thì ảnh có nền mới tải không thay nó
+        const output = autoDetectedTransparent
+          ? 'Đã nhận ảnh tách nền (PNG trong suốt) — video sẽ dùng ảnh này cho sản phẩm.'
+          : `Đã lưu ảnh sản phẩm thật tại ${relPath}.${detectedSlot !== 'front'
+            ? ''
+            : hasCutout
+              ? ' Video vẫn dùng ảnh tách nền đã có của sản phẩm.'
+              : ' Ảnh có nền — video sẽ hiển thị sản phẩm dạng thẻ chữ nhật; tải thêm ảnh PNG nền trong suốt để sản phẩm nổi trên nền.'}`;
         return sendJson(res, 200, {
           ok: true,
           relPath,
-          output: `Đã lưu ảnh sản phẩm thật tại ${relPath}`,
+          output,
           state: loadWorkspaceState()
         });
       }

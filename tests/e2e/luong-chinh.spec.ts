@@ -1,12 +1,67 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { crc32, deflateSync } from 'node:zlib';
 import { test, expect } from './fixture';
 import { normalizeViForTts } from '../../scripts/lib/vi-text-normalize.mjs';
 import { putCachedVoice, voiceCacheKey } from '../../scripts/lib/voice-cache.mjs';
 import { TIKTOK_REELS_9x16, getVerticalTextOverlayRects } from '../../scripts/lib/safe-zone.mjs';
 
 const dataRoot = path.resolve(process.env.E2E_DATA_ROOT || path.join(process.cwd(), '.e2e-tmp', 'data'));
+
+function makeTransparentPng() {
+  const chunk = (type: string, data: Buffer) => {
+    const typeBuffer = Buffer.from(type, 'ascii');
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const checksum = Buffer.alloc(4);
+    checksum.writeUInt32BE(crc32(Buffer.concat([typeBuffer, data])));
+    return Buffer.concat([length, typeBuffer, data, checksum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(1, 0);
+  header.writeUInt32BE(1, 4);
+  header[8] = 8;
+  header[9] = 6;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.from([0, 30, 60, 90, 0]))),
+    chunk('IEND', Buffer.alloc(0))
+  ]).toString('base64');
+}
+
+test('J — PNG trong suốt vào ô tách nền và chặn slot không hợp lệ', async ({ request }) => {
+  const productPath = path.join(dataRoot, 'assets', 'products', 'sample-product', 'product.json');
+  const before = JSON.parse(fs.readFileSync(productPath, 'utf8'));
+  const frontBefore = before.referenceImages?.front;
+  const pngData = makeTransparentPng();
+  const uploaded = await request.post('/api/upload-asset', {
+    data: {
+      kind: 'product',
+      targetId: 'sample-product',
+      slot: 'front',
+      fileName: 'e2e-transparent.png',
+      dataBase64: pngData
+    }
+  });
+  expect(uploaded.status()).toBe(200);
+  expect((await uploaded.json()).output).toContain('PNG trong suốt');
+  const after = JSON.parse(fs.readFileSync(productPath, 'utf8'));
+  expect(after.referenceImages.front).toBe(frontBefore);
+  expect(after.referenceImages.transparent).toBe('assets/products/sample-product/e2e-transparent.png');
+
+  const invalidSlot = await request.post('/api/upload-asset', {
+    data: {
+      kind: 'product',
+      targetId: 'sample-product',
+      slot: '__proto__',
+      fileName: 'must-not-write.png',
+      dataBase64: pngData
+    }
+  });
+  expect(invalidSlot.status()).toBe(400);
+});
 
 async function openDashboard(page) {
   await page.goto('/');

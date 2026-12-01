@@ -2904,7 +2904,7 @@ async function uploadAndPreviewAsset(file, kind, targetSceneIdx = null) {
       renderSampleAnalysisCard();
       runAllAssistants();
     }
-    if (statusBox) statusBox.textContent = `✅ Đã lưu: ${data.relPath}`;
+    if (statusBox) statusBox.textContent = `✅ ${data.output || 'Đã lưu: ' + data.relPath}`;
     logConsole(data.output);
 
     if (kind === 'footage') {
