@@ -1,10 +1,10 @@
 # HANDOVER — Tạo video AI
 
 - **Ngày:** 2026-12-01
-- **Agent:** Antigravity
+- **Agent:** Codex (chuyển từ Antigravity — agy hết hạn mức 429, hồi sau ~53h)
 - **Mã task:** TOIUU-V1-UI — Vòng 1 / P3: tối giản giao diện Dashboard (`D:\AI\_DIEU_PHOI\TASK_TOIUU-V1-UI.md`)
 - **Nhánh:** `task/TOIUU-V1-UI`
-- **Trạng thái:** Đã giao Antigravity. Vòng 1: P1 (Vision QC) đã gộp + đẩy `6c2b904`; P2 (vùng an toàn) **dừng, chưa gộp**, nhánh `task/TOIUU-V1-SAFEZONE` giữ nguyên, chờ chủ dự án quyết (`docs/toi-uu/SO_QUYET_DINH.md` D1-2). Nội dung P1 bên dưới là bàn giao cũ.
+- **Trạng thái:** Đã giao Codex (Antigravity chưa sửa tệp nào trước khi hết hạn mức). Vòng 1: P1 (Vision QC) đã gộp + đẩy `6c2b904`; P2 (vùng an toàn) **dừng, chưa gộp**, nhánh `task/TOIUU-V1-SAFEZONE` giữ nguyên, chờ chủ dự án quyết (`docs/toi-uu/SO_QUYET_DINH.md` D1-2). Nội dung P1 bên dưới là bàn giao cũ.
 
 ## Đã làm
 
