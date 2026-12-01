@@ -107,3 +107,14 @@
 | SP chưa có ảnh tách nền được báo | không | có (`validate-assets` + thông báo khi tải ảnh) |
 | Ô ảnh tải lên không kiểm (`slot` tự do từ trình duyệt) | 1 | **0** |
 | Gọi API tính phí khi chạy test | 0 | 0 |
+
+## Vòng 5 (01/12/2026, commit `4399d9c`)
+
+| Chỉ số | Vòng 4 | Vòng 5 |
+|---|---|---|
+| Unit test (`npm test`) | 201/201 | 203/203 |
+| e2e (`npm run test:e2e`) | 18/18 · ~96 giây | **19/19** (+K gắn clip) · ~2,3 phút lần đo này (K chỉ gọi API; máy vừa dựng Remotion — đo lại ở lần sau) |
+| Đường dựng dùng được clip tự quay **rõ nét** (FFmpeg / Remotion) | 0 (Remotion có quy tắc nhưng không có cách gắn) | **2** |
+| Cách gắn clip với sản phẩm | 0 | **1** (Dashboard, có xác nhận) |
+| Video mẫu (SP lạ) lên nền rõ nét | 0 | 0 |
+| Gọi API tính phí khi chạy test | 0 | 0 |

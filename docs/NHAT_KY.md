@@ -478,3 +478,7 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 ## 2026-12-01 — Claude: Vòng 4 chu trình tối ưu — xong
 - P8 một quy tắc chọn ảnh SP cho FFmpeg + Remotion, cảnh báo SP chưa tách nền (`9829867`); P9 tải PNG trong suốt tự nhận là ảnh tách nền, kiểm ô ảnh (`e94c221`).
 - Kiểm định cuối: unit 201/201, e2e 18/18, validate + smoke + typecheck đạt, dữ liệu thật không đổi. Vòng 5 chờ chủ dự án duyệt "footage quay thật rõ nét".
+
+## 2026-12-01 — Claude: Vòng 5 chu trình tối ưu — xong, chu trình đóng
+- P10 gắn clip tự quay với sản phẩm trên Dashboard; FFmpeg + Remotion dùng clip đã gắn rõ nét toàn khung, video mẫu vẫn mờ (`4399d9c`). Codex cài đặt, Claude thiết kế + nghiệm thu bằng khung hình dựng trên bản sao.
+- Kiểm định cuối: unit 203/203, e2e 19/19, validate + smoke + typecheck đạt, dữ liệu thật không đổi. Tổng 5 vòng: 10 việc gộp; ứng viên còn lại ở `docs/toi-uu/SO_QUYET_DINH.md` D5-3.
