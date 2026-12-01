@@ -1,49 +1,31 @@
 # HANDOVER — Tạo video AI
 
-## Cập nhật 2026-12-01 — TOIUU-V2-GIA (P4)
-
-- **Agent:** Codex · **Nhánh:** `task/TOIUU-V2-GIA` · **Trạng thái:** Đã làm, chờ nghiệm thu.
-- Đã thêm `formatVnd` dùng chung cho giá FFmpeg/Remotion; đồng bộ quy tắc `formatVND` trong dashboard. Dữ liệu giá gốc không bị sửa.
-- **Tệp sửa:** `scripts/lib/vnd.mjs`, `scripts/export-cutlist.mjs`, `scripts/sync-studio.mjs`, `dashboard/script-template.js`, `scripts/tests/vnd.test.mjs`, `HANDOVER.md`.
-- **Kiểm tra:** `npm.cmd test` — đạt, 185/185; `node scripts/validate-assets.mjs` — đạt (2 sản phẩm, 2 nhân vật, 3 templates, 2 chiến dịch).
-- Không sửa `product.json`, không gọi API tính phí, không commit.
-- **Tiếp theo:** Claude/chủ dự án xem diff và nghiệm thu; Claude xử lý commit theo quy trình.
-
 - **Ngày:** 2026-12-01
 - **Agent:** Codex
-- **Mã task:** TOIUU-V2-GIA — Vòng 2 / P4: giá VND trên video (`D:/AI/_DIEU_PHOI/TASK_TOIUU-V2-GIA.md`)
-- **Trạng thái:** Đã giao Codex trên nhánh `task/TOIUU-V2-GIA`. P2 bố cục 9:16 đã nghiệm thu, chủ dự án duyệt hình, gộp + đẩy `b67cdd8` (phần "Đã làm" bên dưới là bàn giao P2).
+- **Mã task:** TOIUU-V2-REMOTION — Vòng 2 / P5: Remotion 9:16 dùng vùng an toàn TikTok/Reels (`D:\AI\_DIEU_PHOI\TASK_TOIUU-V2-REMOTION.md`)
+- **Nhánh:** `task/TOIUU-V2-REMOTION`
+- **Trạng thái:** Đã giao Codex. Antigravity hết hạn mức (hồi khoảng 03/12) → mọi việc giao Codex.
 
-## Đã làm
+## Chu trình tối ưu — đọc ở đâu
 
-- Cài đúng tọa độ 4 ô nhân vật và 4 ô sản phẩm trong TASK; sản phẩm giữ tỷ lệ, căn giữa, không crop, chuyển động dọc ±14 px. Giữ chuỗi crop và zoompan Ken Burns hiện có cho nhân vật.
-- Đặt hook `(60,120,870,86)`, phụ đề `(60,1250,870,190)`, vạch cam cao 6 px; CTA/giá bố cục 3 `(60,1170,870,60)`. ASS dùng `MarginV=500`, `MarginL=84`, `MarginR=174`.
-- Phụ đề hộp giới hạn tối đa 3 dòng: trên 3 dòng giảm cỡ 34 xuống 30, rồi cắt gọn với `…` nếu vẫn dài.
-- Viết đủ 5 nhóm test bắt buộc, gồm kiểm tra tọa độ/3 tỷ lệ ảnh và bốn bố cục, filter, phụ đề, cùng đo khung phụ đề trong e2e D.
+- Đề xuất & kết quả: `docs/toi-uu/VONG_1.md`, `docs/toi-uu/VONG_2.md` · chỉ số: `docs/toi-uu/CHI_SO.md` (đo: `node scripts/do-chi-so.mjs`) · sổ quyết định: `docs/toi-uu/SO_QUYET_DINH.md`.
+- TASK: `D:\AI\_DIEU_PHOI\TASK_TOIUU-*.md` · kết quả thợ: `D:\AI\_DIEU_PHOI\ket-qua-codex\`.
 
-## Tệp đã sửa
+## Vòng 2 (01/12) — đã gộp + đẩy
 
-- `scripts/lib/safe-zone.mjs`
-- `scripts/export-cutlist.mjs`
-- `scripts/lib/ass-subtitles.mjs`
-- `scripts/tests/safe-zone.test.mjs`
-- `scripts/tests/ass-subtitles.test.mjs`
-- `tests/e2e/luong-chinh.spec.ts` (kịch bản D)
-- `docs/NHAT_KY.md`
-- `HANDOVER.md`
+- P2 làm lại: 4 bố cục 9:16 vùng an toàn, Claude thiết kế tọa độ cố định (`b67cdd8`, chủ dự án duyệt hình).
+- P4: giá trên video định dạng VND lúc hiển thị, không sửa `product.json`; CTA bỏ "hôm nay" (`9679da2`).
 
-## Kiểm tra đã chạy
+## Bước tiếp theo
 
-- `npm test`: PowerShell chặn `npm.ps1` theo Execution Policy; chạy shim tương đương `npm.cmd test`: **đạt, 183/183**.
-- `npx.cmd playwright test -g "D —" --reporter=line`: **đạt, 1/1**.
-- Không gọi API tính phí; không commit.
+1. Nghiệm thu P5: typecheck + `npm test`; Claude render `TikTok-9x16` trên bản sao dữ liệu và xem khung hình (chữ ngoài dải đáy 480 px / phải 150 px).
+2. Chốt chỉ số Vòng 2, rà soát Vòng 3 (ứng viên trong `docs/toi-uu/VONG_2.md`).
 
-## Thiết kế / bước tiếp theo
+## Lệnh kiểm tra
 
-- Không phát hiện tọa độ nào cần đổi; giữ nguyên bảng trong TASK.
-- Chờ Claude/chủ dự án nghiệm thu diff và thực hiện các bước nghiệm thu ngoài phạm vi Codex (cả bộ kiểm tra/dựng khung hình theo TASK). Sau nghiệm thu, Claude xử lý commit.
+`npm test` (unit, chặn mạng ngoài) · `npm run test:e2e` (bản sao dữ liệu) · `node scripts/validate-assets.mjs` · `node scripts/smoke-test.mjs` · `cd studio && npm.cmd run typecheck`
 
-## Chu trình tối ưu — tài liệu tham chiếu
+## Lưu ý
 
-- Kết quả từng vòng: `docs/toi-uu/VONG_1.md` · chỉ số: `docs/toi-uu/CHI_SO.md` · sổ quyết định: `docs/toi-uu/SO_QUYET_DINH.md`.
-- TASK: `D:\AI\_DIEU_PHOI\TASK_TOIUU-*.md`; kết quả thợ: `D:\AI\_DIEU_PHOI\ket-qua-codex\` và `ket-qua-agy\`.
+- Không chạy Playwright hay AI tính phí trên dữ liệu thật; e2e luôn dùng `.e2e-tmp/data`.
+- Codex chạy trong sandbox không ghi được `.git` → Claude commit khi nghiệm thu.
