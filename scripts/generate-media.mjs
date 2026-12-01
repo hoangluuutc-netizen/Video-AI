@@ -7,7 +7,7 @@ import { checkConsistencyPreFlight } from './lib/triad-sync.mjs';
 import { FAL_IMAGE_ENDPOINTS, FAL_VIDEO_ENDPOINTS, generateFalImage, generateFalVideo } from './lib/fal-client.mjs';
 import { PRICE_TABLE_USD, estimateAiCost, assertWithinBudget, recordCost, falBilledSeconds } from './lib/cost-ledger.mjs';
 import { aiCacheKey, getCachedAi, putCachedAi } from './lib/ai-cache.mjs';
-import { DEFAULT_QC_THRESHOLD, evaluateKeyframeWithVision, shouldRetryKeyframe } from './lib/vision-qc.mjs';
+import { DEFAULT_QC_THRESHOLD, applyVisionQcReport, evaluateKeyframeWithVision, shouldRetryKeyframe } from './lib/vision-qc.mjs';
 
 function hashFiles(paths) {
   return (paths || [])
@@ -286,13 +286,10 @@ async function processSceneKeyframe(scene, ctx) {
       qcReport.retried = true;
     }
 
-    scene.qcReport = qcReport;
-    if (qcReport.passed && autoApproveQc) {
-      scene.qcStatus = 'approved';
-    }
-    console.log(
-      `[Auto-QC][${qcReport.source}] Cảnh "${scene.id}": ${qcReport.passed ? 'PASS' : 'NEEDS_REVIEW'} (min=${qcReport.minScore}, avg=${qcReport.avgScore})`
-    );
+    applyVisionQcReport(scene, qcReport, autoApproveQc);
+    const qcLabel = qcReport.evaluated === false ? 'CHƯA CHẤM' : qcReport.passed ? 'PASS' : 'NEEDS_REVIEW';
+    const qcNote = qcReport.evaluated === false ? ` ${qcReport.note || qcReport.issues?.join(' ') || 'Cần kiểm tra ảnh.'}; qcStatus=pending` : '';
+    console.log(`[Auto-QC][${qcReport.source}] Cảnh "${scene.id}": ${qcLabel} (min=${qcReport.minScore}, avg=${qcReport.avgScore})${qcNote}`);
   }
 
   return { sceneId: scene.id, updated: true, out: relOut };

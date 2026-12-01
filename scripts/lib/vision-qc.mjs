@@ -3,7 +3,7 @@
 // 2. Face & Outfit Match (khuôn mặt MC, giới tính, trang phục — hoặc không thừa mặt MC ở cảnh Macro)
 // 3. Background & Props Match (khớp bối cảnh, ánh sáng, đạo cụ của Cảnh 1 / World Bible)
 // 4. Hand Anatomy (5 ngón tay tự nhiên, không xuyên vật thể)
-// Có chế độ fallback $0 cục bộ (ffprobe + kích thước ảnh) khi chưa cấu hình GEMINI_API_KEY.
+// Kiểm tra kỹ thuật cục bộ không thay thế chấm điểm thị giác.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -75,9 +75,34 @@ export function inspectImageLocally(imgAbs) {
 
 export function shouldRetryKeyframe(qcReport, threshold = DEFAULT_QC_THRESHOLD) {
   if (!qcReport) return false;
+  if (qcReport.evaluated !== true) return false;
   if (qcReport.passed) return false;
   const minScore = Number(qcReport.minScore ?? 0);
   return minScore < threshold && Boolean(String(qcReport.fixDirective || '').trim());
+}
+
+export function applyVisionQcReport(scene, qcReport, autoApprove = false) {
+  scene.qcReport = qcReport;
+  if (qcReport?.evaluated === false) {
+    scene.qcStatus = 'pending';
+  } else if (autoApprove) {
+    scene.qcStatus = qcReport?.evaluated !== false && qcReport?.passed === true ? 'approved' : 'pending';
+  }
+  return scene;
+}
+
+function unscoredQcResult(note, threshold) {
+  return {
+    source: 'chua-cham',
+    evaluated: false,
+    checkedAt: new Date().toISOString(),
+    threshold,
+    passed: false,
+    minScore: null,
+    avgScore: null,
+    scores: null,
+    note
+  };
 }
 
 export async function evaluateKeyframeWithVision({
@@ -91,13 +116,15 @@ export async function evaluateKeyframeWithVision({
   flowLock = {},
   isProductOnly = false,
   threshold = DEFAULT_QC_THRESHOLD,
-  apiKey, // không truyền → tự lấy GEMINI_API_KEY; truyền '' → chạy $0 cục bộ, không gọi mạng
-  root = ROOT
+  apiKey, // không truyền → tự lấy GEMINI_API_KEY; truyền '' → không gọi mạng và trả CHƯA CHẤM
+  root = ROOT,
+  generateJsonFn = generateJson
 } = {}) {
   const localCheck = inspectImageLocally(generatedImgAbs);
   if (!localCheck.ok) {
     return {
       source: 'local-heuristic',
+      evaluated: false,
       checkedAt: new Date().toISOString(),
       threshold,
       passed: false,
@@ -109,38 +136,42 @@ export async function evaluateKeyframeWithVision({
     };
   }
 
-  // Trước đây `apiKey || loadGeminiKeySafe()` → truyền '' vẫn tự lấy key thật → unit test gọi Gemini Vision có tính phí
+  // Truyền apiKey '' sẽ không tự đọc key cấu hình; điều này giữ các test và luồng gọi $0 an toàn.
   const key = apiKey === undefined || apiKey === null ? loadGeminiKeySafe(root) : String(apiKey).trim();
+  if (!key) return unscoredQcResult('CHƯA CHẤM (cần GEMINI_API_KEY): chưa cấu hình khóa GEMINI_API_KEY.', threshold);
+
   const genPart = toInlineImage(generatedImgAbs);
-  if (!key || !genPart) {
+  if (!genPart) {
     return {
       source: 'local-heuristic',
+      evaluated: false,
       checkedAt: new Date().toISOString(),
       threshold,
-      passed: true,
-      minScore: 90,
-      avgScore: 90,
-      resolution: localCheck.width && localCheck.height ? `${localCheck.width}x${localCheck.height}` : 'valid',
-      scores: { productFidelity: 90, faceAndOutfitMatch: 90, backgroundAndPropsMatch: 90, handAnatomy: 90 },
-      issues: [],
-      note: 'Kiểm định kỹ thuật nội bộ $0 đạt (cần GEMINI_API_KEY để bật chấm điểm thị giác AI 4 tiêu chí).',
-      fixDirective: ''
+      passed: false,
+      minScore: 0,
+      avgScore: 0,
+      scores: { productFidelity: 0, faceAndOutfitMatch: 0, backgroundAndPropsMatch: 0, handAnatomy: 0 },
+      issues: ['Không đọc được file ảnh keyframe vừa tạo.'],
+      fixDirective: 'Regenerate a clean, high-resolution, properly framed commercial keyframe matching all reference images.'
     };
   }
 
-  const parts = [genPart];
-  const labels = ['Image #1 = CANDIDATE GENERATED KEYFRAME TO AUDIT'];
   const prodPart = toInlineImage(productImgAbs);
-  if (prodPart) {
-    parts.push(prodPart);
-    labels.push(`Image #${parts.length} = ORIGINAL GROUND-TRUTH PRODUCT "${product.name || 'Product'}"`);
-  }
+  if (!prodPart) return unscoredQcResult('CHƯA CHẤM: thiếu ảnh tham chiếu sản phẩm để đối chiếu.', threshold);
   const charPart = !isProductOnly ? toInlineImage(charImgAbs) : null;
+  if (!isProductOnly && !charPart) return unscoredQcResult('CHƯA CHẤM: thiếu ảnh tham chiếu nhân vật để đối chiếu.', threshold);
+  const s1Part = scene1ImgAbs && path.resolve(scene1ImgAbs) !== path.resolve(generatedImgAbs) ? toInlineImage(scene1ImgAbs) : null;
+  if (scene1ImgAbs && path.resolve(scene1ImgAbs) !== path.resolve(generatedImgAbs) && !s1Part) {
+    return unscoredQcResult('CHƯA CHẤM: thiếu ảnh tham chiếu bối cảnh đã khóa.', threshold);
+  }
+
+  const parts = [genPart, prodPart];
+  const labels = ['Image #1 = CANDIDATE GENERATED KEYFRAME TO AUDIT'];
+  labels.push(`Image #${parts.length} = ORIGINAL GROUND-TRUTH PRODUCT "${product.name || 'Product'}"`);
   if (charPart) {
     parts.push(charPart);
     labels.push(`Image #${parts.length} = ORIGINAL MC IDENTITY "${character.name || 'Presenter'}"`);
   }
-  const s1Part = scene1ImgAbs && path.resolve(scene1ImgAbs) !== path.resolve(generatedImgAbs) ? toInlineImage(scene1ImgAbs) : null;
   if (s1Part) {
     parts.push(s1Part);
     labels.push(`Image #${parts.length} = SCENE 1 LOCKED SET/LIGHTING/PROPS ANCHOR`);
@@ -173,7 +204,7 @@ Also return:
   parts.push({ type: 'text', text: prompt });
 
   try {
-    const res = await generateJson(key, {
+    const res = await generateJsonFn(key, {
       model: DEFAULT_MODEL,
       systemInstruction: 'Strict visual QC inspector for e-commerce video production. Return strict JSON only.',
       input: parts,
@@ -210,21 +241,11 @@ Also return:
       minScore,
       avgScore,
       scores,
+      evaluated: true,
       issues: Array.isArray(res.issues) ? res.issues.filter(Boolean) : [],
       fixDirective: String(res.fixDirective || '').trim()
     };
   } catch (err) {
-    return {
-      source: 'local-heuristic',
-      checkedAt: new Date().toISOString(),
-      threshold,
-      passed: true,
-      minScore: 88,
-      avgScore: 88,
-      scores: { productFidelity: 88, faceAndOutfitMatch: 88, backgroundAndPropsMatch: 88, handAnatomy: 88 },
-      issues: [],
-      warning: `Vision QC fallback ($0): ${err.message}`,
-      fixDirective: ''
-    };
+    return unscoredQcResult(`CHƯA CHẤM: lỗi khi gọi Vision QC (${String(err?.message || err)}).`, threshold);
   }
 }

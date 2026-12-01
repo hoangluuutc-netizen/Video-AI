@@ -39,7 +39,7 @@ import { recordReelSheet } from './run-optimal-pipeline.mjs';
 import { planLipSync } from './lib/kol-lipsync.mjs';
 import { checkConsistencyPreFlight, splitRawScriptToScenes } from './lib/triad-sync.mjs';
 import { isProductFocusOnlyScene } from './lib/prompt-builder.mjs';
-import { DEFAULT_QC_THRESHOLD, evaluateKeyframeWithVision } from './lib/vision-qc.mjs';
+import { DEFAULT_QC_THRESHOLD, applyVisionQcReport, evaluateKeyframeWithVision } from './lib/vision-qc.mjs';
 import { runFullVisionProfile } from './vision-profiler.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -1284,20 +1284,24 @@ const server = http.createServer(async (req, res) => {
           threshold,
           root: ROOT
         });
-        sc.qcReport = rep;
-        if (rep.passed && body.autoApprove) sc.qcStatus = 'approved';
-        reports.push({ sceneId: sc.id, ...rep });
+        applyVisionQcReport(sc, rep, body.autoApprove);
+        reports.push({ sceneId: sc.id, ...rep, qcStatus: sc.qcStatus || 'pending' });
       }
 
       fs.writeFileSync(campPath, JSON.stringify(campaign, null, 2) + '\n', 'utf8');
-      const passedCount = reports.filter((r) => r.passed).length;
+      const passedCount = reports.filter((r) => r.evaluated !== false && r.passed === true).length;
       const failedCount = reports.length - passedCount;
+      const unscoredCount = reports.filter((r) => r.evaluated === false).length;
+      const needsKey = reports.some((r) => r.evaluated === false && String(r.note || '').includes('GEMINI_API_KEY'));
+      const unscoredSummary = unscoredCount
+        ? ` ${unscoredCount} cảnh CHƯA CHẤM${needsKey ? ' (cần GEMINI_API_KEY)' : ''}; giữ qcStatus=pending.`
+        : '';
       return sendJson(res, 200, {
         ok: true,
         passedCount,
         failedCount,
         reports,
-        output: `🔍 Auto-QC Vision Gate hoàn tất: ${passedCount}/${reports.length} cảnh đạt ngưỡng >= ${threshold} điểm.`,
+        output: `🔍 Auto-QC Vision Gate hoàn tất: ${passedCount}/${reports.length} cảnh đạt ngưỡng >= ${threshold} điểm.${unscoredSummary}`,
         state: loadWorkspaceState()
       });
     } catch (e) {

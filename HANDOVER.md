@@ -2,34 +2,29 @@
 
 - **Ngày:** 2026-12-01
 - **Agent:** Codex
-- **Mã task:** TOIUU-V1-QC — Vòng 1 / P1: Vision QC trung thực (TASK: `D:\AI\_DIEU_PHOI\TASK_TOIUU-V1-QC.md`)
-- **Trạng thái:** Đã giao Codex trên nhánh `task/TOIUU-V1-QC`. Vòng 0 xong; đề xuất Vòng 1: `docs/toi-uu/VONG_1.md` (P1 → P2 → P3). Chỉ số: `docs/toi-uu/CHI_SO.md` · sổ quyết định: `docs/toi-uu/SO_QUYET_DINH.md`.
+- **Mã task:** TOIUU-V1-QC — Vòng 1 / P1: Vision QC trung thực (`D:\AI\_DIEU_PHOI\TASK_TOIUU-V1-QC.md`)
+- **Nhánh:** `task/TOIUU-V1-QC`
+- **Trạng thái:** P1 đã triển khai và qua kiểm tra; chờ Claude nghiệm thu/commit. Codex không commit.
 
 ## Đã làm
 
-- Chuyển Playwright sang bản sao tạm `.e2e-tmp/data`; server chạy với `cwd` là bản sao, cổng `4179`, không tái sử dụng server khác. Bản sao loại trừ `.env`, `assets/private/`, `assets/voice-cache/`, `assets/ai-cache/`, cấu hình AI thật và ảnh/âm thanh gốc của sản phẩm/nhân vật; tạo placeholder tổng hợp trong bản sao khi cần.
-- Thêm chặn mạng ngoài cho Node server và browser, xóa biến môi trường có thể chứa khóa/thông tin xác thực khỏi tiến trình E2E; teardown dừng server rồi xóa bản sao có marker. Sau lượt chạy, `.e2e-tmp/data` và tệp điều khiển đều đã được dọn.
-- Thêm 9 kịch bản A–I độc lập; sửa hai kịch bản cũ để dùng fixture chặn mạng và ghi dữ liệu chiến dịch vào bản sao. Thêm `test:e2e:nhanh` để bỏ qua kịch bản `@cham`.
-- Kịch bản D cố ý lưu cảnh đầu ở 1 giây cùng lời thoại dài; cache PCM tổng hợp 8 giây (7,5 giây tín hiệu + 0,5 giây im lặng) trong bản sao để kiểm tra pipeline tự kéo dài cảnh, `speechEnd < durationSec`, thời lượng MP4 và đầu ra FFmpeg mà không gọi dịch vụ TTS ngoài.
+- Không có `GEMINI_API_KEY`, thiếu ảnh tham chiếu hoặc lỗi gọi Vision QC → `source: 'chua-cham'`, không điểm, `passed: false`; ảnh keyframe lỗi kỹ thuật vẫn giữ `issues`.
+- Chỉ retry khi đã chấm thật dưới ngưỡng. CLI và Dashboard dùng chung quy tắc cập nhật QC; chưa chấm thì `qcStatus: 'pending'`, tự duyệt chỉ khi chấm thật và đạt.
+- Test điểm cao dùng khóa giả và hàm chấm tiêm vào; không gọi API tính phí.
 
 ## Kiểm tra
 
-- `npm.cmd run test:e2e` — **17/17 PASS**, khoảng **1 phút 12 giây**.
-- `npm.cmd test` — **176/176 PASS**.
-- `node scripts/validate-assets.mjs` — đạt; 2 sản phẩm, 2 nhân vật, 3 template, 2 chiến dịch hợp lệ.
+- `npm.cmd test` — **178/178 PASS**.
+- `npm.cmd run test:e2e` — **17/17 PASS**; E2E dùng bản sao tạm và đã dọn dữ liệu.
+- `node scripts/validate-assets.mjs` — đạt: 2 sản phẩm, 2 nhân vật, 3 template, 2 chiến dịch.
 - `node scripts/smoke-test.mjs` — **100% PASS**.
-- `git status --short -- assets campaigns studio` — không có tệp thay đổi; bản sao tạm đã bị xóa.
-- Không phát hiện lỗi ứng dụng trong các kịch bản E2E.
+- `studio: npm.cmd run typecheck` — đạt; `git diff --check` — đạt.
 
 ## Tệp đã sửa
 
-`.gitignore`, `package.json`, `playwright.config.ts`, `tests/e2e/fixture.ts`, `tests/e2e/global-setup.mjs`, `tests/e2e/global-teardown.mjs`, `tests/e2e/serve-sandbox-server.mjs`, `tests/e2e/luong-chinh.spec.ts`, `tests/e2e/system-sync.spec.ts`, `tests/e2e/workflow-6steps.spec.ts`, `docs/NHAT_KY.md`, `HANDOVER.md`.
+`scripts/lib/vision-qc.mjs`, `scripts/generate-media.mjs`, `scripts/dashboard-server.mjs`, `scripts/tests/flow-inheritance.test.mjs`, `docs/NHAT_KY.md`, `HANDOVER.md`.
 
-## Còn dở / bước tiếp theo
+## Lỗi phát hiện / bước tiếp theo
 
-- Còn bước commit các tệp đã sửa bằng thông điệp `test: cô lập Playwright trên bản sao dữ liệu` sau khi workspace cho phép ghi vào `.git`. Lệnh `git add` vừa rồi bị từ chối, chưa stage tệp nào.
-- Các việc đo chỉ số gốc và Vòng 1 chu trình tối ưu tiếp tục theo kế hoạch riêng của dự án.
-
-## Lệnh kiểm tra
-
-`npm.cmd run test:e2e` · `npm.cmd test` · `node scripts/validate-assets.mjs` · `node scripts/smoke-test.mjs`
+- Không còn lỗi sau kiểm tra; không phát sinh thay đổi trong vùng dữ liệu sản phẩm.
+- Claude xem diff và commit sau nghiệm thu.

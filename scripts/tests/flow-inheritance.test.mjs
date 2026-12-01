@@ -16,7 +16,7 @@ import {
   LIVE_LUT_PRESETS
 } from '../lib/prompt-builder.mjs';
 import { buildFalImageRequest } from '../lib/fal-client.mjs';
-import { evaluateKeyframeWithVision, shouldRetryKeyframe } from '../lib/vision-qc.mjs';
+import { applyVisionQcReport, evaluateKeyframeWithVision, shouldRetryKeyframe } from '../lib/vision-qc.mjs';
 import { buildXfadeConcatArgs } from '../export-cutlist.mjs';
 import { runFullVisionProfile } from '../vision-profiler.mjs';
 
@@ -198,17 +198,81 @@ test('Fal.ai FLUX Kontext tự chuyển sang kontext/multi khi có >= 2 ảnh th
   assert.equal(multi.payload.image_urls.length, 2);
 });
 
-test('Auto-QC Vision Gate: chạy kiểm định $0 hợp lệ cho ảnh thật và kích hoạt retry đúng khi điểm < 85', async () => {
+test('Auto-QC Vision Gate: không key thì CHƯA CHẤM và chỉ retry khi đã chấm thật dưới ngưỡng', async () => {
   const sampleImg = path.join(process.cwd(), 'assets/products/sample-product/binh-thuy-tinh-giu-nhiet.png');
   const resOk = await evaluateKeyframeWithVision({ generatedImgAbs: sampleImg, apiKey: '' });
-  assert.equal(resOk.passed, true);
-  assert.ok(resOk.minScore >= 85);
+  assert.equal(resOk.source, 'chua-cham');
+  assert.equal(resOk.evaluated, false);
+  assert.equal(resOk.passed, false);
+  assert.equal(resOk.minScore, null);
+  assert.equal(resOk.avgScore, null);
+  assert.equal(resOk.scores, null);
+  assert.match(resOk.note, /CHƯA CHẤM \(cần GEMINI_API_KEY\)/);
+
+  const scene = { qcStatus: 'approved' };
+  applyVisionQcReport(scene, resOk, true);
+  assert.equal(scene.qcStatus, 'pending', 'không được giữ approved khi lần QC mới chưa chấm được');
+  assert.equal(scene.qcReport, resOk);
 
   const resMissing = await evaluateKeyframeWithVision({ generatedImgAbs: path.join(process.cwd(), 'does-not-exist.png'), apiKey: '' });
   assert.equal(resMissing.passed, false);
-  assert.equal(shouldRetryKeyframe(resMissing, 85), true);
-  assert.equal(shouldRetryKeyframe({ passed: false, minScore: 72, fixDirective: 'Restore exact product logo' }, 85), true);
-  assert.equal(shouldRetryKeyframe({ passed: true, minScore: 92, fixDirective: '' }, 85), false);
+  assert.deepEqual(resMissing.issues, ['Không tìm thấy file ảnh keyframe vừa tạo.']);
+  assert.equal(shouldRetryKeyframe(resMissing, 85), false);
+  assert.equal(shouldRetryKeyframe({ evaluated: false, passed: false, minScore: 40, fixDirective: 'Restore exact product logo' }, 85), false);
+  assert.equal(shouldRetryKeyframe({ evaluated: true, passed: false, minScore: 72, fixDirective: 'Restore exact product logo' }, 85), true);
+  assert.equal(shouldRetryKeyframe({ evaluated: true, passed: true, minScore: 92, fixDirective: '' }, 85), false);
+});
+
+test('Vision QC: key giả + phản hồi điểm cao được chấm thật và tự duyệt', async () => {
+  const sampleImg = path.join(process.cwd(), 'assets/products/sample-product/binh-thuy-tinh-giu-nhiet.png');
+  let called = 0;
+  const report = await evaluateKeyframeWithVision({
+    generatedImgAbs: sampleImg,
+    productImgAbs: sampleImg,
+    isProductOnly: true,
+    apiKey: 'fake-test-key',
+    generateJsonFn: async () => {
+      called++;
+      return {
+        productFidelity: 96,
+        faceAndOutfitMatch: 95,
+        backgroundAndPropsMatch: 94,
+        handAnatomy: 97,
+        issues: [],
+        fixDirective: ''
+      };
+    }
+  });
+  assert.equal(called, 1);
+  assert.equal(report.evaluated, true);
+  assert.equal(report.passed, true);
+  const scene = { qcStatus: 'pending' };
+  applyVisionQcReport(scene, report, true);
+  assert.equal(scene.qcStatus, 'approved');
+});
+
+test('Vision QC: thiếu ảnh tham chiếu hoặc API lỗi thì CHƯA CHẤM, không có điểm', async () => {
+  const sampleImg = path.join(process.cwd(), 'assets/products/sample-product/binh-thuy-tinh-giu-nhiet.png');
+  const missingRef = await evaluateKeyframeWithVision({ generatedImgAbs: sampleImg, apiKey: 'fake-test-key', isProductOnly: true });
+  assert.equal(missingRef.source, 'chua-cham');
+  assert.equal(missingRef.evaluated, false);
+  assert.equal(missingRef.passed, false);
+  assert.equal(missingRef.scores, null);
+  assert.match(missingRef.note, /thiếu ảnh tham chiếu sản phẩm/);
+
+  const apiFailure = await evaluateKeyframeWithVision({
+    generatedImgAbs: sampleImg,
+    productImgAbs: sampleImg,
+    isProductOnly: true,
+    apiKey: 'fake-test-key',
+    generateJsonFn: async () => { throw new Error('test failure'); }
+  });
+  assert.equal(apiFailure.source, 'chua-cham');
+  assert.equal(apiFailure.evaluated, false);
+  assert.equal(apiFailure.passed, false);
+  assert.equal(apiFailure.minScore, null);
+  assert.equal(apiFailure.scores, null);
+  assert.match(apiFailure.note, /CHƯA CHẤM: lỗi khi gọi Vision QC/);
 });
 
 test('Pre-flight cảnh báo lệch thời lượng khi chọn Veo (8s) nhưng cảnh đặt 5s', () => {
@@ -253,7 +317,8 @@ test('Vision QC: apiKey rỗng truyền rõ → không gọi mạng (không tự
     const sampleImg = path.join(process.cwd(), 'assets/products/sample-product/binh-thuy-tinh-giu-nhiet.png');
     const res = await evaluateKeyframeWithVision({ generatedImgAbs: sampleImg, apiKey: '' });
     assert.equal(called, 0, 'đã gọi fetch dù apiKey rỗng');
-    assert.equal(res.source, 'local-heuristic');
+    assert.equal(res.source, 'chua-cham');
+    assert.equal(res.evaluated, false);
   } finally {
     globalThis.fetch = realFetch;
   }
