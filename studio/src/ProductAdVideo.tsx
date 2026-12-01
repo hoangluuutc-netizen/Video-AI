@@ -12,6 +12,7 @@ import {
   useVideoConfig,
 } from 'remotion';
 import type { ProductAdProps, SceneItem } from './types';
+import { TIKTOK_REELS_9x16_PADDING } from './safeZone';
 
 const FPS = 30;
 
@@ -62,7 +63,9 @@ const SceneView: React.FC<{
         color: '#FFFFFF',
         fontFamily: 'Inter, system-ui, sans-serif',
         justifyContent: 'space-between',
-        padding: isVertical ? '72px 48px' : '48px 72px',
+        padding: isVertical
+          ? `${TIKTOK_REELS_9x16_PADDING.top}px ${TIKTOK_REELS_9x16_PADDING.right}px ${TIKTOK_REELS_9x16_PADDING.bottom}px ${TIKTOK_REELS_9x16_PADDING.left}px`
+          : '48px 72px',
       }}
     >
       {/* Lồng tiếng / Giọng đọc thuyết minh cảnh */}

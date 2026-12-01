@@ -4,7 +4,7 @@
 - **Agent:** Codex
 - **Mã task:** TOIUU-V2-REMOTION — Vòng 2 / P5: Remotion 9:16 dùng vùng an toàn TikTok/Reels (`D:\AI\_DIEU_PHOI\TASK_TOIUU-V2-REMOTION.md`)
 - **Nhánh:** `task/TOIUU-V2-REMOTION`
-- **Trạng thái:** Đã giao Codex. Antigravity hết hạn mức (hồi khoảng 03/12) → mọi việc giao Codex.
+- **Trạng thái:** Claude đã nghiệm thu P5 (đạt): chữ Remotion 9:16 nằm trong vùng an toàn; đã gộp `main`.
 
 ## Chu trình tối ưu — đọc ở đâu
 
@@ -18,8 +18,14 @@
 
 ## Bước tiếp theo
 
-1. Nghiệm thu P5: typecheck + `npm test`; Claude render `TikTok-9x16` trên bản sao dữ liệu và xem khung hình (chữ ngoài dải đáy 480 px / phải 150 px).
-2. Chốt chỉ số Vòng 2, rà soát Vòng 3 (ứng viên trong `docs/toi-uu/VONG_2.md`).
+1. Chốt chỉ số Vòng 2, rà soát Vòng 3 (ứng viên trong `docs/toi-uu/VONG_2.md`).
+
+## P5 Remotion (01/12) — Codex làm, Claude nghiệm thu đạt
+
+- `studio/src/safeZone.ts` giữ padding dọc cố định 120/150/480/60; `ProductAdVideo.tsx` dùng hằng số này riêng cho khung dọc, khung ngang/vuông giữ nguyên.
+- Thêm `scripts/tests/remotion-safe-zone.test.mjs` để đối chiếu bốn cạnh với `scripts/lib/safe-zone.mjs`.
+- Đã chạy: `cd studio && npm.cmd run typecheck` đạt; `npm.cmd test` đạt 186/186. `npm test` bị PowerShell chặn `npm.ps1`, nên chạy cùng script qua `npm.cmd`.
+- Claude render 4 khung (68/248/405/525): chữ trong vùng an toàn. Cảnh 3/4: ảnh nền keyframe có sẵn tràn sát mép (ảnh, không phải chữ) — có từ trước, đưa vào Vòng 3.
 
 ## Lệnh kiểm tra
 
