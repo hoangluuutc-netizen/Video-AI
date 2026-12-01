@@ -466,3 +466,7 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 ## 2026-12-01 — Codex: TOIUU-V2-BOCUC (P2)
 - Cài 4 bố cục 9:16 theo đúng bảng tọa độ đã duyệt; giữ Ken Burns cho nhân vật, ảnh sản phẩm giữ tỷ lệ/căn giữa/không crop. Cập nhật vị trí phụ đề ASS, giới hạn phụ đề 3 dòng và đo khung trong e2e D.
 - Kiểm tra: `npm.cmd test` 183/183; `npx.cmd playwright test -g "D —" --reporter=line` 1/1. Chờ nghiệm thu; không gọi API tính phí, không commit.
+
+## 2026-12-01 — Claude: Vòng 2 chu trình tối ưu — xong
+- P2 làm lại (`b67cdd8`), P4 giá VND trên video (`9679da2`), P5 Remotion vùng an toàn (`dae474f`) — Codex cài đặt, Claude thiết kế + nghiệm thu bằng khung hình dựng thật.
+- Kiểm định cuối: unit 186/186, e2e 17/17, validate + smoke đạt, typecheck đạt, dữ liệu thật không đổi. Chỉ số: `docs/toi-uu/CHI_SO.md`.

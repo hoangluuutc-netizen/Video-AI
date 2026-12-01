@@ -2,9 +2,9 @@
 
 - **Ngày:** 2026-12-01
 - **Agent:** Codex
-- **Mã task:** TOIUU-V2-REMOTION — Vòng 2 / P5: Remotion 9:16 dùng vùng an toàn TikTok/Reels (`D:\AI\_DIEU_PHOI\TASK_TOIUU-V2-REMOTION.md`)
-- **Nhánh:** `task/TOIUU-V2-REMOTION`
-- **Trạng thái:** Claude đã nghiệm thu P5 (đạt): chữ Remotion 9:16 nằm trong vùng an toàn; đã gộp `main`.
+- **Mã task:** TOIUU-V3-NEN — Vòng 3 / P6: Remotion không đưa ảnh/clip AI chưa duyệt lên nền rõ nét (`D:\AI\_DIEU_PHOI\TASK_TOIUU-V3-NEN.md`)
+- **Nhánh:** `task/TOIUU-V3-NEN`
+- **Trạng thái:** Đã giao Codex (01/12). P5 đã gộp `dae474f`; Vòng 2 đóng.
 
 ## Chu trình tối ưu — đọc ở đâu
 
@@ -18,7 +18,7 @@
 
 ## Bước tiếp theo
 
-1. Chốt chỉ số Vòng 2, rà soát Vòng 3 (ứng viên trong `docs/toi-uu/VONG_2.md`).
+1. Codex làm P6 theo TASK; Claude nghiệm thu bằng render khung hình. Sau đó P7 (giá trong chữ chiến dịch cũ) — `docs/toi-uu/VONG_3.md`.
 
 ## P5 Remotion (01/12) — Codex làm, Claude nghiệm thu đạt
 

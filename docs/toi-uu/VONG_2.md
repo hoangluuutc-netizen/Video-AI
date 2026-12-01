@@ -32,3 +32,8 @@
 ## Thứ tự
 
 P4 (Codex) → P5 (Codex; Antigravity hết hạn mức tới ~03/12). Chạy **lần lượt**, không song song: cả hai đều tốn CPU (e2e, render Remotion), chạy cùng lúc có thể làm test chập chờn (luật 1c: chưa chắc an toàn thì không chạy song song).
+
+## Kết quả (đóng vòng)
+
+- P2 → `b67cdd8` · P4 → `9679da2` · P5 → `dae474f` (đều gộp + đẩy `main`).
+- Phát hiện khi xem khung hình Remotion, chuyển Vòng 3: (a) cảnh 2 nền là video mẫu có **sản phẩm khác** hiện rõ (bản FFmpeg làm mờ, Remotion không); (b) cảnh 3/4 nền keyframe ghép sẵn nhân vật + sản phẩm, rồi lại chồng thẻ sản phẩm lên → sản phẩm hiện 2 lần; (c) CTA chiến dịch cũ vẫn "Chỉ 849000 hôm nay" (chữ lưu trong dữ liệu chiến dịch trước P4).

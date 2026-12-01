@@ -71,3 +71,15 @@
 | Chi phí ước tính / video (cấu hình hiện tại, USD) | 0 |
 
 > P2 (vùng an toàn) **chưa gộp** nên chữ trên video 9:16 vẫn ở vị trí cũ (bị giao diện TikTok che). Chuyển sang Vòng 2 với bố cục do Claude thiết kế cố định.
+
+## Vòng 2 (01/12/2026, commit `dae474f`)
+
+| Chỉ số | Vòng 1 | Vòng 2 |
+|---|---|---|
+| Unit test (`npm test`) | 178/178 | 186/186 |
+| e2e (`npm run test:e2e`) | 17/17 · 59 giây | 17/17 · ~102 giây (xem D2-4) |
+| Đầu ra 9:16 có chữ ngoài vùng an toàn TikTok/Reels | 2 (FFmpeg, Remotion) | **0** |
+| Chỗ đưa giá thô (chưa định dạng VND) lên video | 3 | **0** |
+| Gọi API tính phí khi chạy test | 0 | 0 |
+| Tĩnh: tệp / dòng `scripts/` | 52 / 10181 | 54 / 10337 (+`safe-zone.mjs`, `vnd.mjs`) |
+| Tĩnh: tệp unit / số test() | 31 / 175 | 34 / 183 |
