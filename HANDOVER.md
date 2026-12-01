@@ -1,10 +1,10 @@
 # HANDOVER — Tạo video AI
 
 - **Ngày:** 2026-12-01
-- **Agent:** Claude (không có thợ đang ghi)
-- **Mã task:** — (Vòng 4 đóng; Vòng 5 chờ chủ dự án duyệt)
-- **Nhánh:** `main`
-- **Trạng thái:** Vòng 1–4 đã gộp + đẩy (mới nhất P9 `e94c221`).
+- **Agent:** Codex (đang ghi — Claude không ghi vào dự án tới khi có kết quả)
+- **Mã task:** TOIUU-V5-FOOTAGE (Vòng 5, chủ dự án duyệt 01/12) — TASK: `D:/AI/_DIEU_PHOI/TASK_TOIUU-V5-FOOTAGE.md`
+- **Nhánh:** `task/TOIUU-V5-FOOTAGE` (từ `main` `d1f3441`)
+- **Trạng thái:** Vòng 1–4 đã gộp + đẩy. Vòng 5 (P10 footage quay thật rõ nét) đang giao Codex.
 
 ## Chu trình tối ưu — đọc ở đâu
 
@@ -18,7 +18,7 @@
 
 ## Bước tiếp theo
 
-1. Chờ chủ dự án quyết "footage quay thật rõ nét" (Vòng 5) — `docs/toi-uu/VONG_4.md`, sổ D4-3.
+1. P10: gắn clip tự quay với sản phẩm trên Dashboard → FFmpeg + Remotion dùng clip rõ nét toàn khung (Codex làm, Claude nghiệm thu).
 
 ## P5 Remotion (01/12) — Codex làm, Claude nghiệm thu đạt
 
