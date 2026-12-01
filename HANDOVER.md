@@ -2,9 +2,9 @@
 
 - **Ngày:** 2026-12-01
 - **Agent:** Codex
-- **Mã task:** TOIUU-V4-ANHSP — Vòng 4 / P8: một nguồn chọn ảnh sản phẩm + cảnh báo chưa tách nền (`D:/AI/_DIEU_PHOI/TASK_TOIUU-V4-ANHSP.md`)
-- **Nhánh:** `task/TOIUU-V4-ANHSP`
-- **Trạng thái:** Đã giao Codex (01/12). Vòng 3 đóng (P6 `0e1c8d6`, P7 `e1b477d`).
+- **Mã task:** TOIUU-V4-PNG — Vòng 4 / P9: tải PNG trong suốt tự nhận là ảnh tách nền (`D:/AI/_DIEU_PHOI/TASK_TOIUU-V4-PNG.md`)
+- **Nhánh:** `task/TOIUU-V4-PNG`
+- **Trạng thái:** Đã giao Codex (01/12). P8 đã gộp `9829867`.
 
 ## Chu trình tối ưu — đọc ở đâu
 
@@ -18,7 +18,7 @@
 
 ## Bước tiếp theo
 
-1. Codex làm P8; Claude nghiệm thu. Tiếp: P9 (PNG trong suốt tự nhận). Chờ chủ dự án quyết "footage quay thật rõ nét" — `docs/toi-uu/VONG_4.md`.
+1. Codex làm P9; Claude nghiệm thu bằng gửi ảnh thử lên máy chủ bản sao. Chờ chủ dự án quyết "footage quay thật rõ nét" — `docs/toi-uu/VONG_4.md`.
 
 ## P5 Remotion (01/12) — Codex làm, Claude nghiệm thu đạt
 
