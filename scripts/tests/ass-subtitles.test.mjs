@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { generateAssSubtitles, generateSceneAss, chunkWords, buildSrtFromWords } from '../lib/ass-subtitles.mjs';
+import { TIKTOK_REELS_9x16 } from '../lib/safe-zone.mjs';
 
 const countDialogue = (s) => (s.match(/^Dialogue:/gm) || []).length;
 const tmpFile = (name) => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ass-')), name);
@@ -53,6 +54,19 @@ test('generateSceneAss dùng thời gian tương đối theo cảnh', () => {
   const text = fs.readFileSync(out, 'utf8');
   assert.equal(countDialogue(text), 4);
   assert.match(text, /Dialogue: 0,0:00:00\.10/);
+});
+
+test('hai style ASS lấy MarginL/R/V từ hồ sơ vùng an toàn 9:16', () => {
+  const out = tmpFile('safe-margins.ass');
+  generateAssSubtitles(scenes, out, { width: 1080, height: 1920 });
+  const styles = fs.readFileSync(out, 'utf8').split(/\r?\n/).filter((line) => /^Style: TikTok(?:Highlight|Word),/.test(line));
+  assert.equal(styles.length, 2);
+  for (const line of styles) {
+    const columns = line.split(',');
+    assert.ok(Number(columns[19]) >= TIKTOK_REELS_9x16.left, `${line} MarginL`);
+    assert.ok(Number(columns[20]) >= TIKTOK_REELS_9x16.right, `${line} MarginR`);
+    assert.ok(Number(columns[21]) >= TIKTOK_REELS_9x16.bottom, `${line} MarginV`);
+  }
 });
 
 test('chunkWords tách cụm tối đa 3 từ và ngắt sau dấu câu', () => {

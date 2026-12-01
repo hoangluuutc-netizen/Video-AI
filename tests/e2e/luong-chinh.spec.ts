@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { test, expect } from './fixture';
 import { normalizeViForTts } from '../../scripts/lib/vi-text-normalize.mjs';
 import { putCachedVoice, voiceCacheKey } from '../../scripts/lib/voice-cache.mjs';
+import { TIKTOK_REELS_9x16, getVerticalTextOverlayRects } from '../../scripts/lib/safe-zone.mjs';
 
 const dataRoot = path.resolve(process.env.E2E_DATA_ROOT || path.join(process.cwd(), '.e2e-tmp', 'data'));
 
@@ -171,6 +172,43 @@ test('D — @cham Tạo giọng và dựng MP4 không cắt lời trên bản sa
   await expect(page.getByTestId('pipe-status-4')).toHaveText('Done', { timeout: 120000 });
   const mp4Path = path.join(dataRoot, 'campaigns', id, 'out', 'ffmpeg-9x16.mp4');
   expect(fs.existsSync(mp4Path)).toBe(true);
+
+  const streams = JSON.parse(execFileSync('ffprobe', [
+    '-v', 'error', '-show_entries', 'stream=codec_type,width,height', '-of', 'json', mp4Path
+  ], { encoding: 'utf8' })).streams;
+  const videoStream = streams.find((stream: { codec_type: string }) => stream.codec_type === 'video');
+  expect(videoStream).toMatchObject({ width: TIKTOK_REELS_9x16.width, height: TIKTOK_REELS_9x16.height });
+  expect(streams.some((stream: { codec_type: string }) => stream.codec_type === 'audio')).toBe(true);
+
+  // Trích một khung có phụ đề của video dựng trên bản sao và kiểm tra không còn dải hộp phụ đề dưới vạch an toàn.
+  const overlayRects = getVerticalTextOverlayRects();
+  const cropTop = overlayRects.subtitle.y;
+  const cropHeight = TIKTOK_REELS_9x16.height - cropTop;
+  const rgb = execFileSync('ffmpeg', [
+    '-hide_banner', '-loglevel', 'error', '-ss', '0.5', '-i', mp4Path,
+    '-vf', `crop=${TIKTOK_REELS_9x16.width}:${cropHeight}:0:${cropTop},format=rgb24`,
+    '-frames:v', '1', '-f', 'rawvideo', 'pipe:1'
+  ], { maxBuffer: TIKTOK_REELS_9x16.width * cropHeight * 3 + 1024 });
+  const darkPixelsInRow = (absoluteY: number) => {
+    const localY = absoluteY - cropTop;
+    let count = 0;
+    for (let x = TIKTOK_REELS_9x16.left; x < TIKTOK_REELS_9x16.width - TIKTOK_REELS_9x16.right; x++) {
+      const offset = (localY * TIKTOK_REELS_9x16.width + x) * 3;
+      if (rgb[offset] <= 72 && rgb[offset + 1] <= 72 && rgb[offset + 2] <= 72) count++;
+    }
+    return count;
+  };
+  // Đo trong dải trống giữa thanh nhấn và chữ phụ đề; hàng +99 đi xuyên chữ trắng nên làm phép đếm tối hụt giả.
+  expect(darkPixelsInRow(overlayRects.subtitle.y + 15)).toBeGreaterThan(700); // khung phụ đề đã burn-in ở vị trí mới
+  let darkRowsBelowSafeBottom = 0;
+  let longestDarkRun = 0;
+  for (let y = TIKTOK_REELS_9x16.height - TIKTOK_REELS_9x16.bottom + 1; y < TIKTOK_REELS_9x16.height; y++) {
+    if (darkPixelsInRow(y) > 700) {
+      darkRowsBelowSafeBottom++;
+      longestDarkRun = Math.max(longestDarkRun, darkRowsBelowSafeBottom);
+    } else darkRowsBelowSafeBottom = 0;
+  }
+  expect(longestDarkRun).toBeLessThan(10);
 
   const duration = Number(execFileSync('ffprobe', [
     '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', mp4Path

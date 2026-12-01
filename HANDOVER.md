@@ -1,9 +1,9 @@
 # HANDOVER — Tạo video AI
 
 - **Ngày:** 2026-12-01
-- **Agent:** Claude
-- **Mã task:** Chu trình tối ưu 5 vòng — Vòng 1 **XONG**, chuẩn bị Vòng 2
-- **Trạng thái:** `main` sạch, đã đẩy GitHub. Antigravity hết hạn mức (429, hồi sau ~53 giờ tính từ 01/12 09:42) → mọi việc tạm giao Codex.
+- **Agent:** Codex
+- **Mã task:** TOIUU-V2-BOCUC — Vòng 2 / P2: cài đặt 4 bố cục 9:16 do Claude thiết kế (`D:/AI/_DIEU_PHOI/TASK_TOIUU-V2-BOCUC.md`)
+- **Trạng thái:** Đã giao Codex trên nhánh `task/TOIUU-V2-BOCUC` (từ `main` + mã P2 Vòng 1 lấy từ `task/TOIUU-V1-SAFEZONE`).
 
 ## Chu trình tối ưu — đọc ở đâu
 

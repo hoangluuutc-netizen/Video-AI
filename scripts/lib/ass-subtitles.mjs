@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { TIKTOK_REELS_9x16 } from './safe-zone.mjs';
 
 function fmtAssTime(sec) {
   const totalCs = Math.max(0, Math.round(sec * 100));
@@ -42,8 +43,8 @@ function assHeader(width, height) {
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    'Style: TikTokHighlight,Segoe UI,54,&H00FFFFFF,&H0000D4FF,&H00111111,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,56,56,145,1',
-    'Style: TikTokWord,Segoe UI,64,&H00FFFFFF,&H0000D4FF,&H00111111,&H96000000,-1,0,0,0,100,100,0,0,1,5,2,2,70,70,360,1',
+    `Style: TikTokHighlight,Segoe UI,54,&H00FFFFFF,&H0000D4FF,&H00111111,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,${TIKTOK_REELS_9x16.left},${TIKTOK_REELS_9x16.right},${TIKTOK_REELS_9x16.bottom},1`,
+    `Style: TikTokWord,Segoe UI,64,&H00FFFFFF,&H0000D4FF,&H00111111,&H96000000,-1,0,0,0,100,100,0,0,1,5,2,2,${TIKTOK_REELS_9x16.left},${TIKTOK_REELS_9x16.right},${TIKTOK_REELS_9x16.bottom},1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text'

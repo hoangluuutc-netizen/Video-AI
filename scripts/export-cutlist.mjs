@@ -8,6 +8,7 @@ import { generateCampaignVoiceover } from './generate-voiceover.mjs';
 import { detectVideoEncoder, execFfmpegAsync, runWithConcurrency, hasFfmpegFilter } from './lib/ffmpeg-encoder.mjs';
 import { getApprovalState } from './lib/kol-consent.mjs';
 import { generateSceneAss } from './lib/ass-subtitles.mjs';
+import { TIKTOK_REELS_9x16, buildVerticalLayerFilters, computeVerticalLayout, getVerticalTextOverlayRects } from './lib/safe-zone.mjs';
 
 // Sinh ASS theo từng cảnh từ words.json (thời gian tương đối cảnh) để burn-in trong lượt encode của cảnh đó
 function ensureSceneAssFiles(campaign, campaignDir) {
@@ -50,6 +51,7 @@ function loadAiCfgSafe() {
 
 // Lớp phủ chung cho mọi nhánh dựng: phụ đề ASS theo cảnh (nếu bật) + dấu "BẢN NHÁP" (nếu KOL chưa duyệt)
 function buildSceneOverlays(scene, idx, ctx, tmpDir, fontEsc) {
+  const profile = TIKTOK_REELS_9x16;
   let assFilter = '';
   const sceneAss = path.join(ctx.campaignDir, 'media', 'audio', `scene-${scene.id}.ass`);
   if (ctx.burnAss && fs.existsSync(sceneAss)) {
@@ -61,8 +63,8 @@ function buildSceneOverlays(scene, idx, ctx, tmpDir, fontEsc) {
     fs.writeFileSync(draftFile, ctx.draftText, 'utf8');
     draftFilter =
       `,drawtext=fontfile='${fontEsc}':textfile='${escFilterPath(draftFile)}':expansion=none` +
-      // Đặt ở vùng nền trống dưới phụ đề để không che sản phẩm / nhân vật
-      `:fontcolor=white:fontsize=38:box=1:boxcolor=#B91C1C@0.78:boxborderw=18:x=(w-text_w)/2:y=h-text_h-150`;
+      // Giữ cả chữ và viền hộp trong lề an toàn dưới cùng.
+      `:fontcolor=white:fontsize=38:box=1:boxcolor=#B91C1C@0.78:boxborderw=18:x=(w-text_w)/2:y=h-text_h-${profile.bottom + 18}`;
   }
   return { assFilter, draftFilter };
 }
@@ -116,44 +118,20 @@ function toFfmpegFontPath() {
   return '';
 }
 
-function hasAlphaChannel(imgPath) {
-  try {
-    const out = execFileSync(
-      'ffprobe',
-      ['-v', 'quiet', '-select_streams', 'v:0', '-show_entries', 'stream=pix_fmt', '-of', 'csv=p=0', imgPath],
-      { encoding: 'utf8' }
-    ).trim();
-    return /^(rgba|bgra|argb|abgr|yuva|pal8|ya)/i.test(out);
-  } catch {
-    return false;
+function getImageDimensions(imgPath) {
+  const output = execFileSync('ffprobe', [
+    '-v', 'quiet', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
+    '-of', 'csv=s=x:p=0', imgPath
+  ], { encoding: 'utf8' }).trim();
+  const [width, height] = output.split('x').map(Number);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    throw new Error(`Không đọc được kích thước ảnh: ${path.basename(imgPath)}`);
   }
-}
-
-function prepareCleanProductImage(productImgAbs, tmpDir) {
-  if (!productImgAbs || !fs.existsSync(productImgAbs)) return '';
-  // Nếu ảnh PNG đã có nền trong suốt sẵn thì giữ nguyên để không làm lủng chi tiết sản phẩm màu trắng/xám
-  if (path.extname(productImgAbs).toLowerCase() === '.png' && hasAlphaChannel(productImgAbs)) {
-    return productImgAbs;
-  }
-  const cleanOut = path.join(tmpDir, 'product-nobg.png');
-  try {
-    // Tách nền trắng tinh (0xFFFFFF) quanh sản phẩm để sản phẩm nổi 3D trực tiếp lên nền Bokeh Cinema
-    execFileSync('ffmpeg', [
-      '-y', '-v', 'error',
-      '-i', productImgAbs,
-      '-vf', 'format=rgba,colorkey=0xFFFFFF:0.06:0.03',
-      '-frames:v', '1',
-      cleanOut
-    ]);
-    if (fs.existsSync(cleanOut)) return cleanOut;
-  } catch {
-    // Fallback giữ ảnh gốc
-  }
-  return productImgAbs;
+  return { width, height };
 }
 
 export async function renderSceneSegmentAsync(scene, idx, ctx, tmpDir) {
-  const { campaignDir, catalog, productImgAbs, cleanProdAbs, charImgAbs, replaceSampleWithOwnAssets, product } = ctx;
+  const { campaignDir, catalog, productImgAbs, charImgAbs, replaceSampleWithOwnAssets, product } = ctx;
   const enc = ctx.encoder || detectVideoEncoder();
   const dur = Math.max(1, Number(scene.durationSec || 4));
   const segOut = path.join(tmpDir, `seg-${String(idx).padStart(2, '0')}.mp4`);
@@ -218,6 +196,24 @@ export async function renderSceneSegmentAsync(scene, idx, ctx, tmpDir) {
   // CHẾ ĐỘ STUDIO PRO LOCAL:
   // - Nền Bokeh rút gọn (scale 270x480 -> boxblur=10:3 -> scale 1080x1920) tăng tốc >= 2x mà vẫn giữ SSIM >= 0.95
   const sceneLayoutIdx = idx % 4;
+  const layoutId = scene.type === 'real-product-closeup' ? 2
+    : scene.type === 'offer-cta' ? 3
+    : sceneLayoutIdx;
+  // Keep the original product pixels; sizing and placement are the only permitted changes.
+  const prodSrc = productImgAbs;
+  const prodDimensions = charImgAbs && prodSrc && charImgAbs !== prodSrc ? getImageDimensions(prodSrc) : null;
+  const charDimensions = prodDimensions ? getImageDimensions(charImgAbs) : null;
+  const verticalLayout = charImgAbs && prodSrc && charImgAbs !== prodSrc
+    ? computeVerticalLayout({
+      layoutId,
+      prodW: prodDimensions.width,
+      prodH: prodDimensions.height,
+      charW: charDimensions.width,
+      charH: charDimensions.height,
+      profile: TIKTOK_REELS_9x16
+    })
+    : null;
+  const textRects = verticalLayout || getVerticalTextOverlayRects(TIKTOK_REELS_9x16);
   const bgPalette = ['0x0F172A', '0x111827', '0x1E293B', '0x1E1B4B'];
   const bgHex = scene.type === 'offer-cta' ? '0x1E1B4B' : bgPalette[sceneLayoutIdx];
   const museStyle = inferMuseStyle(scene, ctx.campaignStyleId || 'tvc-studio-luxury');
@@ -253,22 +249,20 @@ export async function renderSceneSegmentAsync(scene, idx, ctx, tmpDir) {
   else topBadgeText = `FLASH SALE CHỈ ${product.salePrice || product.price} • ĐẶT NGAY`;
 
   const topFile = path.join(tmpDir, `top-${idx}.txt`);
-  fs.writeFileSync(topFile, topBadgeText, 'utf8');
+  fs.writeFileSync(topFile, wrapVietnameseText(topBadgeText, 30), 'utf8');
   const topFileEsc = topFile.replace(/\\/g, '/').replace(/:/g, '\\:');
 
   const topGraphics = fontEsc
-    ? `,drawbox=x=80:y=96:w=920:h=86:color=#FF5A1F@0.94:t=fill` +
-      `,drawtext=fontfile='${fontEsc}':textfile='${topFileEsc}':expansion=none:fontcolor=white:fontsize=34:x=(w-text_w)/2:y=122`
+    ? `,drawbox=x=${textRects.hook.x}:y=${textRects.hook.y}:w=${textRects.hook.width}:h=${textRects.hook.height}:color=#FF5A1F@0.94:t=fill` +
+      `,drawtext=fontfile='${fontEsc}':textfile='${topFileEsc}':expansion=none:fontcolor=white:fontsize=34:x=(w-text_w)/2:y=${textRects.hook.y}+(${textRects.hook.height}-text_h)/2`
     : '';
   const boxSubtitleGraphics = fontEsc
-    ? `,drawbox=x=56:y=1500:w=968:h=245:color=#09090B@0.82:t=fill` +
-      `,drawbox=x=56:y=1500:w=968:h=6:color=#FF5A1F@0.95:t=fill` +
-      `,drawtext=fontfile='${fontEsc}':textfile='${subFileEsc}':expansion=none:fontcolor=white:fontsize=34:line_spacing=10:x=(w-text_w)/2:y=1532`
+    ? `,drawbox=x=${textRects.subtitle.x}:y=${textRects.subtitle.y}:w=${textRects.subtitle.width}:h=${textRects.subtitle.height}:color=#09090B@0.82:t=fill` +
+      `,drawbox=x=${textRects.subtitleRule.x}:y=${textRects.subtitleRule.y}:w=${textRects.subtitleRule.width}:h=${textRects.subtitleRule.height}:color=#FF5A1F@0.95:t=fill` +
+      `,drawtext=fontfile='${fontEsc}':textfile='${subFileEsc}':expansion=none:fontcolor=white:fontsize=34:line_spacing=10:x=(w-text_w)/2:y=${textRects.subtitleText.y}`
     : '';
   // Phụ đề "từ đang đọc" (ASS) thay cho khung phụ đề cả câu; Live LUT đã áp riêng vào phông nền [bg0] để bảo vệ 100% màu gốc [prod]
   const overlayGraphics = topGraphics + (assFilter || boxSubtitleGraphics) + draftFilter;
-
-  const prodSrc = cleanProdAbs || productImgAbs;
 
   if (charImgAbs && prodSrc && charImgAbs !== prodSrc) {
     args.push('-loop', '1', '-t', String(dur), '-i', charImgAbs);
@@ -276,40 +270,20 @@ export async function renderSceneSegmentAsync(scene, idx, ctx, tmpDir) {
     if (hasVoiceover) args.push('-i', audioAbs);
     else args.push('-f', 'lavfi', '-i', `anullsrc=r=48000:cl=stereo:d=${dur}`);
 
+    const { product: prodRect, character: charRect } = verticalLayout;
+    const { productFilter, characterFilter } = buildVerticalLayerFilters({
+      product: prodRect,
+      character: charRect,
+      layoutIndex: layoutId,
+      totalFrames,
+      fps
+    });
     let filterComplex = '';
-    if (scene.type === 'real-product-closeup' || sceneLayoutIdx === 2) {
-      // Cảnh 3: Cận cảnh Sản phẩm thật nổi bật ở trung tâm + chuyển động nổi 3D + Nhân vật góc trên
-      filterComplex =
-        `[2:v]format=rgba,scale=820:1040:force_original_aspect_ratio=decrease[prod];` +
-        `[1:v]crop=iw*0.86:ih*0.72:iw*0.07:ih*0.04,scale=420:460:force_original_aspect_ratio=increase,crop=420:460,` +
-        `zoompan=z='min(zoom+0.0006,1.07)':d=${totalFrames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=380x420:fps=${fps}[char];` +
-        `${bgFilterPrefix}[prod]overlay=(W-w)/2:'430+14*sin(2*PI*t/2.8)'[tmp];` +
-        `[tmp][char]overlay=W-w-44:210${overlayGraphics},setsar=1,fps=${fps}[v]`;
-    } else if (scene.type === 'offer-cta' || sceneLayoutIdx === 3) {
-      // Cảnh 4: Sản phẩm thật to rõ phía trên + Nhân vật thật phía dưới + Thẻ Flash Sale
-      filterComplex =
-        `[2:v]format=rgba,scale=760:860:force_original_aspect_ratio=decrease[prod];` +
-        `[1:v]crop=iw*0.86:ih*0.72:iw*0.07:ih*0.04,scale=720:640:force_original_aspect_ratio=increase,crop=720:640,` +
-        `zoompan=z='min(zoom+0.0005,1.06)':d=${totalFrames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=680x580:fps=${fps}[char];` +
-        `${bgFilterPrefix}[char]overlay=(W-w)/2:890[tmp];` +
-        `[tmp][prod]overlay=(W-w)/2:'210+12*sin(2*PI*t/2.6)'${overlayGraphics},setsar=1,fps=${fps}[v]`;
-    } else if (sceneLayoutIdx === 1) {
-      // Cảnh 2: Nhân vật bên trái (Ken Burns) + Sản phẩm nổi 3D lớn bên phải
-      filterComplex =
-        `[1:v]crop=iw*0.86:ih*0.72:iw*0.07:ih*0.04,scale=640:820:force_original_aspect_ratio=increase,crop=640:820,` +
-        `zoompan=z='min(zoom+0.0007,1.09)':d=${totalFrames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=560x760:fps=${fps}[char];` +
-        `[2:v]format=rgba,scale=620:880:force_original_aspect_ratio=decrease[prod];` +
-        `${bgFilterPrefix}[char]overlay=48:260[tmp];` +
-        `[tmp][prod]overlay=W-w-40:'560+14*sin(2*PI*t/2.8)'${overlayGraphics},setsar=1,fps=${fps}[v]`;
-    } else {
-      // Cảnh 1 (Hook): Nhân vật lớn sắc nét phía trên + Sản phẩm nổi 3D ở trung tâm dưới
-      filterComplex =
-        `[1:v]crop=iw*0.86:ih*0.72:iw*0.07:ih*0.04,scale=840:780:force_original_aspect_ratio=increase,crop=840:780,` +
-        `zoompan=z='min(zoom+0.0007,1.08)':d=${totalFrames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=780x720:fps=${fps}[char];` +
-        `[2:v]format=rgba,scale=640:760:force_original_aspect_ratio=decrease[prod];` +
-        `${bgFilterPrefix}[char]overlay=(W-w)/2:215[tmp];` +
-        `[tmp][prod]overlay=(W-w)/2:'760+14*sin(2*PI*t/2.5)'${overlayGraphics},setsar=1,fps=${fps}[v]`;
-    }
+    filterComplex =
+      `[2:v]${productFilter}[prod];` +
+      `[1:v]${characterFilter}[char];` +
+      `${bgFilterPrefix}[char]overlay=${charRect.x}:${charRect.y}[tmp];` +
+      `[tmp][prod]overlay=${prodRect.x}:'${prodRect.y}+${prodRect.motionY}*sin(2*PI*t/2.8)'${overlayGraphics},setsar=1,fps=${fps}[v]`;
 
     args.push('-filter_complex', filterComplex, '-map', '[v]', '-map', '3:a:0');
   } else if (prodSrc || charImgAbs) {
@@ -634,7 +608,6 @@ async function main() {
     const tmpDir = path.join(outDir, '_segments');
     fs.mkdirSync(tmpDir, { recursive: true });
 
-    const cleanProdAbs = prepareCleanProductImage(productImgAbs, tmpDir);
 
     const encoder = detectVideoEncoder();
     console.log(`[FFmpeg Encoder] Dùng ${encoder.name}`);
@@ -666,7 +639,6 @@ async function main() {
       campaignDir: dir,
       catalog,
       productImgAbs,
-      cleanProdAbs,
       charImgAbs,
       replaceSampleWithOwnAssets,
       campaignStyleId: campaign.museStyle || 'tvc-studio-luxury',
