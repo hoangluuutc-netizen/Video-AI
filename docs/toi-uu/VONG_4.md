@@ -5,7 +5,7 @@
 ### P8 — Một nguồn chọn "ảnh sản phẩm hiển thị" + cảnh báo ảnh chưa tách nền — LOGIC · Codex
 - **Bằng chứng:** ba nơi chọn ảnh SP theo ba thứ tự khóa khác nhau:
   - FFmpeg `scripts/export-cutlist.mjs:569`: `transparent → cutout → bất kỳ`.
-  - Remotion `scripts/sync-studio.mjs:39`: `cutoutPng → front` — khóa `cutoutPng` **không nơi nào ghi**, nên `sample-product` (có `cutout`) lên Remotion bằng ảnh `front` còn FFmpeg dùng `cutout` → hai video cùng chiến dịch hiện **hai ảnh SP khác nhau**.
+  - Remotion `scripts/sync-studio.mjs:39`: `cutoutPng → front` — khóa `cutoutPng` **không nơi nào ghi**. Lỗi **tiềm ẩn**: hễ sản phẩm có ảnh `cutout`/`transparent` thật thì FFmpeg dùng ảnh tách nền còn Remotion dùng `front` → hai video cùng chiến dịch hiện hai ảnh SP khác nhau. (Nghiệm thu: `sample-product` khai báo `cutout.png` nhưng tệp không tồn tại, nên hiện tại cả hai đều dùng `front`.)
   - Dashboard `dashboard/app.js:3085`: `transparent → front`.
   - Tải ảnh lên luôn ghi khóa `front` (`dashboard/app.js:2888`) → chủ dự án không có cách thêm ảnh tách nền, và không được báo vì sao video hiện SP dạng thẻ chữ nhật (ảnh vòi sen là JPG nền carton).
 - **Hướng sửa:** `scripts/lib/product-image.mjs` chọn ảnh theo **một** thứ tự (`transparent → cutout → cutoutPng → front → còn lại`) dùng chung cho FFmpeg + Remotion; `validate-assets` **cảnh báo** (không chặn) sản phẩm chưa có ảnh tách nền.
@@ -17,3 +17,7 @@
 ## Cần chủ dự án quyết (điểm dừng: đổi cách dựng video)
 
 - **Footage quay thật của bạn lên video rõ nét.** Hiện mọi clip trong `assets/footage/` bị coi là **video mẫu** và bị làm mờ ở cả FFmpeg lẫn Remotion. Chưa có cách đánh dấu "clip này là quay thật sản phẩm X". Đề xuất: Dashboard cho gắn clip với sản phẩm; clip đã gắn dùng **rõ nét toàn khung** (chữ vẫn trong vùng an toàn). Hợp định hướng "ưu tiên quay thật" nhưng đổi bố cục video → cần bạn duyệt.
+
+## Kết quả
+
+- P8 → gộp (xem `SO_QUYET_DINH.md` D4-1). Dữ liệu hiện có: cả 2 SP chọn ảnh **không đổi**; `validate-assets` cảnh báo cả 2 SP chưa có ảnh tách nền.

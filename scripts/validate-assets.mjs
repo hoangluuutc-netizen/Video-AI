@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { validateVoiceProfile } from './lib/kol-consent.mjs';
+import { pickProductDisplayImage } from './lib/product-image.mjs';
 
 const ROOT = process.cwd();
 const VALID_SCENE_TYPES = new Set([
@@ -93,6 +94,10 @@ function main() {
     assertFields(p, ['id', 'name', 'price', 'highlights', 'immutableFeatures'], `products/${dir}`, errors);
     if (!Array.isArray(p.immutableFeatures) || p.immutableFeatures.length === 0) {
       errors.push(`[products/${dir}] "immutableFeatures" phải có ít nhất 1 mô tả khóa chi tiết sản phẩm.`);
+    }
+    const productImage = pickProductDisplayImage(p.referenceImages, ROOT);
+    if (productImage && !productImage.isCutout) {
+      warnings.push(`[assets/products/${p.id}] Chưa có ảnh tách nền (PNG trong suốt, khóa "transparent") — video sẽ hiển thị sản phẩm dạng thẻ ảnh chữ nhật.`);
     }
     productIds.add(p.id);
   }

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { readJson } from './lib/prompt-builder.mjs';
 import { isFootageTrusted, loadCatalog } from './lib/footage.mjs';
 import { formatPriceMentions, formatVnd } from './lib/vnd.mjs';
+import { pickProductDisplayImage } from './lib/product-image.mjs';
 
 const ROOT = process.cwd();
 
@@ -36,7 +37,7 @@ function main() {
   const studioPublic = path.join(ROOT, 'studio', 'public');
   const publicBase = path.posix.join('campaigns', campaign.id);
 
-  const productRef = product.referenceImages?.cutoutPng || product.referenceImages?.front || '';
+  const productRef = pickProductDisplayImage(product.referenceImages, ROOT)?.relPath || '';
   const productImageSrc = copyAssetToStudioPublic(productRef, path.posix.join(publicBase, 'product'), studioPublic);
 
   const catalog = loadCatalog();

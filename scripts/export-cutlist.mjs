@@ -9,6 +9,7 @@ import { detectVideoEncoder, execFfmpegAsync, runWithConcurrency, hasFfmpegFilte
 import { getApprovalState } from './lib/kol-consent.mjs';
 import { generateSceneAss } from './lib/ass-subtitles.mjs';
 import { formatPriceMentions, formatVnd } from './lib/vnd.mjs';
+import { pickProductDisplayImage } from './lib/product-image.mjs';
 import { TIKTOK_REELS_9x16, buildVerticalLayerFilters, computeVerticalLayout, fitVerticalSubtitle, getVerticalTextOverlayRects } from './lib/safe-zone.mjs';
 
 // Sinh ASS theo từng cảnh từ words.json (thời gian tương đối cảnh) để burn-in trong lượt encode của cảnh đó
@@ -566,7 +567,7 @@ async function main() {
   const character = readJson(path.join(ROOT, 'assets', 'characters', campaign.characterId, 'character.json'));
 
   const refImgs = product.referenceImages || {};
-  const productImgAbs = findFirstExisting([refImgs.transparent, refImgs.cutout, ...Object.values(refImgs)]);
+  const productImgAbs = pickProductDisplayImage(refImgs, ROOT)?.absPath || '';
   const charImgAbs = findFirstExisting(Object.values(character.referenceImages || {}));
   const replaceSampleWithOwnAssets = campaign.replaceSampleWithOwnAssets !== false;
 
