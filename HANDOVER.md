@@ -2,9 +2,9 @@
 
 - **Ngày:** 2026-12-01
 - **Agent:** Codex
-- **Mã task:** TOIUU-V3-GIACHU — Vòng 3 / P7: giá trong chữ chiến dịch cũ (hook, CTA, phụ đề) định dạng VND lúc hiển thị (`D:/AI/_DIEU_PHOI/TASK_TOIUU-V3-GIACHU.md`)
-- **Nhánh:** `task/TOIUU-V3-GIACHU`
-- **Trạng thái:** Đã giao Codex (01/12). P6 đã gộp `0e1c8d6`.
+- **Mã task:** TOIUU-V4-ANHSP — Vòng 4 / P8: một nguồn chọn ảnh sản phẩm + cảnh báo chưa tách nền (`D:/AI/_DIEU_PHOI/TASK_TOIUU-V4-ANHSP.md`)
+- **Nhánh:** `task/TOIUU-V4-ANHSP`
+- **Trạng thái:** Đã giao Codex (01/12). Vòng 3 đóng (P6 `0e1c8d6`, P7 `e1b477d`).
 
 ## Chu trình tối ưu — đọc ở đâu
 
@@ -18,7 +18,7 @@
 
 ## Bước tiếp theo
 
-1. Codex làm P7 theo TASK; Claude nghiệm thu bằng dựng FFmpeg + Remotion trên bản sao. Sau đó đóng Vòng 3 — `docs/toi-uu/VONG_3.md`.
+1. Codex làm P8; Claude nghiệm thu. Tiếp: P9 (PNG trong suốt tự nhận). Chờ chủ dự án quyết "footage quay thật rõ nét" — `docs/toi-uu/VONG_4.md`.
 
 ## P5 Remotion (01/12) — Codex làm, Claude nghiệm thu đạt
 
