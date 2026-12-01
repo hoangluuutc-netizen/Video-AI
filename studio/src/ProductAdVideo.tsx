@@ -13,6 +13,11 @@ import {
 } from 'remotion';
 import type { ProductAdProps, SceneItem } from './types';
 import { TIKTOK_REELS_9x16_PADDING } from './safeZone';
+import {
+  backgroundTreatment,
+  UNAPPROVED_BACKGROUND_FILTER,
+  UNAPPROVED_BACKGROUND_SCALE,
+} from './backgroundPolicy';
 
 const FPS = 30;
 
@@ -38,12 +43,15 @@ const SceneView: React.FC<{
   });
 
   const isRealFootage = scene.type === 'real-footage';
+  const isBackgroundBlurred = backgroundTreatment(scene) === 'blurred';
   // Cảnh quay thật: không phóng to tự động để giữ nguyên điểm ảnh gốc.
   const zoom = isRealFootage
     ? 1
     : interpolate(frame, [0, scene.durationSec * fps], [1, 1.05], {
         extrapolateRight: 'clamp',
       });
+  const backgroundScale = zoom * (isBackgroundBlurred ? UNAPPROVED_BACKGROUND_SCALE : 1);
+  const backgroundFilter = isBackgroundBlurred ? UNAPPROVED_BACKGROUND_FILTER : undefined;
 
   const isOffer = scene.type === 'offer-cta';
   const isProductTruth = scene.type === 'real-product-closeup';
@@ -73,12 +81,12 @@ const SceneView: React.FC<{
 
       {/* Background Video (AI Clip) hoặc Keyframe Preview */}
       {resolvedVideoSrc ? (
-        <AbsoluteFill style={{ transform: `scale(${zoom})` }}>
+        <AbsoluteFill style={{ transform: `scale(${backgroundScale})` }}>
           <OffthreadVideo
             src={resolvedVideoSrc}
             startFrom={trimStartFrame}
             endAt={trimEndFrame}
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', filter: backgroundFilter }}
           />
           <AbsoluteFill
             style={{
@@ -88,10 +96,10 @@ const SceneView: React.FC<{
           />
         </AbsoluteFill>
       ) : resolvedKeyframeSrc ? (
-        <AbsoluteFill style={{ transform: `scale(${zoom})` }}>
+        <AbsoluteFill style={{ transform: `scale(${backgroundScale})` }}>
           <Img
             src={resolvedKeyframeSrc}
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', filter: backgroundFilter }}
           />
           <AbsoluteFill
             style={{

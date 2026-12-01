@@ -25,6 +25,7 @@ export interface SceneItem {
   trimStartSec?: number;
   trimEndSec?: number;
   qcStatus?: QcStatus;
+  footageTrusted?: boolean;
   videoSrc?: string;
   words?: WordTiming[];
 }

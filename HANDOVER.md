@@ -18,7 +18,7 @@
 
 ## Bước tiếp theo
 
-1. Codex làm P6 theo TASK; Claude nghiệm thu bằng render khung hình. Sau đó P7 (giá trong chữ chiến dịch cũ) — `docs/toi-uu/VONG_3.md`.
+1. Claude nghiệm thu P6 bằng render khung hình. Sau đó P7 (giá trong chữ chiến dịch cũ) — `docs/toi-uu/VONG_3.md`.
 
 ## P5 Remotion (01/12) — Codex làm, Claude nghiệm thu đạt
 
@@ -26,6 +26,13 @@
 - Thêm `scripts/tests/remotion-safe-zone.test.mjs` để đối chiếu bốn cạnh với `scripts/lib/safe-zone.mjs`.
 - Đã chạy: `cd studio && npm.cmd run typecheck` đạt; `npm.cmd test` đạt 186/186. `npm test` bị PowerShell chặn `npm.ps1`, nên chạy cùng script qua `npm.cmd`.
 - Claude render 4 khung (68/248/405/525): chữ trong vùng an toàn. Cảnh 3/4: ảnh nền keyframe có sẵn tràn sát mép (ảnh, không phải chữ) — có từ trước, đưa vào Vòng 3.
+
+## P6 Remotion nền chưa duyệt (01/12) — Codex làm, chờ Claude nghiệm thu
+
+- Lượt 1: nền chưa duyệt bị làm mờ cho cả video và keyframe; gradient và lớp trước giữ nguyên.
+- Lượt 2: chỉ footage đã tin cậy (productId khớp hoặc chiến dịch đặt `replaceSampleWithOwnAssets: false`) mới sắc nét; footage khác bị làm mờ kể cả QC approved. `sync-studio` chỉ thêm `footageTrusted` cho cảnh `real-footage`.
+- Đã chạy: `cd studio && npm.cmd run typecheck` đạt; `npm.cmd test` đạt 192/192.
+- Không render theo phạm vi Codex; Claude nghiệm thu hình ảnh.
 
 ## Lệnh kiểm tra
 

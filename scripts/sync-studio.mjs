@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readJson } from './lib/prompt-builder.mjs';
-import { loadCatalog } from './lib/footage.mjs';
+import { isFootageTrusted, loadCatalog } from './lib/footage.mjs';
 import { formatVnd } from './lib/vnd.mjs';
 
 const ROOT = process.cwd();
@@ -64,10 +64,12 @@ function main() {
     const keyframeAbs = scene.keyframeSrc ? path.join(campaignDir, scene.keyframeSrc) : '';
     const audioAbs = scene.audioSrc ? path.join(campaignDir, scene.audioSrc) : '';
     let videoAbs = scene.videoSrc ? path.join(campaignDir, scene.videoSrc) : '';
+    let footageTrusted;
     if (scene.type === 'real-footage') {
       const clip = catalog.get(scene.footageId);
       if (clip) videoAbs = path.join(ROOT, clip.filePath);
       else console.warn(`Cảnh "${scene.id}": footageId "${scene.footageId || ''}" chưa có trong catalog — bỏ qua clip.`);
+      footageTrusted = isFootageTrusted(campaign, clip);
     }
     return {
       id: scene.id,
@@ -82,6 +84,7 @@ function main() {
       audioSrc: copyAssetToStudioPublic(audioAbs, path.posix.join(publicBase, 'audio'), studioPublic),
       keyframeSrc: copyAssetToStudioPublic(keyframeAbs, path.posix.join(publicBase, 'keyframes'), studioPublic),
       videoSrc: copyAssetToStudioPublic(videoAbs, path.posix.join(publicBase, 'clips'), studioPublic),
+      ...(scene.type === 'real-footage' ? { footageTrusted } : {}),
       words: wordsByScene.get(scene.id)
     };
   });

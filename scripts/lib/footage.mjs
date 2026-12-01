@@ -5,6 +5,11 @@ export const ROOT = process.cwd();
 export const VERTICAL_FILTER =
   'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30';
 
+export function isFootageTrusted(campaign, clip) {
+  if (campaign?.replaceSampleWithOwnAssets === false) return true;
+  return Boolean(clip?.productId && clip.productId === campaign?.productId);
+}
+
 export function loadCatalog() {
   const p = path.join(ROOT, 'assets', 'footage', 'catalog.json');
   if (!fs.existsSync(p)) return new Map();
