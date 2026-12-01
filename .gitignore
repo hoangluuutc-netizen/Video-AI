@@ -1,0 +1,40 @@
+# Bí mật
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*credentials*
+*secret*
+
+# Môi trường & sinh tự động
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.cache/
+
+# Video, âm thanh, mô hình, công cụ tải về (lớn, không đưa vào git)
+mau/
+dau-vao/
+thanh-pham/
+assets/models/
+assets/music/
+tools/
+bench/
+**/golden/source*
+**/draft/work/
+*.mp4
+*.mov
+*.wav
+*.mp3
+
+# Điều phối thợ
+.dieuphoi/
+
+# Hệ điều hành & trình soạn thảo
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
