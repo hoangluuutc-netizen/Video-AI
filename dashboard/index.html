@@ -40,7 +40,7 @@
           <button id="btn-mode-canvas" class="dual-mode-btn" type="button" onclick="switchAppMode('canvas')">🕸️ Canvas Node</button>
         </div>
         <a class="nav-action nav-action--kol" href="kol-studio.html">🌟 KOL Studio</a>
-        <button class="nav-action nav-action--primary" onclick="runFullAutoPilot()">⚡ Auto-Pilot</button>
+        <button class="nav-action nav-action--primary" data-testid="run-full-pipeline-btn" onclick="runFullAutoPilot()">⚡ Auto-Pilot</button>
       </div>
       <div class="progress-track" aria-hidden="true">
         <div id="job-progress-fill" class="progress-fill"></div>
@@ -563,7 +563,6 @@
         </div>
 
         <div class="btn-row" style="margin-bottom:12px;">
-          <button type="button" id="btn-run-full-pipeline" data-testid="run-full-pipeline-btn" class="btn btn-orange" onclick="runSequentialPipeline()">⚡ Chạy Toàn Bộ Pipeline (1 → 4)</button>
           <button type="button" class="btn btn-outline" onclick="resetPipelineStages()">🔄 Đặt lại trạng thái</button>
         </div>
 
@@ -633,7 +632,6 @@
           <span>BƯỚC 4 / 6 • ĐỐI CHIẾU ẢNH GỐC ↔ KEYFRAME AI &amp; ĐẠO DIỄN TỪNG CẢNH</span>
           <div class="section-tools">
             <button type="button" class="icon-pill-btn" onclick="renderSideBySideCompare()">🔄 Làm mới đối chiếu</button>
-            <button type="button" class="icon-pill-btn" style="background:var(--orange);color:#FFF;border-color:var(--orange);" onclick="runFullRenderStep()">🎬 Dựng lại bản nháp</button>
           </div>
         </div>
 

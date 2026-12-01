@@ -1,10 +1,21 @@
 # HANDOVER — Tạo video AI
 
+## TOIUU-V1-UI — hoàn tất
+
+- Gộp đường chạy toàn pipeline về nút Auto-Pilot; giữ `data-testid="run-full-pipeline-btn"` và bốn nút chạy từng chặng. Bước 4 còn một nút dựng bản nháp có kiểm tra conflict.
+- Dashboard mở ở Bước 2 khi server có cấu hình AI đã lưu; lần đầu vẫn mở ở Bước 1.
+- Đã xóa sáu hàm không có nơi gọi và helper chỉ phục vụ chúng; bỏ wrapper tuần tự cũ. Giữ `runFullRenderStep` vì Canvas Node còn gọi hàm này.
+- Số nút hiện theo bước: 15 / 46 / 11 / 50 / 8 / 20 → 15 / 46 / 10 / 49 / 8 / 20.
+- `dashboard/app.js`: 4.291 → 4.194 dòng. Giữ nguyên cả 59 giá trị `data-testid` hiện có.
+- Kiểm tra: `npm.cmd test` 178/178; E2E giao diện 8/8; nhóm A/I/B/C 11/11, gồm kiểm tra 390px không cuộn ngang.
+- Tệp sửa: `dashboard/index.html`, `dashboard/app.js`, `HANDOVER.md`; không sửa test, không gọi API tính phí, chưa commit.
+- Tiếp theo: Claude xem diff và nghiệm thu.
+
 - **Ngày:** 2026-12-01
 - **Agent:** Codex (chuyển từ Antigravity — agy hết hạn mức 429, hồi sau ~53h)
 - **Mã task:** TOIUU-V1-UI — Vòng 1 / P3: tối giản giao diện Dashboard (`D:\AI\_DIEU_PHOI\TASK_TOIUU-V1-UI.md`)
 - **Nhánh:** `task/TOIUU-V1-UI`
-- **Trạng thái:** Đã giao Codex (Antigravity chưa sửa tệp nào trước khi hết hạn mức). Vòng 1: P1 (Vision QC) đã gộp + đẩy `6c2b904`; P2 (vùng an toàn) **dừng, chưa gộp**, nhánh `task/TOIUU-V1-SAFEZONE` giữ nguyên, chờ chủ dự án quyết (`docs/toi-uu/SO_QUYET_DINH.md` D1-2). Nội dung P1 bên dưới là bàn giao cũ.
+- **Trạng thái:** P3 UI đã hoàn tất trên `task/TOIUU-V1-UI`, chờ Claude nghiệm thu, chưa commit. P1 (Vision QC) đã gộp + đẩy `6c2b904`; P2 (vùng an toàn) **dừng, chưa gộp**, nhánh `task/TOIUU-V1-SAFEZONE` giữ nguyên, chờ chủ dự án quyết (`docs/toi-uu/SO_QUYET_DINH.md` D1-2). Nội dung P1 bên dưới là bàn giao cũ.
 
 ## Đã làm
 

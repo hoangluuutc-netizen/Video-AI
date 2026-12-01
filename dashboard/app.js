@@ -141,16 +141,6 @@ async function openProjectFile(relPath, openDirect = false) {
   );
 }
 
-function openSelectedProductFile() {
-  const pid = getSelectedProduct()?.id || 'sample-product';
-  openProjectFile(`assets/products/${pid}/product.json`);
-}
-
-function openSelectedCharacterFile() {
-  const cid = document.getElementById('inp-character')?.value || 'sample-kol';
-  openProjectFile(`assets/characters/${cid}/character.json`);
-}
-
 function openCurrentCampaignFile(subPath, openDirect = false) {
   const cid = (document.getElementById('inp-campaign-id')?.value || 'sample-campaign').trim();
   openProjectFile(`campaigns/${cid}/${subPath}`, openDirect);
@@ -315,6 +305,9 @@ async function initDashboard() {
 
   populateSelectors();
   runAllAssistants();
+  // Có máy chủ thì vào thẳng Bước 2: cấu hình mặc định toàn công cụ $0 dùng được ngay, Bước 1 chỉ để nhập key tùy chọn.
+  // (aiConfig từ máy chủ luôn có giá trị mặc định nên không dùng nó để phân biệt "lần đầu".)
+  if (serverOnline) goToStep(2);
 
   // Khôi phục chiến dịch đang lưu trên server (nếu có) để giữ nguyên cảnh, góc máy & Muse Style đã chỉnh
   const activeId = (document.getElementById('inp-campaign-id')?.value || 'sample-campaign').trim();
@@ -1443,49 +1436,6 @@ async function generateCharacterSheetUi() {
   }
 }
 
-async function applyRemakeToHooksAndScript() {
-  if (!serverOnline) {
-    logConsole('Hãy mở http://localhost:4173 để nhân bản công thức.');
-    return;
-  }
-  const clipId = document.getElementById('inp-sample-video')?.value || '';
-  const productId = getSelectedProduct()?.id || 'sample-product';
-  const category = document.getElementById('inp-industry')?.value || 'home';
-  const style = document.getElementById('inp-tone-style')?.value || 'ugc-iphone';
-  const t0 = startJobProgress('Đang áp công thức giải phẫu sang Hook & Kịch bản 6 khối...', 6);
-  try {
-    const res = await fetch('/api/ai-remake', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clipId, productId, category, style })
-    });
-    const data = await res.json();
-    if (!data.ok || !data.remake) {
-      finishJobProgress(false, data.output || 'Không áp được công thức.', t0);
-      alert(data.output || 'Không áp được công thức.');
-      return;
-    }
-    const remake = data.remake;
-    const shots = remake.shots || [];
-    if (remake.hookLine && hooksPool[winnerHookIndex]) {
-      hooksPool[winnerHookIndex].text = remake.hookLine;
-    }
-    for (let i = 0; i < scriptBlocks.length; i++) {
-      const mapped = shots[i];
-      if (mapped && mapped.voiceover) {
-        scriptBlocks[i].text = mapped.voiceover;
-        if (mapped.durationSec) scriptBlocks[i].sec = Math.max(1, Math.round(mapped.durationSec));
-      }
-    }
-    renderHooksFunnel();
-    renderScriptBlocks();
-    finishJobProgress(true, data.output || 'Đã áp công thức sang Mục 03 & 04!', t0);
-    scrollToSlide('slide-03');
-  } catch (e) {
-    finishJobProgress(false, `Lỗi áp công thức: ${e.message}`, t0);
-  }
-}
-
 function onScriptBlockEdit(idx, val) {
   if (idx === 0) {
     alert('Quy tắc Trợ lý 04: Để đổi câu Hook hoặc đổi ý tưởng mở đầu, hãy chỉnh ngay tại Bảng Thay Đổi Ý Tưởng Cho Từng Hook ở Mục 03!');
@@ -2495,11 +2445,6 @@ function togglePhoneMute() {
   if (btn) btn.textContent = vid.muted ? '🔇' : '🔊';
 }
 
-async function runFullVoiceoverStep() {
-  await saveCampaignToServer(true);
-  await triggerBackendAction('generate-voiceover', 6);
-}
-
 async function runFullRenderStep() {
   await saveCampaignToServer(true);
   await triggerBackendAction('render-ffmpeg', 12);
@@ -3145,37 +3090,6 @@ async function openSelectedAssetPath(kind) {
     const imgPath = ch?.referenceImages?.portrait || ch?.referenceImages?.halfBody || (charId ? `assets/characters/${charId}` : 'assets/characters');
     return openProjectFile(imgPath);
   }
-}
-
-function validateMiniFile(file, kind) {
-  if (!file) return false;
-  const name = file.name.toLowerCase();
-  if (kind === 'footage') {
-    if (!/\.(mp4|mov|m4v)$/.test(name) && !file.type.startsWith('video/')) {
-      alert('Video mẫu chỉ tiếp nhận định dạng .mp4, .mov hoặc .m4v!');
-      return false;
-    }
-  } else {
-    if (!/\.(png|jpg|jpeg|webp)$/.test(name) && !file.type.startsWith('image/')) {
-      alert('Ảnh sản phẩm / nhân vật chỉ tiếp nhận định dạng .png, .jpg, .jpeg hoặc .webp!');
-      return false;
-    }
-  }
-  return true;
-}
-
-function handleMiniDrop(e, kind) {
-  e.preventDefault();
-  e.stopPropagation();
-  if (e.currentTarget) e.currentTarget.classList.remove('dragover');
-  const file = e.dataTransfer?.files?.[0];
-  if (validateMiniFile(file, kind)) uploadAndPreviewAsset(file, kind);
-}
-
-function handleMiniFileInput(input, kind) {
-  const file = input?.files?.[0];
-  if (validateMiniFile(file, kind)) uploadAndPreviewAsset(file, kind);
-  if (input) input.value = '';
 }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -4117,15 +4031,6 @@ async function runPipelineStage(stage) {
     return false;
   }
   return false;
-}
-
-async function runSequentialPipeline() {
-  resetPipelineStages();
-  for (const s of [1, 2, 3, 4]) {
-    const ok = await runPipelineStage(s);
-    if (!ok) return false;
-  }
-  return true;
 }
 
 // =========================================================
