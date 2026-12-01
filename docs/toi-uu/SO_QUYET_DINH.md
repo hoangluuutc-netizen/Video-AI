@@ -21,3 +21,4 @@ Mục đích: vòng sau **không lật lại** vòng trước khi chưa có bằ
 | D0-3 | 0 | Đo chỉ số bằng `scripts/do-chi-so.mjs`, ghi `CHI_SO.md` mỗi vòng | so sánh khách quan, tránh đột phá cảm tính | Đã làm |
 | D0-4 | 0 | Kịch bản B và D phải giữ: chọn mục thứ 2 (không phải mục đầu) và cảnh 1 giây có lời 8 giây | khẳng định đúng chỗ 2 lỗi cũ (đổi ngầm nhân vật, cắt lời) | Đã làm |
 | D1-1 | 1 | Vision QC: không chấm được → "CHƯA CHẤM", không điểm, không tự duyệt, không vẽ lại | 3 đường "đạt" giả (90/88 điểm dựng sẵn) làm cảnh AI chưa chấm thành approved rồi tạo video tính phí | Đã làm (`6c2b904`) |
+| D1-2 | 1 | P2 (vùng an toàn) **DỪNG, chưa gộp** — nhánh `task/TOIUU-V1-SAFEZONE` giữ nguyên (`e761f4e`) | 3 lượt nghiệm thu: (1) chữ che 10–40% SP; (2) nhân vật mất Ken Burns, cận SP nhỏ 43%; (3) SP che 16–48% vùng mặt nhân vật ở cả 4 bố cục (cũ: 1). Gốc rễ: bố cục là việc THIẾT KẾ HÌNH ẢNH nhưng bị giao như LOGIC và để thợ tự suy tọa độ | Chờ chủ dự án quyết |
