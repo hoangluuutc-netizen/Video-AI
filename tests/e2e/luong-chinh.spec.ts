@@ -78,6 +78,34 @@ function campaignPath(id: string) {
   return path.join(dataRoot, 'campaigns', id, 'campaign.json');
 }
 
+test('K — Gắn clip quay thật với sản phẩm trên bản sao', async ({ request }) => {
+  const catalogPath = path.join(dataRoot, 'assets', 'footage', 'catalog.json');
+  const original = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+  const firstClip = original.clips[0];
+  const productDirs = fs.readdirSync(path.join(dataRoot, 'assets', 'products'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory());
+  const productId = productDirs[0]?.name;
+  expect(firstClip?.id).toBeTruthy();
+  expect(productId).toBeTruthy();
+  const initialProductId = firstClip.productId || '';
+  try {
+    const attached = await request.post('/api/footage/tag', { data: { clipId: firstClip.id, productId } });
+    expect(attached.status()).toBe(200);
+    let updated = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+    expect(updated.clips[0].productId).toBe(productId);
+    expect({ ...updated.clips[0], productId: original.clips[0].productId }).toEqual(original.clips[0]);
+
+    const detached = await request.post('/api/footage/tag', { data: { clipId: firstClip.id, productId: '' } });
+    expect(detached.status()).toBe(200);
+    expect(JSON.parse(fs.readFileSync(catalogPath, 'utf8')).clips[0].productId).toBe('');
+
+    expect((await request.post('/api/footage/tag', { data: { clipId: firstClip.id, productId: '../x' } })).status()).toBe(400);
+    expect((await request.post('/api/footage/tag', { data: { clipId: 'clip-khong-ton-tai', productId } })).status()).toBe(404);
+  } finally {
+    await request.post('/api/footage/tag', { data: { clipId: firstClip.id, productId: initialProductId } });
+  }
+});
+
 test('A — Tải trang: đã kết nối, không có lỗi JavaScript', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));

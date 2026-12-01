@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { ROOT, VERTICAL_FILTER, loadCatalog } from './lib/footage.mjs';
+import { ROOT, VERTICAL_FILTER, loadCatalog, resolveTrustedSceneClip, buildTrustedFootageArgs } from './lib/footage.mjs';
 import { inferLiveLut, inferMuseStyle, readJson } from './lib/prompt-builder.mjs';
 import { generateCampaignVoiceover } from './generate-voiceover.mjs';
 import { detectVideoEncoder, execFfmpegAsync, runWithConcurrency, hasFfmpegFilter } from './lib/ffmpeg-encoder.mjs';
@@ -46,6 +46,19 @@ export function buildSalePriceTexts(product = {}) {
     badge: `FLASH SALE CHỈ ${price} • ĐẶT NGAY`,
     cta: `${price} • ĐẶT NGAY`
   };
+}
+
+function buildBoxSubtitleGraphics(scene, idx, ctx, tmpDir, fontEsc, textRects) {
+  const prices = [ctx.product.price, ctx.product.salePrice];
+  const fittedSubtitle = fitVerticalSubtitle(formatPriceMentions(scene.subtitle || '', prices), 36);
+  const subFile = path.join(tmpDir, `sub-${idx}.txt`);
+  fs.writeFileSync(subFile, fittedSubtitle.text || ' ', 'utf8');
+  const subFileEsc = subFile.replace(/\\/g, '/').replace(/:/g, '\\:');
+  return fontEsc
+    ? `,drawbox=x=${textRects.subtitle.x}:y=${textRects.subtitle.y}:w=${textRects.subtitle.width}:h=${textRects.subtitle.height}:color=#09090B@0.82:t=fill` +
+      `,drawbox=x=${textRects.subtitleRule.x}:y=${textRects.subtitleRule.y}:w=${textRects.subtitleRule.width}:h=${textRects.subtitleRule.height}:color=#FF5A1F@0.95:t=fill` +
+      `,drawtext=fontfile='${fontEsc}':textfile='${subFileEsc}':expansion=none:fontcolor=white:fontsize=${fittedSubtitle.fontSize}:line_spacing=10:x=(w-text_w)/2:y=${textRects.subtitleText.y}`
+    : '';
 }
 
 // Kiểu phụ đề hiệu lực: chiến dịch ghi đè > cấu hình Bộ não > 'box' (như cũ)
@@ -155,6 +168,24 @@ export async function renderSceneSegmentAsync(scene, idx, ctx, tmpDir) {
   const hasOwnAssets = Boolean(productImgAbs || charImgAbs);
   const fontEsc = toFfmpegFontPath();
   const { assFilter, draftFilter } = buildSceneOverlays(scene, idx, ctx, tmpDir, fontEsc);
+  const trusted = resolveTrustedSceneClip(scene, ctx.campaign, catalog);
+  if (trusted) {
+    const textRects = getVerticalTextOverlayRects(TIKTOK_REELS_9x16);
+    const boxSubtitleGraphics = buildBoxSubtitleGraphics(scene, idx, ctx, tmpDir, fontEsc, textRects);
+    const vf = `${VERTICAL_FILTER}${assFilter || boxSubtitleGraphics}${draftFilter}`;
+    const args = buildTrustedFootageArgs({
+      clipAbs: trusted.absPath,
+      startSec: Number(scene.trimStartSec ?? 0),
+      durSec: dur,
+      audioAbs: hasVoiceover ? audioAbs : '',
+      clipHasAudio: Boolean(trusted.clip.hasAudio),
+      vf,
+      encArgs: enc.args,
+      segOut
+    });
+    await execFfmpegAsync(args);
+    return segOut;
+  }
   const liveLutObj = inferLiveLut(ctx.postProduction?.liveLut || 'none');
   const lutFilter = liveLutObj.ffmpegFilter ? `,${liveLutObj.ffmpegFilter}` : '';
   const simpleVf = `${VERTICAL_FILTER}${lutFilter}${assFilter}${draftFilter}`;
@@ -250,14 +281,7 @@ export async function renderSceneSegmentAsync(scene, idx, ctx, tmpDir) {
     }
   }
 
-  // Tạo file text UTF-8 cho phụ đề & banner để không lỗi dấu tiếng Việt
-  const prices = [product.price, product.salePrice];
-  const fittedSubtitle = fitVerticalSubtitle(formatPriceMentions(scene.subtitle || '', prices), 36);
-  const subText = fittedSubtitle.text;
-  const subFile = path.join(tmpDir, `sub-${idx}.txt`);
-  fs.writeFileSync(subFile, subText || ' ', 'utf8');
-  const subFileEsc = subFile.replace(/\\/g, '/').replace(/:/g, '\\:');
-
+  // Tạo file text UTF-8 cho banner để không lỗi dấu tiếng Việt
   let topBadgeText = '';
   if (sceneLayoutIdx === 0) topBadgeText = 'CẢNH BÁO QUAN TRỌNG TRƯỚC KHI MUA';
   else if (sceneLayoutIdx === 1) topBadgeText = `TRẢI NGHIỆM THỰC TẾ • ${product.name.slice(0, 26).toUpperCase()}`;
@@ -282,11 +306,7 @@ export async function renderSceneSegmentAsync(scene, idx, ctx, tmpDir) {
   const priceGraphics = fontEsc && verticalLayout?.price
     ? `,drawtext=fontfile='${fontEsc}':textfile='${priceFileEsc}':expansion=none:fontcolor=white:fontsize=34:x=(w-text_w)/2:y=${verticalLayout.price.y}+(${verticalLayout.price.height}-text_h)/2`
     : '';
-  const boxSubtitleGraphics = fontEsc
-    ? `,drawbox=x=${textRects.subtitle.x}:y=${textRects.subtitle.y}:w=${textRects.subtitle.width}:h=${textRects.subtitle.height}:color=#09090B@0.82:t=fill` +
-      `,drawbox=x=${textRects.subtitleRule.x}:y=${textRects.subtitleRule.y}:w=${textRects.subtitleRule.width}:h=${textRects.subtitleRule.height}:color=#FF5A1F@0.95:t=fill` +
-      `,drawtext=fontfile='${fontEsc}':textfile='${subFileEsc}':expansion=none:fontcolor=white:fontsize=${fittedSubtitle.fontSize}:line_spacing=10:x=(w-text_w)/2:y=${textRects.subtitleText.y}`
-    : '';
+  const boxSubtitleGraphics = buildBoxSubtitleGraphics(scene, idx, ctx, tmpDir, fontEsc, textRects);
   // Phụ đề "từ đang đọc" (ASS) thay cho khung phụ đề cả câu; Live LUT đã áp riêng vào phông nền [bg0] để bảo vệ 100% màu gốc [prod]
   const overlayGraphics = topGraphics + priceGraphics + (assFilter || boxSubtitleGraphics) + draftFilter;
 
@@ -577,7 +597,10 @@ async function main() {
     const start = Number(sc.trimStartSec ?? 0);
     const dur = Number(sc.durationSec || 4);
     const end = Number(sc.trimEndSec ?? start + dur);
-    const sourceLabel =
+    const trusted = resolveTrustedSceneClip(sc, campaign, catalog);
+    const sourceLabel = trusted
+      ? `Clip quay thật "${sc.footageId}" (rõ nét toàn khung)`
+      :
       productImgAbs || charImgAbs
         ? `Thay bằng SP "${product.name}" + NV "${character.name}" (theo nhịp mẫu ${sc.footageId || 'chuẩn'})`
         : sc.footageId || 'Studio Card';
@@ -663,6 +686,7 @@ async function main() {
     const postProduction = campaign.postProduction || {};
     const ctx = {
       campaignDir: dir,
+      campaign,
       catalog,
       productImgAbs,
       charImgAbs,

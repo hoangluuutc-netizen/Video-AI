@@ -326,6 +326,30 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, loadWorkspaceState());
   }
 
+  if (req.method === 'POST' && url.pathname === '/api/footage/tag') {
+    try {
+      const { clipId, productId } = await readBody(req);
+      const catalogPath = path.join(ASSETS_DIR, 'footage', 'catalog.json');
+      const catalog = readJsonSafe(catalogPath, { clips: [] });
+      const clip = typeof clipId === 'string' ? catalog.clips?.find((item) => item.id === clipId) : null;
+      if (!clip) return sendJson(res, 404, { ok: false, output: `Không tìm thấy clip "${clipId}" trong kho.` });
+
+      const validProductId = productId === '' ||
+        (typeof productId === 'string' && safeSlug(productId) === productId &&
+          fs.existsSync(path.join(ASSETS_DIR, 'products', productId, 'product.json')));
+      if (!validProductId) return sendJson(res, 400, { ok: false, output: `Sản phẩm không hợp lệ: "${productId}"` });
+
+      clip.productId = productId;
+      fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2) + '\n', 'utf8');
+      const output = productId
+        ? `Đã gắn clip "${clipId}" với sản phẩm "${productId}" — cảnh dùng clip này sẽ rõ nét toàn khung.`
+        : `Đã bỏ gắn clip "${clipId}" — clip được coi là video mẫu và sẽ bị làm mờ.`;
+      return sendJson(res, 200, { ok: true, output, state: loadWorkspaceState() });
+    } catch (e) {
+      return sendJson(res, 500, { ok: false, output: e.message });
+    }
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/save-ai-config') {
     try {
       const body = await readBody(req);

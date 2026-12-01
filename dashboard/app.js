@@ -949,6 +949,7 @@ function onProductChange() {
   renderSampleAnalysisCard(true);
   renderTruthLockSummary();
   syncScenesToCurrentProductCharacter();
+  renderScenesTable(); // dòng "clip quay thật của SP này" phụ thuộc sản phẩm đang chọn
   renderThreeCovers();
   setSyncStaleBanner(true);
 }
@@ -1814,6 +1815,7 @@ function renderScenesTable() {
                    </div>`
                 : `<span style="font-size:11px;color:var(--text-muted);">${s.type === 'real-product-closeup' || s.type === 'offer-cta' ? 'Remotion 100% ảnh/chữ gốc' : 'Veo 3.1 Ingredients → Video'}</span>`
             }
+            ${s.type === 'real-footage' ? renderFootageTrustRow(s, i) : ''}
           </div>
         </td>
         <td style="min-width:230px;">
@@ -1844,6 +1846,47 @@ function renderScenesTable() {
   updateTriadSummaryBadge();
   autoResizeAllSceneTextareas();
   if (currentAppMode === 'canvas') renderCanvasNodeView();
+}
+
+function renderFootageTrustRow(scene, sceneIdx) {
+  const clip = (appState.catalog?.clips || []).find((item) => item.id === scene.footageId);
+  if (!clip) return '';
+  const trusted = clip.productId === getSelectedProduct()?.id;
+  return trusted
+    ? `<div data-testid="footage-trust-${sceneIdx}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:var(--success,#15803d);">🔒 Clip quay thật của SP này — rõ nét<button type="button" class="icon-pill-btn" style="padding:2px 8px;font-size:11px;" onclick="tagFootageClip(${sceneIdx}, false)">Bỏ gắn</button></div>`
+    : `<div data-testid="footage-trust-${sceneIdx}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:var(--text-muted);">🌫️ Đang coi là video mẫu — sẽ làm mờ<button type="button" class="icon-pill-btn" style="padding:2px 8px;font-size:11px;" onclick="tagFootageClip(${sceneIdx}, true)">📌 Đây là clip tôi tự quay</button></div>`;
+}
+
+async function tagFootageClip(sceneIdx, trusted) {
+  if (!serverOnline) {
+    logConsole('Máy chủ đang offline — chưa thể gắn clip quay thật.');
+    return;
+  }
+  const scene = scenesList[sceneIdx];
+  const product = getSelectedProduct();
+  const clipId = scene?.footageId || '';
+  const productId = trusted ? product?.id || '' : '';
+  if (trusted) {
+    // confirm() hiển thị chữ thuần, không phải HTML → không escape
+    const productName = String(product?.name || productId);
+    if (!confirm(`Xác nhận clip "${clipId}" là video bạn tự quay chính sản phẩm "${productName}"? Video sẽ dùng clip này rõ nét toàn khung.`)) return;
+  }
+  try {
+    const res = await fetch('/api/footage/tag', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clipId, productId })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.output || 'Không thể cập nhật clip.');
+    appState = data.state;
+    populateSelectors();
+    renderScenesTable();
+    logConsole(data.output);
+  } catch (error) {
+    logConsole(error.message);
+    alert(error.message);
+  }
 }
 
 function addSceneRow() {

@@ -1,10 +1,10 @@
 # HANDOVER — Tạo video AI
 
 - **Ngày:** 2026-12-01
-- **Agent:** Codex (đang ghi — Claude không ghi vào dự án tới khi có kết quả)
-- **Mã task:** TOIUU-V5-FOOTAGE (Vòng 5, chủ dự án duyệt 01/12) — TASK: `D:/AI/_DIEU_PHOI/TASK_TOIUU-V5-FOOTAGE.md`
-- **Nhánh:** `task/TOIUU-V5-FOOTAGE` (từ `main` `d1f3441`)
-- **Trạng thái:** Vòng 1–4 đã gộp + đẩy. Vòng 5 (P10 footage quay thật rõ nét) đang giao Codex.
+- **Agent:** Claude (không có thợ đang ghi)
+- **Mã task:** — (chu trình tối ưu 5 vòng đã đóng)
+- **Nhánh:** `main`
+- **Trạng thái:** Vòng 1–5 đã gộp + đẩy (mới nhất P10 footage quay thật rõ nét). Chu trình tối ưu đóng.
 
 ## Chu trình tối ưu — đọc ở đâu
 
@@ -18,7 +18,7 @@
 
 ## Bước tiếp theo
 
-1. P10: gắn clip tự quay với sản phẩm trên Dashboard → FFmpeg + Remotion dùng clip rõ nét toàn khung (Codex làm, Claude nghiệm thu).
+1. Chủ dự án: tải ảnh PNG nền trong suốt cho vòi sen; quay clip thật rồi bấm "📌 Đây là clip tôi tự quay" ở cảnh quay thật (Bước 4).
 
 ## P5 Remotion (01/12) — Codex làm, Claude nghiệm thu đạt
 
@@ -57,3 +57,9 @@
 
 - Thêm nhận diện alpha PNG bằng `node:zlib`; upload sản phẩm chặn slot lạ, tự ghi PNG trong suốt vào `transparent`, cảnh báo rõ khi ảnh `front` có nền. UI hiển thị thông báo từ máy chủ.
 - Đã chạy `npm.cmd test` (201/201) và `npx.cmd playwright test -g "J — PNG trong suốt vào ô tách nền và chặn slot không hợp lệ" --reporter=line` (1/1, bản sao dữ liệu); `git diff --check` đạt. Không commit; chờ Claude nghiệm thu.
+
+## P10 Gắn footage tự quay với sản phẩm (01/12)
+
+- Thêm gắn/bỏ gắn clip theo sản phẩm trên Dashboard; clip `real-footage` đáng tin cậy được FFmpeg dựng rõ toàn khung, giữ phụ đề an toàn và âm thanh; clip chưa gắn giữ nhánh làm mờ cũ. Remotion tiếp tục dùng chính sách tin cậy hiện có.
+- Đã chạy: `npm.cmd test` 203/203; `npx.cmd playwright test -g "K —" --reporter=line` 1/1; `npx.cmd playwright test -g "D —" --reporter=line` 1/1, e2e trên bản sao.
+- Claude nghiệm thu đạt: bản sao gắn clip qua API → FFmpeg + Remotion cảnh đó rõ nét toàn khung, clip chưa gắn vẫn mờ; Dashboard gắn/hủy/bỏ gắn đúng, 390px không tràn trang. Claude sửa: hộp xác nhận không escape HTML; đổi SP thì vẽ lại bảng cảnh. Đủ bộ: unit 203/203, e2e 19/19, validate + smoke + typecheck đạt, dữ liệu thật không đổi.

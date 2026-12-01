@@ -10,6 +10,29 @@ export function isFootageTrusted(campaign, clip) {
   return Boolean(clip?.productId && clip.productId === campaign?.productId);
 }
 
+export function resolveTrustedSceneClip(scene, campaign, catalog, root = ROOT) {
+  if (scene?.type !== 'real-footage' || typeof scene.footageId !== 'string' || !scene.footageId) return null;
+  const clip = catalog?.get(scene.footageId);
+  if (!clip || typeof clip.filePath !== 'string' || !clip.filePath || !isFootageTrusted(campaign, clip)) return null;
+  try {
+    const absPath = path.join(root, clip.filePath);
+    return fs.existsSync(absPath) ? { clip, absPath } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function buildTrustedFootageArgs({ clipAbs, startSec, durSec, audioAbs, clipHasAudio, vf, encArgs, segOut }) {
+  const args = ['-y', '-v', 'error', '-stream_loop', '-1', '-ss', Number(startSec).toFixed(2), '-t', String(durSec), '-i', clipAbs];
+  if (audioAbs) {
+    args.push('-i', audioAbs, '-vf', vf, '-map', '0:v:0', '-map', '1:a:0');
+  } else {
+    args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-vf', vf, '-map', '0:v:0', '-map', clipHasAudio ? '0:a:0' : '1:a:0');
+  }
+  args.push(...encArgs, '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-shortest', segOut);
+  return args;
+}
+
 export function loadCatalog() {
   const p = path.join(ROOT, 'assets', 'footage', 'catalog.json');
   if (!fs.existsSync(p)) return new Map();
