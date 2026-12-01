@@ -2,8 +2,8 @@
 
 - **Ngày:** 2026-12-01
 - **Agent:** Codex
-- **Mã task:** TOIUU-V2-BOCUC — Vòng 2 / P2: cài đặt 4 bố cục 9:16 theo `D:/AI/_DIEU_PHOI/TASK_TOIUU-V2-BOCUC.md`.
-- **Trạng thái:** Đã viết · đã chạy · đã test đạt trên nhánh `task/TOIUU-V2-BOCUC`, nền `5deb898`. Chờ chủ dự án nghiệm thu; chưa commit.
+- **Mã task:** TOIUU-V2-GIA — Vòng 2 / P4: giá VND trên video (`D:/AI/_DIEU_PHOI/TASK_TOIUU-V2-GIA.md`)
+- **Trạng thái:** Đã giao Codex trên nhánh `task/TOIUU-V2-GIA`. P2 bố cục 9:16 đã nghiệm thu, chủ dự án duyệt hình, gộp + đẩy `b67cdd8` (phần "Đã làm" bên dưới là bàn giao P2).
 
 ## Đã làm
 
