@@ -470,3 +470,7 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 ## 2026-12-01 — Claude: Vòng 2 chu trình tối ưu — xong
 - P2 làm lại (`b67cdd8`), P4 giá VND trên video (`9679da2`), P5 Remotion vùng an toàn (`dae474f`) — Codex cài đặt, Claude thiết kế + nghiệm thu bằng khung hình dựng thật.
 - Kiểm định cuối: unit 186/186, e2e 17/17, validate + smoke đạt, typecheck đạt, dữ liệu thật không đổi. Chỉ số: `docs/toi-uu/CHI_SO.md`.
+
+## 2026-12-01 — Claude: Vòng 3 chu trình tối ưu — xong
+- P6 Remotion không đưa ảnh AI chưa duyệt / video mẫu lên nền rõ nét (`0e1c8d6`); P7 giá trong chữ chiến dịch cũ hiện đúng VND (`e1b477d`). Codex cài đặt, Claude thiết kế + nghiệm thu bằng khung hình.
+- Kiểm định cuối: unit 193/193, e2e 17/17, validate + smoke + typecheck đạt, dữ liệu thật không đổi.

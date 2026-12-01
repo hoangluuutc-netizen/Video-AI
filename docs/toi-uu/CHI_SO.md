@@ -83,3 +83,15 @@
 | Gọi API tính phí khi chạy test | 0 | 0 |
 | Tĩnh: tệp / dòng `scripts/` | 52 / 10181 | 54 / 10337 (+`safe-zone.mjs`, `vnd.mjs`) |
 | Tĩnh: tệp unit / số test() | 31 / 175 | 34 / 183 |
+
+## Vòng 3 (01/12/2026, commit `e1b477d`)
+
+| Chỉ số | Vòng 2 | Vòng 3 |
+|---|---|---|
+| Unit test (`npm test`) | 186/186 | 193/193 |
+| e2e (`npm run test:e2e`) | 17/17 · ~102 giây | 17/17 · 93–100 giây (D2-4 đóng) |
+| Đường dựng đưa ảnh/clip AI chưa duyệt hoặc video mẫu (SP lạ) lên nền **rõ nét** | 1 (Remotion) | **0** |
+| Chỗ giá thô lên video từ chữ chiến dịch cũ (CTA, phụ đề, từng từ) — chiến dịch mẫu | 3 | **0** |
+| Gọi API tính phí khi chạy test | 0 | 0 |
+| Tĩnh: tệp / dòng `scripts/` | 54 / 10337 | 54 / 10371 |
+| Tĩnh: tệp unit / số test() | 34 / 183 | 35 / 190 |

@@ -18,3 +18,8 @@
 ## Thứ tự
 
 P6 → P7, lần lượt (Codex; Antigravity hết hạn mức tới ~03/12).
+
+## Kết quả (đóng vòng)
+
+- P6 → `0e1c8d6` (2 lượt: lượt 2 bổ sung thiết kế "footage phải thuộc đúng sản phẩm" — D3-2) · P7 → `e1b477d` (đạt lượt đầu; phạm vi mở rộng sang phụ đề FFmpeg/Remotion trước khi giao).
+- Nghiệm thu bằng hình: 6 khung Remotion (pending/rejected/approved/footage tin cậy) + dựng FFmpeg 2 kiểu phụ đề trên bản sao.
