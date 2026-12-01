@@ -21,3 +21,4 @@
 ## Kết quả
 
 - P8 → gộp (xem `SO_QUYET_DINH.md` D4-1). Dữ liệu hiện có: cả 2 SP chọn ảnh **không đổi**; `validate-assets` cảnh báo cả 2 SP chưa có ảnh tách nền.
+- P9 → `e94c221` (đạt; Claude sửa 1 thông báo). Vòng 4 đóng. Vòng 5 chờ chủ dự án quyết mục "Footage quay thật".

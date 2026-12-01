@@ -474,3 +474,7 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 ## 2026-12-01 — Claude: Vòng 3 chu trình tối ưu — xong
 - P6 Remotion không đưa ảnh AI chưa duyệt / video mẫu lên nền rõ nét (`0e1c8d6`); P7 giá trong chữ chiến dịch cũ hiện đúng VND (`e1b477d`). Codex cài đặt, Claude thiết kế + nghiệm thu bằng khung hình.
 - Kiểm định cuối: unit 193/193, e2e 17/17, validate + smoke + typecheck đạt, dữ liệu thật không đổi.
+
+## 2026-12-01 — Claude: Vòng 4 chu trình tối ưu — xong
+- P8 một quy tắc chọn ảnh SP cho FFmpeg + Remotion, cảnh báo SP chưa tách nền (`9829867`); P9 tải PNG trong suốt tự nhận là ảnh tách nền, kiểm ô ảnh (`e94c221`).
+- Kiểm định cuối: unit 201/201, e2e 18/18, validate + smoke + typecheck đạt, dữ liệu thật không đổi. Vòng 5 chờ chủ dự án duyệt "footage quay thật rõ nét".

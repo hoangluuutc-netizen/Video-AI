@@ -95,3 +95,15 @@
 | Gọi API tính phí khi chạy test | 0 | 0 |
 | Tĩnh: tệp / dòng `scripts/` | 54 / 10337 | 54 / 10371 |
 | Tĩnh: tệp unit / số test() | 34 / 183 | 35 / 190 |
+
+## Vòng 4 (01/12/2026, commit `e94c221`)
+
+| Chỉ số | Vòng 3 | Vòng 4 |
+|---|---|---|
+| Unit test (`npm test`) | 193/193 | 201/201 |
+| e2e (`npm run test:e2e`) | 17/17 | **18/18** (+J tải PNG trong suốt) · ~96 giây |
+| Quy tắc chọn ảnh SP ở phía dựng (FFmpeg / Remotion) | 2 | **1** |
+| Cách thêm ảnh tách nền từ Dashboard | 0 | **1** (tự nhận PNG trong suốt) |
+| SP chưa có ảnh tách nền được báo | không | có (`validate-assets` + thông báo khi tải ảnh) |
+| Ô ảnh tải lên không kiểm (`slot` tự do từ trình duyệt) | 1 | **0** |
+| Gọi API tính phí khi chạy test | 0 | 0 |
