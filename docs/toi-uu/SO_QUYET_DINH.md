@@ -20,3 +20,4 @@ Mục đích: vòng sau **không lật lại** vòng trước khi chưa có bằ
 | D0-2 | 0 | e2e chạy trên bản sao `.e2e-tmp/data`, không key, chặn mạng cả máy chủ lẫn tiến trình con và trình duyệt | 2 kịch bản cũ ghi đè `ai-config.json` + `campaigns/` thật | Đã làm |
 | D0-3 | 0 | Đo chỉ số bằng `scripts/do-chi-so.mjs`, ghi `CHI_SO.md` mỗi vòng | so sánh khách quan, tránh đột phá cảm tính | Đã làm |
 | D0-4 | 0 | Kịch bản B và D phải giữ: chọn mục thứ 2 (không phải mục đầu) và cảnh 1 giây có lời 8 giây | khẳng định đúng chỗ 2 lỗi cũ (đổi ngầm nhân vật, cắt lời) | Đã làm |
+| D1-1 | 1 | Vision QC: không chấm được → "CHƯA CHẤM", không điểm, không tự duyệt, không vẽ lại | 3 đường "đạt" giả (90/88 điểm dựng sẵn) làm cảnh AI chưa chấm thành approved rồi tạo video tính phí | Đã làm (`6c2b904`) |
