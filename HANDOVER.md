@@ -1,41 +1,31 @@
 # HANDOVER — Tạo video AI
 
-## TOIUU-V1-UI — hoàn tất
-
-- Gộp đường chạy toàn pipeline về nút Auto-Pilot; giữ `data-testid="run-full-pipeline-btn"` và bốn nút chạy từng chặng. Bước 4 còn một nút dựng bản nháp có kiểm tra conflict.
-- Dashboard mở ở Bước 2 khi server có cấu hình AI đã lưu; lần đầu vẫn mở ở Bước 1.
-- Đã xóa sáu hàm không có nơi gọi và helper chỉ phục vụ chúng; bỏ wrapper tuần tự cũ. Giữ `runFullRenderStep` vì Canvas Node còn gọi hàm này.
-- Số nút hiện theo bước: 15 / 46 / 11 / 50 / 8 / 20 → 15 / 46 / 10 / 49 / 8 / 20.
-- `dashboard/app.js`: 4.291 → 4.194 dòng. Giữ nguyên cả 59 giá trị `data-testid` hiện có.
-- Kiểm tra: `npm.cmd test` 178/178; E2E giao diện 8/8; nhóm A/I/B/C 11/11, gồm kiểm tra 390px không cuộn ngang.
-- Tệp sửa: `dashboard/index.html`, `dashboard/app.js`, `HANDOVER.md`; không sửa test, không gọi API tính phí, chưa commit.
-- Tiếp theo: Claude xem diff và nghiệm thu.
-
 - **Ngày:** 2026-12-01
-- **Agent:** Codex (chuyển từ Antigravity — agy hết hạn mức 429, hồi sau ~53h)
-- **Mã task:** TOIUU-V1-UI — Vòng 1 / P3: tối giản giao diện Dashboard (`D:\AI\_DIEU_PHOI\TASK_TOIUU-V1-UI.md`)
-- **Nhánh:** `task/TOIUU-V1-UI`
-- **Trạng thái:** P3 UI đã hoàn tất trên `task/TOIUU-V1-UI`, chờ Claude nghiệm thu, chưa commit. P1 (Vision QC) đã gộp + đẩy `6c2b904`; P2 (vùng an toàn) **dừng, chưa gộp**, nhánh `task/TOIUU-V1-SAFEZONE` giữ nguyên, chờ chủ dự án quyết (`docs/toi-uu/SO_QUYET_DINH.md` D1-2). Nội dung P1 bên dưới là bàn giao cũ.
+- **Agent:** Claude
+- **Mã task:** Chu trình tối ưu 5 vòng — Vòng 1 **XONG**, chuẩn bị Vòng 2
+- **Trạng thái:** `main` sạch, đã đẩy GitHub. Antigravity hết hạn mức (429, hồi sau ~53 giờ tính từ 01/12 09:42) → mọi việc tạm giao Codex.
 
-## Đã làm
+## Chu trình tối ưu — đọc ở đâu
 
-- Không có `GEMINI_API_KEY`, thiếu ảnh tham chiếu hoặc lỗi gọi Vision QC → `source: 'chua-cham'`, không điểm, `passed: false`; ảnh keyframe lỗi kỹ thuật vẫn giữ `issues`.
-- Chỉ retry khi đã chấm thật dưới ngưỡng. CLI và Dashboard dùng chung quy tắc cập nhật QC; chưa chấm thì `qcStatus: 'pending'`, tự duyệt chỉ khi chấm thật và đạt.
-- Test điểm cao dùng khóa giả và hàm chấm tiêm vào; không gọi API tính phí.
+- Kết quả từng vòng: `docs/toi-uu/VONG_1.md` · chỉ số: `docs/toi-uu/CHI_SO.md` (đo: `node scripts/do-chi-so.mjs`) · sổ quyết định: `docs/toi-uu/SO_QUYET_DINH.md`.
+- TASK: `D:\AI\_DIEU_PHOI\TASK_TOIUU-*.md`; kết quả thợ: `D:\AI\_DIEU_PHOI\ket-qua-codex\` và `ket-qua-agy\`.
 
-## Kiểm tra
+## Vòng 1 (01/12)
 
-- `npm.cmd test` — **178/178 PASS**.
-- `npm.cmd run test:e2e` — **17/17 PASS**; E2E dùng bản sao tạm và đã dọn dữ liệu.
-- `node scripts/validate-assets.mjs` — đạt: 2 sản phẩm, 2 nhân vật, 3 template, 2 chiến dịch.
-- `node scripts/smoke-test.mjs` — **100% PASS**.
-- `studio: npm.cmd run typecheck` — đạt; `git diff --check` — đạt.
+- ✅ P1 Vision QC trung thực — không chấm được thì "CHƯA CHẤM", không tự duyệt (`6c2b904`).
+- ✅ P3 Tối giản giao diện — 1 đường chạy pipeline, bỏ nút trùng, xóa 6 hàm không ai gọi (`4d65acc`).
+- ⛔ P2 Vùng an toàn TikTok — dừng sau 3 lần nghiệm thu không đạt; nhánh `task/TOIUU-V1-SAFEZONE` (`e761f4e`) giữ làm nền cho Vòng 2.
 
-## Tệp đã sửa
+## Bước tiếp theo
 
-`scripts/lib/vision-qc.mjs`, `scripts/generate-media.mjs`, `scripts/dashboard-server.mjs`, `scripts/tests/flow-inheritance.test.mjs`, `docs/NHAT_KY.md`, `HANDOVER.md`.
+1. Vòng 2 / P2: giao Codex `TASK_TOIUU-V2-BOCUC.md` (4 bố cục 9:16 Claude thiết kế cố định; sơ đồ `D:\AI\_DIEU_PHOI\thiet-ke-bo-cuc-TOIUU-V2.png`) trên nhánh `task/TOIUU-V2-BOCUC` tách từ `task/TOIUU-V1-SAFEZONE`.
+2. Nghiệm thu: cả bộ kiểm tra + đo độc lập bằng ảnh thật + dựng khung hình gửi chủ dự án xem.
 
-## Lỗi phát hiện / bước tiếp theo
+## Lệnh kiểm tra
 
-- Không còn lỗi sau kiểm tra; không phát sinh thay đổi trong vùng dữ liệu sản phẩm.
-- Claude xem diff và commit sau nghiệm thu.
+`npm test` (unit, chặn mạng ngoài) · `npm run test:e2e` (bản sao dữ liệu) · `node scripts/validate-assets.mjs` · `node scripts/smoke-test.mjs` · `cd studio && npm.cmd run typecheck`
+
+## Lưu ý
+
+- Không chạy Playwright/AI tính phí trên dữ liệu thật; e2e luôn dùng `.e2e-tmp/data`.
+- Codex chạy trong sandbox không ghi được `.git` → Claude commit khi nghiệm thu.

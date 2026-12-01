@@ -36,3 +36,38 @@
 | Chi phí ước tính / video (cấu hình hiện tại, USD) | 0 |
 
 > "Số `test()`" là số đếm tĩnh trong mã; số test thực chạy cao hơn vì có test sinh ra từ vòng lặp.
+
+## Vòng 1 — sau P1 + P3 (01/12/2026, commit `4d65acc`)
+
+### Động (Claude chạy khi nghiệm thu)
+
+| Chỉ số | Vòng 0 | Vòng 1 |
+|---|---|---|
+| Unit test (`npm test`) | 176/176 | 178/178 |
+| e2e (`npm run test:e2e`) | 17/17 · 81 giây | 17/17 · 59 giây |
+| Đường làm cảnh AI thành `approved` mà chưa chấm thật | 3 ("đạt" giả 90/88 điểm) | **0** |
+| Đường chạy toàn bộ pipeline trên giao diện | 4 | 2 (Auto-Pilot + 4 nút chạy từng chặng) |
+| Gọi API tính phí khi chạy test | 0 | 0 |
+
+### Tĩnh (`node scripts/do-chi-so.mjs`)
+
+| Chỉ số | Giá trị |
+|---|---|
+| Mã — dashboard/app.js (dòng) | 4197 |
+| Mã — dashboard/index.html (dòng) | 973 |
+| Mã — dashboard/styles.css (dòng) | 1792 |
+| Mã — scripts/dashboard-server.mjs (dòng) | 1575 |
+| Mã — scripts/ + scripts/lib (tệp) | 52 |
+| Mã — scripts/ + scripts/lib (dòng) | 10181 |
+| Giao diện — nút <button> (Dashboard) | 102 |
+| Giao diện — nút <button> (KOL Studio) | 17 |
+| Giao diện — onclick/onchange/oninput (Dashboard) | 139 |
+| Giao diện — data-testid (Dashboard) | 59 |
+| API — số endpoint | 37 |
+| Phụ thuộc — dependencies + devDependencies | 1 |
+| Test — tệp unit / số test() | 31 / 175 |
+| Test — tệp e2e / số kịch bản | 3 / 17 |
+| Video mẫu — số cảnh / tổng giây theo kế hoạch | 6 / 30 |
+| Chi phí ước tính / video (cấu hình hiện tại, USD) | 0 |
+
+> P2 (vùng an toàn) **chưa gộp** nên chữ trên video 9:16 vẫn ở vị trí cũ (bị giao diện TikTok che). Chuyển sang Vòng 2 với bố cục do Claude thiết kế cố định.

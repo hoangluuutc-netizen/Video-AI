@@ -41,3 +41,11 @@ Ngưỡng chọn: (tác động × độ chắc chắn) / rủi ro; phải nêu 
 ## Thứ tự
 
 P1 (Codex) → P2 (Codex) → P3 (Antigravity). Mỗi việc một nhánh, mỗi lúc một thợ ghi, nghiệm thu bằng cổng không hồi quy (`SO_QUYET_DINH.md` nguyên tắc 5).
+
+## Kết quả Vòng 1
+
+| Đề xuất | Thợ | Kết quả |
+|---|---|---|
+| P1 Vision QC trung thực | Codex | ✅ gộp + đẩy `6c2b904`. Codex tìm thêm đường "đạt" giả thứ 3 (lỗi gọi API → 88 điểm). |
+| P2 Vùng an toàn TikTok | Codex | ⛔ dừng sau 3 lần nghiệm thu không đạt (che SP → mất Ken Burns → SP che mặt). Gốc rễ: bố cục là thiết kế hình ảnh nhưng giao như logic. → Vòng 2: Claude thiết kế 4 bố cục cố định (`TASK_TOIUU-V2-BOCUC.md`). |
+| P3 Tối giản giao diện | Codex (Antigravity hết hạn mức) | ✅ gộp + đẩy `4d65acc`. Hiệu quả **nhỏ** (app.js −95 dòng, −2 nút). Bài học: số nút nhiều chủ yếu do mỗi bước có nhiều tùy chọn thật, không phải trùng lặp. |
