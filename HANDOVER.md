@@ -1,11 +1,11 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Claude (không có thợ đang ghi)
-- **Mã task:** KVAI-M2B (`D:/AI/_DIEU_PHOI/TASK_KVAI-M2B.md`) — Task 14–16 kế hoạch gốc (cắt, khung, phụ đề + `.ass`). Mốc M1 đã chốt (3 DNA đã duyệt).
-- **Nhánh:** `main`
+- **Agent:** Codex — KVAI-M2C
+- **Mã task:** KVAI-M2C (`D:/AI/_DIEU_PHOI/TASK_KVAI-M2C.md`) — Task 24–25 (kho cảnh phụ + ảnh tĩnh; prep/resolve có cảnh phụ). M2B đã nghiệm thu.
+- **Nhánh:** `task/KVAI-M2C`
 - **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
-- **Chờ chủ dự án:** video giọng 1–2 phút trong `bench/` (chọn mô hình ASR); cảnh quay sản phẩm trong `kho-canh/<ma-san-pham>/`. 11 TVC đã có trong `mau/` (dùng ở Task 11 sau M1C).
+- **Chủ dự án đã đưa:** video giọng `bench/Video mẫu.mp4` (73 s); kho cảnh `kho-canh/vi-nu-den/` (1 clip 4K 40 s ví da nữ đen + 4 ảnh). Đang thử ASR: EraX hỏng (ảo giác đa ngôn ngữ), large-v3-turbo bịa câu 'subscribe' ở cuối — đang thử tùy chọn chống ảo giác.
 
 ## Đã nghiệm thu (tóm tắt — chi tiết ở `D:\AI\_DIEU_PHOI\LICH_SU_DUYET.md`)
 - **M0** (Task 1–3 phần mã): Claude sửa DeepFilterNet bị bỏ qua âm thầm (tệp tạm khác ổ), thử QSV khung quá nhỏ, `load_vocab` bỏ `#`.
