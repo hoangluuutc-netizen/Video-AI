@@ -1,10 +1,10 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Claude (không có thợ đang ghi)
-- **Mã task:** KVAI-M0 — phần mã ĐÃ NGHIỆM THU, đã gộp `main`
-- **Nhánh:** `main`
-- **Trạng thái:** Chờ chủ dự án đặt 1–2 phút video nói trước máy vào `bench/` → Task 3 Step 6–7 (thử 3 mô hình ASR, chọn mô hình, chốt mốc M0).
+- **Agent:** Codex — KVAI-M1A
+- **Mã task:** KVAI-M1A (`D:\AI\_DIEU_PHOI\TASK_KVAI-M1A.md`) — Task 4–8 của kế hoạch (bộ đo dùng chung)
+- **Nhánh:** `task/KVAI-M1A`
+- **Trạng thái:** Đang giao Codex. Song song: chờ chủ dự án đặt 1–2 phút video nói trước máy vào `bench/` → Task 3 Step 6–7 (thử 3 mô hình ASR, chọn mô hình, chốt mốc M0).
 
 ## Nghiệm thu của Claude (02/12/2026)
 - Codex không commit được: sandbox `workspace-write` để `.git` chỉ đọc → **TASK sau ghi "Commit: Claude commit khi nghiệm thu"**.
