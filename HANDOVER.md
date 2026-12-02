@@ -16,7 +16,7 @@
 
 - **M1D** (sửa đo trên TVC thật): đạt, không sửa; Claude kiểm thêm trên khung Sunhouse thật — khối xanh ngọc `#0E7081` nhận đúng, chữ trên tường trơn không nhận nhầm. `pytest` **88 passed**.
 
-- **Task 11 (học DNA 3 phong cách, Claude làm):** đo xong 10 TVC trong 25 phút (trước 51). Claude sửa thêm: màu nhấn phụ đề phải đậm màu và khác chữ chính (trước ra trắng-gần-trắng → nhấn vô hình); `captions_base.ass` ghi **tên họ font** thay vì đường dẫn (libass trước đó âm thầm thay font) + cờ Bold đúng; viền nhãn tỉ lệ theo cỡ chữ. Font: A Montserrat Bold / nhấn `#E6C88F`; B Inter Bold / `#D4AF37`; C Be Vietnam Pro ExtraBold / `#FFD400`. `pytest` **95 passed**. **Chờ chủ dự án duyệt 3 báo cáo** `dna/<phong-cach>/v1/report.md` → `build-dna --approve`.
+- **Task 11 (học DNA 3 phong cách, Claude làm):** đo xong 10 TVC trong 25 phút (trước 51). Claude sửa thêm: màu nhấn phụ đề phải đậm màu và khác chữ chính (trước ra trắng-gần-trắng → nhấn vô hình); `captions_base.ass` ghi **tên họ font** thay vì đường dẫn (libass trước đó âm thầm thay font) + cờ Bold đúng; viền nhãn tỉ lệ theo cỡ chữ. Font: A Montserrat Bold / nhấn `#E6C88F`; B Inter Bold / `#D4AF37`; C Be Vietnam Pro ExtraBold / `#FFD400`. `pytest` **95 passed**. **Chủ dự án đã duyệt cả 3 (v1, `dna/<phong-cach>/current.txt`). Mốc M1 đã chốt.**
 
 ## Quyết định mới (02/12/2026)
 - Chủ dự án chốt 3 phong cách: `mau/toi-gian/` (A: 01 Dior xưởng, 03 Chanel ELLE, 04 LV, 11 Jennie), `mau/dien-anh/` (B: 05 Chanel N°5, 06 Dior J'adore), `mau/thuong-mai/` (C: 07 Coca-Cola, 08 Sunhouse, 09 Top10 gia dụng, 10 Enchanteur); `mau/_khong-dung/` (02 hướng dẫn quay unboxing).
