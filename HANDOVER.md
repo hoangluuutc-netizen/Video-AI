@@ -16,10 +16,10 @@
 - **Đề xuất sửa kế hoạch:** Task 12 nên làm rõ mốc kết thúc hiển thị của câu gần trùng: assertion cho C2 kỳ vọng 00:06.0, tương ứng thời điểm bắt đầu C3, trong khi thời điểm cuối của C2 trong vali.json là 00:05.25. Hiện bản chép lời dùng thời điểm bắt đầu câu đích gần trùng cho mốc kết thúc C2 để đáp ứng assertion. Ngoài ra, draft.make(sentences, words, params) không nhận style dù EditPlan.style là bắt buộc; prep.run hiện gán style đã chọn khi ghi edit_plan.draft.json.
 
 - **Ngày:** 2026-12-02
-- **Agent:** Claude (không có thợ đang ghi)
-- **Mã task:** KVAI-M2A (`D:\AI\_DIEU_PHOI\TASK_KVAI-M2A.md`) — Task 12–13 (prep, kế hoạch dựng). Phần mã M0 + M1 (Task 1–10) đã nghiệm thu.
-- **Nhánh:** `main`
-- **Trạng thái:** Chờ chủ dự án: (1) 1–2 phút video nói trước máy trong `bench/` → Task 3 Step 6–7 (chọn mô hình ASR, chốt M0); (2) 5–10 video mẫu trong `mau/<ten-phong-cach>/` → Task 11 (học DNA thật, chốt M1). `build-dna` cần (1) xong trước.
+- **Agent:** Codex — KVAI-M1C
+- **Mã task:** KVAI-M1C (`D:/AI/_DIEU_PHOI/TASK_KVAI-M1C.md`) — Task 22–23 kế hoạch bổ sung hướng 3 (bộ đo + DNA cho TVC). Task 1–10, 12–13 đã nghiệm thu.
+- **Nhánh:** `task/KVAI-M1C`
+- **Trạng thái:** Đổi sang hướng 3 (thiết kế bổ sung + kế hoạch bổ sung đã commit). Chờ chủ dự án: video giọng trong `bench/`; cảnh quay sản phẩm trong `kho-canh/<ma>/`.
 
 ## Nghiệm thu KVAI-M0 (Codex làm, Claude sửa 3 lỗi)
 - DeepFilterNet bị bỏ qua âm thầm (tệp tạm C:→D:) → thư mục tạm cùng ổ + cảnh báo; thử QSV khung 16×16 → 1280×720; `load_vocab` bỏ dòng `#`.
