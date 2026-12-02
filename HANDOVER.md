@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Claude (không có thợ đang ghi)
-- **Mã task:** KVAI-M1D (`D:\AI\_DIEU_PHOI\TASK_KVAI-M1D.md`) — sửa lỗi đo trên 11 TVC thật (khối nền chữ, chữ cao bất thường, đồng nhất 3 nhóm, tốc độ build-dna). M1C đã nghiệm thu.
-- **Nhánh:** `main`
+- **Agent:** Codex — KVAI-M2B
+- **Mã task:** KVAI-M2B (`D:/AI/_DIEU_PHOI/TASK_KVAI-M2B.md`) — Task 14–16 kế hoạch gốc (cắt, khung, phụ đề + `.ass`). Mốc M1 đã chốt (3 DNA đã duyệt).
+- **Nhánh:** `task/KVAI-M2B`
 - **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
 - **Chờ chủ dự án:** video giọng 1–2 phút trong `bench/` (chọn mô hình ASR); cảnh quay sản phẩm trong `kho-canh/<ma-san-pham>/`. 11 TVC đã có trong `mau/` (dùng ở Task 11 sau M1C).
 
