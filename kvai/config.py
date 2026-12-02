@@ -11,6 +11,7 @@ class Config:
     faces: dict
     render: dict
     params: dict
+    nhip_noi: dict
 
 
 def load_config(root: Path | None = None) -> Config:
@@ -21,4 +22,5 @@ def load_config(root: Path | None = None) -> Config:
         config_path = Path(__file__).resolve().parent.parent / "kvai.toml"
     with config_path.open("rb") as stream:
         data = tomllib.load(stream)
-    return Config(root=project_root, asr=data["asr"], denoise=data["denoise"], faces=data["faces"], render=data["render"], params=data["params"])
+    return Config(root=project_root, asr=data["asr"], denoise=data["denoise"], faces=data["faces"],
+                  render=data["render"], params=data["params"], nhip_noi=data.get("nhip_noi", {}))

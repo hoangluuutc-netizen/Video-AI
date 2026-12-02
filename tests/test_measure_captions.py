@@ -1,4 +1,7 @@
 from kvai.measure import captions
+from pathlib import Path
+
+import numpy as np
 
 
 def test_fixed_text_separated_from_captions():
@@ -34,3 +37,40 @@ def test_line_count_merges_boxes_on_same_row():
     same_row = [(100, 1300, 200, 70), (320, 1302, 260, 68)]      # một dòng bị tách 2 hộp (từ đổi màu)
     two_rows = [(100, 1300, 500, 70), (120, 1385, 460, 70)]
     assert captions._line_count(same_row) == 1 and captions._line_count(two_rows) == 2
+
+
+def _blank():
+    return np.full((1280, 720, 3), 90, dtype=np.uint8)
+
+
+def _frame_with_label(text, box):
+    from PIL import Image, ImageDraw, ImageFont
+    image = Image.new("RGB", (720, 1280), (90, 90, 90))
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.truetype(str(Path.cwd() / "assets" / "fonts" / "BeVietnamPro-Bold.ttf"), 56)
+    bounds = draw.textbbox((0, 0), text, font=font)
+    x, y = 50, 250
+    if box is not None:
+        draw.rectangle((x - 20, y - 20, x + bounds[2] + 20, y + bounds[3] + 20), fill=box)
+    draw.text((x, y), text, font=font, fill=(255, 255, 255))
+    return np.asarray(image)[:, :, ::-1].copy()
+
+
+def test_graphic_text_box_detected():
+    from kvai.config import load_config
+    frames = [(t / 2, _frame_with_label("CHỐNG DÍNH", box=(14, 124, 134))) for t in range(4)]
+    tm = captions.graphic_text(frames, captions.detect_all(frames), 1280, 1.0, load_config().params)
+    assert tm is not None and tm.box and tm.color == "#FFFFFF"
+
+
+def test_graphic_text_none_when_brief():
+    from kvai.config import load_config
+    frames = [(0.0, _frame_with_label("CHỐNG DÍNH", box=None)), (0.5, _blank()), (1.0, _blank())]
+    assert captions.graphic_text(frames, captions.detect_all(frames), 1280, 1.0, load_config().params) is None
+
+
+def test_graphic_text_ignores_persistent_logo():
+    # Logo/watermark đứng yên suốt 12 s không phải chữ đồ họa; nhãn tính năng chỉ hiện 2 s.
+    from kvai.config import load_config
+    logo_only = [(t / 2, _frame_with_label("SUNHOUSE", box=None)) for t in range(18)]
+    assert captions.graphic_text(logo_only, captions.detect_all(logo_only), 1280, 1.0, load_config().params) is None

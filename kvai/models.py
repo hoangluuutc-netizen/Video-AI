@@ -67,6 +67,14 @@ class ColorStats(BaseModel):
     vavg: float
 
 
+class TextMetrics(BaseModel):
+    y_center: list[float]
+    height: list[float]
+    color: str
+    box: bool
+    box_color: str | None
+
+
 class AudioStats(BaseModel):
     lufs: float
     true_peak: float
@@ -93,6 +101,8 @@ class VideoMetrics(BaseModel):
     audio: AudioStats
     broll_ratio: float
     hook: HookStats
+    text: TextMetrics | None = None
+    letterbox: Rect | None = None
 
 
 class CaptionStyle(BaseModel):
@@ -109,6 +119,16 @@ class CaptionStyle(BaseModel):
     outline_px: int
     outline_color: str
     shadow_px: int
+
+
+class TextStyle(BaseModel):
+    y_center: Band
+    height: Band
+    color: str
+    box: bool
+    box_color: str | None
+    font_file: str = ""
+    font_size: int = 0
 
 
 class AudioTarget(BaseModel):
@@ -137,6 +157,8 @@ class StyleDNA(BaseModel):
     has_title: bool
     broll_ratio: float
     lut_file: str | None = None
+    broll_shot_len: Band | None = None
+    text_style: TextStyle | None = None
 
 
 class DnaOverrides(BaseModel):
@@ -150,6 +172,8 @@ class DnaOverrides(BaseModel):
     mode: Literal["cum", "tung-tu"] | None = None
     has_title: bool | None = None
     lut_file: str | None = None
+    text_color: str | None = None
+    text_box_color: str | None = None
 
 
 class Anchor(BaseModel):
@@ -168,6 +192,35 @@ class CaptionFix(Anchor):
     doi_so: bool = False
 
 
+class BrollScene(BaseModel):
+    id: str
+    file: str
+    bat_dau: float
+    ket_thuc: float
+    fingerprint: str
+    mo_ta: str = ""
+    the: list[str] = []
+    chu_the_x: float = 0.5
+    chat_luong: Literal["tot", "rung", "mo"] = "tot"
+    color: ColorStats | None = None
+
+
+class BrollCatalog(BaseModel):
+    san_pham: str
+    scenes: list[BrollScene] = []
+
+
+class BrollPick(Anchor):
+    canh: str
+    nhan: str | None = None
+
+
+class ResolvedBroll(BaseModel):
+    word_ids: list[int]
+    scene: BrollScene
+    label: str | None
+
+
 class EditPlan(BaseModel):
     version: Literal[1] = 1
     style: str
@@ -177,6 +230,7 @@ class EditPlan(BaseModel):
     nhan: list[Anchor] = []
     tieu_de: str | None = None
     nhac: str | None = None
+    canh_phu: list[BrollPick] = []
 
 
 class ResolvedPlan(BaseModel):
@@ -187,6 +241,7 @@ class ResolvedPlan(BaseModel):
     title: str | None
     music: str | None
     number_warnings: list[str]
+    broll: list[ResolvedBroll] = []
 
 
 class Segment(BaseModel):
@@ -223,6 +278,23 @@ class ColorParams(BaseModel):
     bm: float = 0
 
 
+class BrollOverlay(BaseModel):
+    out_start: float
+    out_end: float
+    file: str
+    src_start: float
+    crop: Rect
+    crop_end: Rect | None = None
+    color: ColorParams = ColorParams()
+
+
+class LabelEvent(BaseModel):
+    text: str
+    start: float
+    end: float
+    y_center: int
+
+
 class MusicPlan(BaseModel):
     path: str
     gain_db: float
@@ -256,3 +328,6 @@ class Timeline(BaseModel):
     lut_file: str | None = None
     audio: AudioPlan
     caption_style: CaptionStyle
+    broll: list[BrollOverlay] = []
+    labels: list[LabelEvent] = []
+    text_style: TextStyle | None = None

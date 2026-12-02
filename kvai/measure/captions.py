@@ -4,7 +4,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from kvai.models import CaptionMetrics, Word
+from kvai.models import CaptionMetrics, TextMetrics, Word
 
 Box = tuple[int, int, int, int]
 
@@ -119,8 +119,13 @@ def dominant_colors(frame: np.ndarray, boxes: list[Box]) -> tuple[str, str | Non
     return main, highlight
 
 
-def analyze(frames: list[tuple[float, np.ndarray]], words: list[Word], frame_h: int, fixed_s: float) -> tuple[CaptionMetrics | None, bool]:
-    detected = [(t, detect_boxes(frame)) for t, frame in frames]
+def detect_all(frames: list[tuple[float, np.ndarray]]) -> list[tuple[float, list[Box]]]:
+    return [(t, detect_boxes(frame)) for t, frame in frames]
+
+
+def analyze(frames: list[tuple[float, np.ndarray]], words: list[Word], frame_h: int, fixed_s: float,
+            detected: list[tuple[float, list[Box]]] | None = None) -> tuple[CaptionMetrics | None, bool]:
+    detected = detected if detected is not None else detect_all(frames)
     tracks = _tracks(detected)
     fixed, moving = split_fixed(tracks, fixed_s)
     title = any(np.mean([b[1] for b in tr.boxes]) < frame_h * 0.35 and tr.times[0] <= 3 for tr in fixed)
@@ -144,3 +149,61 @@ def analyze(frames: list[tuple[float, np.ndarray]], words: list[Word], frame_h: 
     metrics = CaptionMetrics(y_center=ycenters, height=heights, words_per_chunk=chunks, lines=lines,
                              mode=mode, main_color=main, highlight_color=highlight)
     return metrics, title
+
+
+def _box_background(frame: np.ndarray, box: Box, ring_factor: float, std_max: float,
+                    contrast_min: float, text_color: str) -> str | None:
+    h, w = frame.shape[:2]
+    x, y, bw, bh = box
+    pad = max(1, round(bh * ring_factor))
+    x1, y1, x2, y2 = max(0, x - pad), max(0, y - pad), min(w, x + bw + pad), min(h, y + bh + pad)
+    region = frame[y1:y2, x1:x2]
+    if not region.size:
+        return None
+    mask = np.ones(region.shape[:2], dtype=bool)
+    ix1, iy1, ix2, iy2 = max(0, x - x1), max(0, y - y1), min(region.shape[1], x + bw - x1), min(region.shape[0], y + bh - y1)
+    mask[iy1:iy2, ix1:ix2] = False
+    pixels = region[mask]
+    if len(pixels) < 10 or float(np.mean(np.std(pixels.astype(float), axis=0))) >= std_max:
+        return None
+    bgr = np.median(pixels, axis=0)
+    rgb = bgr[::-1]
+    text = np.asarray([int(text_color[i:i + 2], 16) for i in (1, 3, 5)], dtype=float)
+    if float(np.linalg.norm(rgb - text)) <= contrast_min:
+        return None
+    red, green, blue = np.clip(np.rint(rgb), 0, 255).astype(int)
+    return "#%02X%02X%02X" % (red, green, blue)
+
+
+def graphic_text(frames: list[tuple[float, np.ndarray]], detected: list[tuple[float, list[Box]]],
+                 frame_h: int, min_s: float, params: dict) -> TextMetrics | None:
+    tracks = _tracks(detected)
+    fixed, _ = split_fixed(tracks, min_s)
+    # Chữ đứng yên quá lâu là logo/watermark ("CHANEL presents", logo góc TVC), không phải nhãn tính năng.
+    max_s = float(params.get("graphic_text_max_s", 8.0))
+    fixed = [track for track in fixed if track.times[-1] - track.times[0] <= max_s]
+    if not fixed:
+        return None
+    boxes = [box for track in fixed for box in track.boxes]
+    y_centers = [(y + bh / 2) / frame_h for _, y, _, bh in boxes]
+    heights = [bh / frame_h for _, _, _, bh in boxes]
+    frame_map = {t: frame for t, frame in frames}
+    colors = []
+    box_colors = []
+    for track in fixed:
+        for t, box in zip(track.times, track.boxes):
+            frame = frame_map.get(t)
+            if frame is None:
+                continue
+            colors.append(dominant_colors(frame, [box])[0])
+            found = _box_background(frame, box,
+                                    float(params.get("text_box_ring", 0.4)),
+                                    float(params.get("text_box_std_max", 18)),
+                                    float(params.get("text_box_contrast_min", 60)),
+                                    colors[-1])
+            box_colors.append(found)
+    color = Counter(colors).most_common(1)[0][0] if colors else "#FFFFFF"
+    valid_boxes = [value for value in box_colors if value is not None]
+    has_box = len(valid_boxes) > len(box_colors) / 2 if box_colors else False
+    box_color = Counter(valid_boxes).most_common(1)[0][0] if has_box and valid_boxes else None
+    return TextMetrics(y_center=y_centers, height=heights, color=color, box=has_box, box_color=box_color)

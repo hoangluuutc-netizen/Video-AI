@@ -84,7 +84,7 @@ broll_push_in = 0.05
 broll_default_len_s = 2.0
 ```
 
-`[params]` thêm: `graphic_text_s=1.0` · `letterbox_min_frac=0.04` · `text_box_ring=0.4` · `text_box_std_max=18` · `text_box_contrast_min=60` · `broll_min_scene_s=0.8` · `broll_max_scene_s=8.0` · `broll_split_s=6.0`.
+`[params]` thêm: `graphic_text_s=1.0` · `graphic_text_max_s=8.0` (dài hơn = logo, loại) · `letterbox_min_frac=0.04` · `text_box_ring=0.4` · `text_box_std_max=18` · `text_box_contrast_min=60` · `broll_min_scene_s=0.8` · `broll_max_scene_s=8.0` · `broll_split_s=6.0`.
 
 `Config` thêm thuộc tính `nhip_noi: dict` (đọc `data.get("nhip_noi", {})`).
 

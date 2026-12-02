@@ -16,11 +16,10 @@ class ConsistencyReport:
 
 def _features(m):
     shot = float(np.median([s.end - s.start for s in m.shots])) if m.shots else np.nan
-    pauses = float(np.median(m.pauses)) if m.pauses else np.nan
-    caption = float(np.median(m.caption.y_center)) if m.caption and m.caption.y_center else np.nan
-    return np.asarray([shot, m.speech_rate if m.speech_rate is not None else np.nan,
-                       pauses, caption, m.audio.lufs, m.color.satavg,
-                       m.cut_framing_change_ratio if m.cut_framing_change_ratio is not None else np.nan], dtype=float)
+    graphic = float(m.text is not None)
+    text_height = float(np.median(m.text.height)) if m.text and m.text.height else np.nan
+    return np.asarray([shot, m.color.yavg, m.color.satavg, m.color.uavg, m.color.vavg,
+                       m.audio.lufs, graphic, text_height], dtype=float)
 
 
 def check(metrics: dict[str, object]) -> ConsistencyReport:

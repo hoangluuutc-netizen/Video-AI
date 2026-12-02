@@ -1,7 +1,8 @@
 from pathlib import Path
 
 
-def write(path: Path, dna, consistency=None, sheet_links: list[str] | None = None) -> Path:
+def write(path: Path, dna, consistency=None, sheet_links: list[str] | None = None,
+          nhip_noi: dict | None = None) -> Path:
     path = Path(path)
     rows = ["# Báo cáo DNA phong cách", "", f"- Phong cách: **{dna.style}** v{dna.version}",
             f"- Video mẫu: {dna.n_refs}", "", "## Chỉ số", "", "| Chỉ số | p25 | Trung vị | p75 |", "|---|---:|---:|---:|"]
@@ -23,6 +24,25 @@ def write(path: Path, dna, consistency=None, sheet_links: list[str] | None = Non
               "", "## Âm thanh", "", f"{dna.audio.lufs:.1f} LUFS · nhạc: {'có' if dna.audio.has_music else 'không'} · "
               f"mức nhạc: {dna.audio.music_offset_db if dna.audio.music_offset_db is not None else 'không đo được'} dB", "",
              "## Đồng nhất", "", consistency.table_md if consistency else "Chưa có báo cáo đồng nhất.", "", "## Ảnh mẫu", ""]
+    if nhip_noi is not None:
+        marker = rows.index("## Đồng nhất")
+        section = ["## Nhịp nói (mặc định, `kvai.toml [nhip_noi]`)", "", "| Thông số | Giá trị |", "|---|---|"]
+        section.extend(f"| `{name}` | `{value}` |" for name, value in nhip_noi.items())
+        rows[marker:marker] = section + [""]
+    marker = rows.index("## Đồng nhất")
+    visual = ["## Chất hình (từ TVC)", "", "| Chỉ số | Giá trị |", "|---|---|"]
+    visual.extend(f"| Màu — {name} | {value.median:.3f} |" for name, value in dna.color.items())
+    if dna.broll_shot_len is not None:
+        visual.append(f"| Độ dài cú máy TVC | {dna.broll_shot_len.p25:.3f} / {dna.broll_shot_len.median:.3f} / {dna.broll_shot_len.p75:.3f} s |")
+    if dna.text_style is None:
+        visual.append("| Chữ đồ họa | Không đo được |")
+    else:
+        ts = dna.text_style
+        swatches = f"<span style=\"color:{ts.color}\">■</span> {ts.color}"
+        if ts.box_color:
+            swatches += f" · nền <span style=\"color:{ts.box_color}\">■</span> {ts.box_color}"
+        visual.append(f"| Chữ đồ họa | {swatches} · khối nền: {'có' if ts.box else 'không'} · y={ts.y_center.median:.3f} · cao={ts.height.median:.3f} |")
+    rows[marker:marker] = visual + [""]
     rows += [f"- [{link}]({link})" for link in (sheet_links or [])]
     path.write_text("\n".join(rows).rstrip() + "\n", encoding="utf-8")
     return path

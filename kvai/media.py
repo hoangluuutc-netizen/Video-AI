@@ -5,6 +5,7 @@ from typing import Iterator
 import numpy as np
 
 from kvai import ffmpeg
+from kvai.models import Rect
 
 
 def extract_audio(src: Path, dst: Path, sr: int = 48000, mono: bool = False) -> Path:
@@ -59,16 +60,48 @@ def normalize(src: Path, dst: Path, max_fps: int = 30) -> Path:
     return dst
 
 
+def cropdetect(src: Path, duration: float) -> Rect | None:
+    """Sample ten points with FFmpeg cropdetect and return a meaningful inner frame."""
+    info = ffmpeg.probe(src)
+    stream = _video_stream(info)
+    width, height = int(stream["width"]), int(stream["height"])
+    if duration <= 0:
+        return None
+    result = ffmpeg.run(["-i", str(src), "-vf", f"fps=10/{duration},cropdetect=limit=24:round=2",
+                         "-an", "-f", "null", "-"])
+    found = []
+    for w, h, x, y in __import__("re").findall(r"crop=(\d+):(\d+):(\d+):(\d+)", result.stderr):
+        found.append(Rect(x=int(x), y=int(y), w=int(w), h=int(h)))
+    if not found:
+        return None
+    # Cropdetect emits one result per sampled frame; use the most frequent geometry.
+    from collections import Counter
+    crop = Counter((r.x, r.y, r.w, r.h) for r in found).most_common(1)[0][0]
+    rect = Rect(x=crop[0], y=crop[1], w=crop[2], h=crop[3])
+    threshold = 0.04
+    try:
+        from kvai.config import load_config
+        threshold = load_config().params.get("letterbox_min_frac", threshold)
+    except (OSError, KeyError):
+        pass
+    if (height - rect.h) / height >= threshold or (width - rect.w) / width >= threshold:
+        return rect
+    return None
+
+
 def _scaled_size(width: int, height: int, max_side: int) -> tuple[int, int]:
     scale = min(1.0, max_side / max(width, height))
     return max(2, round(width * scale / 2) * 2), max(2, round(height * scale / 2) * 2)
 
 
-def iter_frames(src: Path, fps: float, max_side: int) -> Iterator[tuple[float, np.ndarray]]:
+def iter_frames(src: Path, fps: float, max_side: int, crop: Rect | None = None) -> Iterator[tuple[float, np.ndarray]]:
     info = ffmpeg.probe(src)
     stream = _video_stream(info)
-    width, height = _scaled_size(int(stream["width"]), int(stream["height"]), max_side)
-    args = ["ffmpeg", "-v", "error", "-i", str(src), "-vf", f"fps={fps},scale={width}:{height}",
+    source_w = crop.w if crop else int(stream["width"])
+    source_h = crop.h if crop else int(stream["height"])
+    width, height = _scaled_size(source_w, source_h, max_side)
+    filters = ([f"crop={crop.w}:{crop.h}:{crop.x}:{crop.y}"] if crop else []) + [f"fps={fps}", f"scale={width}:{height}"]
+    args = ["ffmpeg", "-v", "error", "-i", str(src), "-vf", ",".join(filters),
             "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
     proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     index = 0
@@ -94,14 +127,17 @@ def iter_frames(src: Path, fps: float, max_side: int) -> Iterator[tuple[float, n
             proc.stderr.close()
 
 
-def frames_at(src: Path, times: list[float], max_side: int) -> list[np.ndarray]:
+def frames_at(src: Path, times: list[float], max_side: int, crop: Rect | None = None) -> list[np.ndarray]:
     info = ffmpeg.probe(src)
     stream = _video_stream(info)
-    width, height = _scaled_size(int(stream["width"]), int(stream["height"]), max_side)
+    source_w = crop.w if crop else int(stream["width"])
+    source_h = crop.h if crop else int(stream["height"])
+    width, height = _scaled_size(source_w, source_h, max_side)
     result = []
     for t in times:
+        filters = ([f"crop={crop.w}:{crop.h}:{crop.x}:{crop.y}"] if crop else []) + [f"scale={width}:{height}"]
         args = ["ffmpeg", "-v", "error", "-ss", str(max(0, t)), "-i", str(src), "-frames:v", "1",
-                "-vf", f"scale={width}:{height}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+                "-vf", ",".join(filters), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
         run = subprocess.run(args, capture_output=True)
         if run.returncode:
             raise ffmpeg.FfmpegError(run.stderr.decode("utf-8", errors="replace"))

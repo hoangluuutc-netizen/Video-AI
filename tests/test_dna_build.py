@@ -1,4 +1,5 @@
 import pytest
+import shutil
 
 from kvai.dna import build
 
@@ -30,3 +31,17 @@ def test_finalize_copies_rules_and_builds_title_style(tmp_path, measured_draft):
     vdir = measured_draft.parent
     assert (vdir / "rules.md").read_text(encoding="utf-8") == "- Tô màu giá và số.\n"
     assert result.has_title and "Style: Title," in (vdir / "captions_base.ass").read_text(encoding="utf-8")
+
+
+def test_draft_runs_without_asr_model(tmp_path, make_video, monkeypatch, cfg_with_root):
+    from kvai import asr
+    from kvai.measure import faces
+    refs = tmp_path / "mau"
+    refs.mkdir()
+    shutil.copy(make_video(seconds=2.0), refs / "a.mp4")
+    cfg = cfg_with_root(tmp_path)
+    cfg.asr["model"] = ""
+    monkeypatch.setattr(faces, "track", lambda *a, **k: [])
+    monkeypatch.setattr(asr, "transcribe", lambda *a, **k: (_ for _ in ()).throw(AssertionError("không được gọi ASR")))
+    vdir = build.draft(refs, "s", cfg)
+    assert (vdir / "draft" / "dna_measured.json").exists() and not (vdir / "draft" / "transcripts").exists()

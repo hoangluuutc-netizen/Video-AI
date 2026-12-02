@@ -27,3 +27,14 @@ def test_signalstats_and_loudness(make_video, tmp_path):
     lufs, peak = audio_module.loudness(wav)
     stats = color.signalstats(make_video(seconds=2), 0, 1)
     assert lufs < 0 and peak > -100 and stats.yavg > 0
+
+
+def test_signalstats_crop_ignores_bars(tmp_path):
+    from kvai import ffmpeg
+    from kvai.models import Rect
+    plain, lb = tmp_path / "p.mp4", tmp_path / "lb.mp4"
+    ffmpeg.run(["-f", "lavfi", "-i", "testsrc2=s=1920x800:d=2", str(plain)])
+    ffmpeg.run(["-i", str(plain), "-vf", "pad=1920:1080:0:140:black", str(lb)])
+    a = color.signalstats(plain, 0, 2).yavg
+    b = color.signalstats(lb, 0, 2, crop=Rect(x=0, y=140, w=1920, h=800)).yavg
+    assert abs(a - b) <= 3

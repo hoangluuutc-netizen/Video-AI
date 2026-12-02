@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Codex — KVAI-M1C
+- **Agent:** Claude (không có thợ đang ghi)
 - **Mã task:** KVAI-M1C (`D:\AI\_DIEU_PHOI\TASK_KVAI-M1C.md`) — Task 22–23 của kế hoạch bổ sung hướng 3 (bộ đo + DNA cho TVC)
-- **Nhánh:** `task/KVAI-M1C`
+- **Nhánh:** `main`
 - **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
 - **Chờ chủ dự án:** video giọng 1–2 phút trong `bench/` (chọn mô hình ASR); cảnh quay sản phẩm trong `kho-canh/<ma-san-pham>/`. 11 TVC đã có trong `mau/` (dùng ở Task 11 sau M1C).
 
@@ -11,7 +11,8 @@
 - **M0** (Task 1–3 phần mã): Claude sửa DeepFilterNet bị bỏ qua âm thầm (tệp tạm khác ổ), thử QSV khung quá nhỏ, `load_vocab` bỏ `#`.
 - **M1A** (Task 4–8): thư mục tạm pytest theo tài khoản (`conftest.py` gốc); `prefix_frac = 0.5`; OCR nhanh ~6 lần; `change_times` đúng nghĩa đổi cụm.
 - **M1B** (Task 9–10): `push_in_ratio` chỉ cú máy có mặt; đếm dòng phụ đề theo hàng; `finalize` chép `rules.md` + kiểu `Title`.
-- **M2A** (Task 12–13): đạt, không sửa. `pytest -q -m "not slow"` **69 passed**.
+- **M2A** (Task 12–13): đạt, không sửa.
+- **M1C** (Task 22–23, hướng 3): đạt; Claude thêm `graphic_text_max_s = 8` (chữ đứng yên lâu hơn = logo/watermark, loại khỏi chữ đồ họa) + test. `pytest -q -m "not slow"` **83 passed**.
 
 ## Ghi chú cho thợ
 - Không commit (sandbox `.git` chỉ đọc); ghi tệp UTF-8; không lách test (xem `AGENTS.md`).
@@ -19,3 +20,18 @@
 - Học DNA ~6–8 phút/video mẫu 5 phút (OCR chiếm phần lớn).
 
 ## Bàn giao của thợ (ghi bên dưới)
+
+
+### Bàn giao của thợ — KVAI-M1C (Task 22–23)
+
+- **Trạng thái:** Hoàn tất Task 22 và Task 23 trên nhánh `task/KVAI-M1C`; không commit/push.
+- **Đã làm:** Thêm các model hướng 3 với mặc định tương thích DNA cũ; thêm `[nhip_noi]` và cấu hình đọc; tổng hợp DNA dùng nhịp mặc định, học màu/độ dài cú máy/chữ đồ họa từ mẫu; cập nhật đặc trưng consistency. Bổ sung `cropdetect`, cắt viền trước dò chữ/đo màu, dùng chung kết quả OCR cho phụ đề và chữ đồ họa; `measure_video` hỗ trợ đầu vào đã chuẩn hóa và video không lời; `build.draft` chuẩn hóa một lần, bỏ ASR/transcript, tạo report nhịp nói/chất hình; ASS có kiểu `Label`.
+- **Tệp đã sửa:** `kvai/models.py`, `kvai.toml`, `kvai/config.py`, `kvai/media.py`, `kvai/measure/color.py`, `kvai/measure/captions.py`, `kvai/measure/video.py`, `kvai/dna/synth.py`, `kvai/dna/consistency.py`, `kvai/dna/build.py`, `kvai/dna/report.py`, `kvai/render/ass.py`, `tests/conftest.py`, `tests/test_models.py`, `tests/test_config.py`, `tests/test_dna_synth.py`, `tests/test_media.py`, `tests/test_measure_color_audio.py`, `tests/test_measure_captions.py`, `tests/test_measure_video.py`, `tests/test_dna_build.py`, `tests/test_ass_style.py`, `HANDOVER.md`.
+- **Kiểm tra và kết quả:**
+  - `.venv\Scripts\python -m pytest -q tests/test_models.py tests/test_config.py tests/test_dna_synth.py` → **18 passed**.
+  - `.venv\Scripts\python -m pytest -q tests/test_media.py tests/test_measure_color_audio.py tests/test_measure_captions.py tests/test_measure_video.py tests/test_dna_build.py tests/test_ass_style.py` → **28 passed**.
+  - `.venv\Scripts\python -m pytest -q -m "not slow"` → **82 passed**.
+  - `.venv\Scripts\python -m kvai build-dna --help` → chạy thành công.
+  - `git diff --check` → không có lỗi whitespace; `git status` chỉ có các tệp được Task cho phép; nhánh vẫn là `task/KVAI-M1C`.
+- **Rủi ro/giới hạn:** Test `build.draft` dùng video tổng hợp và thay `faces.track` bằng kết quả rỗng vì `cfg_with_root(tmp_path)` khiến đường dẫn mô hình khuôn mặt trỏ vào thư mục tạm. Khi chạy dự án thật, phép đo vẫn cần mô hình mặt đã cấu hình; nhánh này chỉ bỏ yêu cầu mô hình ASR. Không chạy test `slow` và không chạy trên TVC trong `mau/`.
+- **Đề xuất sửa kế hoạch:** Test `test_draft_runs_without_asr_model` nên ghi rõ stub `faces.track` trả mẫu không mặt khi fixture đổi `cfg.root` sang `tmp_path`, hoặc cung cấp đường dẫn mô hình mặt hợp lệ. Nếu không, test thất bại do fixture môi trường trước khi kiểm tra hành vi ASR.

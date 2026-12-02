@@ -142,6 +142,32 @@ def fake_metrics_two_groups(fake_metrics):
 
 
 @pytest.fixture
+def tvc_metrics():
+    from kvai.models import AudioStats, ColorStats, HookStats, Shot, TextMetrics, VideoMetrics
+    result = []
+    for _ in range(3):
+        result.append(VideoMetrics(
+            duration=7.0, fps=30, width=1080, height=1920,
+            shots=[Shot(start=0.0, end=1.0, face_ratio=None, eye_y=None),
+                   Shot(start=1.0, end=2.5, face_ratio=None, eye_y=None),
+                   Shot(start=2.5, end=4.5, face_ratio=None, eye_y=None),
+                   Shot(start=4.5, end=7.0, face_ratio=None, eye_y=None)],
+            pauses=[], speech_rate=None, cut_framing_change_ratio=None, caption=None,
+            color=ColorStats(yavg=110, ylow=16, yhigh=235, satavg=36, uavg=126, vavg=131),
+            audio=AudioStats(lufs=-16, true_peak=-1.5, music_offset_db=None),
+            broll_ratio=0.1,
+            hook=HookStats(first_sentence_s=None, caption_from_zero=False, has_title=False),
+            text=TextMetrics(y_center=[0.2], height=[0.05], color="#FFFFFF", box=True,
+                             box_color="#0E7C86")))
+    return result
+
+
+@pytest.fixture
+def tvc_metrics_no_text(tvc_metrics):
+    return [metric.model_copy(update={"text": None}, deep=True) for metric in tvc_metrics]
+
+
+@pytest.fixture
 def measured_draft(tmp_path, dna):
     import json
     draft = tmp_path / "dna" / "s" / "v1" / "draft"

@@ -2,13 +2,12 @@ import json
 import re
 from pathlib import Path
 
-from kvai import asr, fonts, media, sheets
+from kvai import fonts, media, sheets
 from kvai.config import load_config
 from kvai.dna import consistency, report, synth, skillblock
 from kvai.measure.video import measure_video
 from kvai.models import DnaOverrides, StyleDNA, Word
 from kvai.render import ass
-from kvai.text import split_sentences
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm"}
 
@@ -24,8 +23,6 @@ def _next_version(style_root: Path) -> int:
 
 def draft(refs_dir: Path, style: str, cfg) -> Path:
     refs_dir = Path(refs_dir)
-    if not cfg.asr.get("model"):
-        raise ValueError("Chưa chọn mô hình nhận dạng giọng — chạy `python -m kvai asr-bench` rồi ghi `[asr] model` trong `kvai.toml`.")
     refs = sorted(p for p in refs_dir.iterdir() if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS)
     if not refs:
         raise ValueError(f"Không tìm thấy video mẫu trong {refs_dir}")
@@ -33,26 +30,20 @@ def draft(refs_dir: Path, style: str, cfg) -> Path:
     version = _next_version(style_root)
     version_dir = style_root / f"v{version}"
     draft_dir = version_dir / "draft"
-    metrics_dir, sheets_dir, transcripts_dir = (draft_dir / n for n in ("metrics", "sheets", "transcripts"))
-    for folder in (metrics_dir, sheets_dir, transcripts_dir): folder.mkdir(parents=True, exist_ok=True)
+    metrics_dir, sheets_dir = (draft_dir / n for n in ("metrics", "sheets"))
+    for folder in (metrics_dir, sheets_dir): folder.mkdir(parents=True, exist_ok=True)
     measured, names = [], []
     for ref in refs:
         name = ref.stem
         work = draft_dir / "work" / name
         normalized = media.normalize(ref, work / "normalized.mp4", cfg.render.get("max_fps", 30))
-        wav = media.extract_audio(normalized, work / "transcript.wav", sr=16000, mono=True)
-        vocabulary = asr.load_vocab(Path(cfg.root) / "assets" / "tu-dien.txt") if (Path(cfg.root) / "assets" / "tu-dien.txt").is_file() else []
-        words = asr.transcribe(wav, cfg.asr["model"], vocabulary, cfg)
-        metric = measure_video(normalized, cfg, words=words, work=work / "measure")
+        metric = measure_video(normalized, cfg, words=[], work=work / "measure", normalized=True)
         measured.append(metric); names.append(name)
         (metrics_dir / f"{name}.json").write_text(metric.model_dump_json(indent=2), encoding="utf-8")
         duration = metric.duration
         times = [duration * (i + .5) / 16 for i in range(16)]
         frames = media.frames_at(normalized, times, 720)
         sheets.contact_sheet(frames, [f"{t // 60:02.0f}:{t % 60:04.1f}" for t in times], 4).save(sheets_dir / f"{name}.png")
-        sentences = split_sentences(words, cfg.params.get("sentence_gap_s", .6))
-        lines = [f"C{s.id} [{s.start // 60:02.0f}:{s.start % 60:04.1f}–{s.end // 60:02.0f}:{s.end % 60:04.1f}] {s.text}" for s in sentences]
-        (transcripts_dir / f"{name}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     check = consistency.check(dict(zip(names, measured)))
     (draft_dir / "consistency.md").write_text(check.table_md, encoding="utf-8")
     font_paths = fonts.candidates(Path(cfg.root) / "assets" / "fonts")
@@ -63,7 +54,7 @@ def draft(refs_dir: Path, style: str, cfg) -> Path:
         draw.rectangle((850, index * 90 + 2, 1198, index * 90 + 28), fill="white")
         draw.text((855, index * 90 + 5), font_path.name, fill="black")
     specimen.save(draft_dir / "fonts.png")
-    dna = synth.synthesize(measured, style, version)
+    dna = synth.synthesize(measured, style, version, nhip=cfg.nhip_noi)
     (draft_dir / "dna_measured.json").write_text(dna.model_dump_json(indent=2), encoding="utf-8")
     return version_dir
 
@@ -93,9 +84,12 @@ def finalize(style: str, cfg, version: int | None = None) -> StyleDNA:
     font_path = Path(result.caption.font_file)
     if not font_path.is_absolute(): font_path = Path(cfg.root) / font_path
     result.caption.font_size = fonts.calibrate_size(font_path, result.caption.height.median * 1920)
+    if result.text_style is not None:
+        result.text_style.font_file = result.caption.font_file
+        result.text_style.font_size = fonts.calibrate_size(font_path, result.text_style.height.median * 1920)
     (draft_dir.parent / "style_dna.json").write_text(result.model_dump_json(indent=2), encoding="utf-8")
     title_size = round(result.caption.font_size * 1.3) if result.has_title else None
-    (draft_dir.parent / "captions_base.ass").write_text(ass.header(result.caption, title_size), encoding="utf-8")
+    (draft_dir.parent / "captions_base.ass").write_text(ass.header(result.caption, title_size, label=result.text_style), encoding="utf-8")
     rules = rules_path.read_text(encoding="utf-8")
     # rules.md thuộc bộ DNA chính thức (v<N>/rules.md) — khâu dựng đọc ở đó, không đọc trong draft/.
     (draft_dir.parent / "rules.md").write_text(rules, encoding="utf-8")
@@ -103,7 +97,8 @@ def finalize(style: str, cfg, version: int | None = None) -> StyleDNA:
     consistency_path = draft_dir / "consistency.md"
     check = consistency.ConsistencyReport([], None, False, consistency_path.read_text(encoding="utf-8") if consistency_path.exists() else "")
     report.write(draft_dir.parent / "report.md", result, check,
-                 [f"draft/sheets/{p.name}" for p in sorted((draft_dir / "sheets").glob("*.png"))] if (draft_dir / "sheets").exists() else [])
+                 sheet_links=[f"draft/sheets/{p.name}" for p in sorted((draft_dir / "sheets").glob("*.png"))]
+                 if (draft_dir / "sheets").exists() else [], nhip_noi=cfg.nhip_noi)
     report_path = draft_dir.parent / "report.md"
     if warning:
         report_path.write_text(report_path.read_text(encoding="utf-8") + warning, encoding="utf-8")

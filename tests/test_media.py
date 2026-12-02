@@ -1,6 +1,7 @@
 import inspect
 
 import numpy as np
+import pytest
 
 from kvai import ffmpeg, media
 
@@ -39,3 +40,15 @@ def test_iter_frames_is_generator(make_video):
 def test_frames_at(make_video):
     frames = media.frames_at(make_video(seconds=2), [0.2, 1.0], max_side=100)
     assert len(frames) == 2 and frames[0].shape[0] <= 100
+
+
+def test_cropdetect_finds_letterbox(tmp_path):
+    src = tmp_path / "lb.mp4"
+    ffmpeg.run(["-f", "lavfi", "-i", "testsrc2=s=1920x800:d=2", "-vf",
+                "pad=1920:1080:0:140:black", str(src)])
+    r = media.cropdetect(src, 2.0)
+    assert r is not None and r.h == pytest.approx(800, abs=8) and r.y == pytest.approx(140, abs=8)
+
+
+def test_cropdetect_none_without_bars(make_video):
+    assert media.cropdetect(make_video(seconds=2.0, size="1920x1080"), 2.0) is None
