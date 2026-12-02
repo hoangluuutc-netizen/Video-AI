@@ -351,7 +351,7 @@ Làm sau Task 18 gốc.
 - Test: `tests/test_render_broll.py`
 
 **Interfaces:**
-- Produces: `render.broll.render_overlays(tl: Timeline, work: Path) -> list[Path]` — mỗi `BrollOverlay`: `-ss src_start -i file -frames:v N` (N = round((out_end−out_start)·fps)), `crop` → `scale=1080:1920` → `eq`/`colorbalance` theo `overlay.color` → zoom trượt tới `crop_end` (`scale=…:eval=frame` + crop cố định) → `fps`, **không tiếng**, libx264 crf 14 → `work/broll/<i>.mp4`. `final.render` chồng từng tệp bằng `setpts=PTS+out_start/TB` + `overlay=enable='between(t,out_start,out_end)':eof_action=pass`; **tiếng giữ nguyên** `audio_final.wav`; phụ đề + nhãn (ASS) đè lên sau cùng.
+- Produces: `render.broll.render_overlays(tl: Timeline, work: Path) -> list[Path]` — mỗi `BrollOverlay`: `-ss src_start -i file -frames:v N` (N = round((out_end−out_start)·fps)), `crop` → `scale=1080:1920` → `eq`/`colorbalance` theo `overlay.color` → zoom trượt tới `crop_end` (`scale=…:eval=frame` + crop cố định) → `fps`, **không tiếng**, libx264 crf 14 → `work/broll/<i>.mp4`. `final.render` chồng từng tệp bằng `setpts=PTS+out_start/TB` + `overlay=enable='between(t,out_start,out_end)':eof_action=pass`; **tiếng giữ nguyên** `audio_final.wav`; phụ đề + nhãn (ASS) đè lên sau cùng — ghi ASS bằng `ass.write(..., labels=tl.labels, label_style=tl.text_style)` (nhãn theo kiểu chữ đồ họa của DNA, không mượn kiểu phụ đề).
 
 - [ ] **Step 1: Viết test hỏng**
 

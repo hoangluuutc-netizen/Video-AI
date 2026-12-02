@@ -35,3 +35,13 @@ def test_choose_push_in_ratio_skips_short():
     selected = framing.choose_push_in(segments, 0.4)
     assert sum(selected) == 2
     assert not any(pick for pick, segment in zip(selected, segments) if segment.src_end - segment.src_start < 1.5)
+
+
+def test_push_in_clamped_to_source_and_upscale_limit():
+    seg = models.Segment(src_start=0, src_end=3, crop=models.Rect(x=0, y=0, w=1080, h=1920))
+    face = (0.94, 0.85, 0.12, 0.2)
+    updated = framing.push_in(seg, face, 1920, 1080, 1.35)
+    crop = updated.crop_end
+    assert crop is not None and crop.w < seg.crop.w and crop.h < seg.crop.h
+    assert crop.x >= 0 and crop.y >= 0 and crop.x + crop.w <= 1920 and crop.y + crop.h <= 1080
+    assert 1080 / crop.h <= 1.35 + 1e-6

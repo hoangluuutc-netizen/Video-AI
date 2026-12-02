@@ -2,7 +2,7 @@ from pathlib import Path
 
 from fontTools.ttLib import TTFont
 
-from kvai.models import CaptionEvent, CaptionStyle, TextStyle, TitleEvent
+from kvai.models import Band, CaptionEvent, CaptionStyle, LabelEvent, TextStyle, TitleEvent
 
 _ROOT = Path(__file__).resolve().parents[2]
 
@@ -100,11 +100,20 @@ def _caption_text(event: CaptionEvent, style: CaptionStyle) -> str:
 
 
 def write(path: Path, style: CaptionStyle, events: list[CaptionEvent],
-          title: TitleEvent | None) -> Path:
-    """Write caption and optional title events in ASS format."""
+          title: TitleEvent | None, labels: list[LabelEvent] | None = None,
+          label_style: TextStyle | None = None) -> Path:
+    """Write caption, title, and optional feature-label events in ASS format."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    output = [header(style, title_size=None)]
+    # Nhãn theo kiểu chữ đồ họa học từ TVC (Timeline.text_style); chỉ khi không có mới mượn kiểu phụ đề.
+    if label_style is None:
+        label_style = TextStyle(y_center=Band(p25=.5, median=.5, p75=.5),
+                                height=Band(p25=.04, median=.04, p75=.04),
+                                color=style.main_color, box=False, box_color=None,
+                                font_file=style.font_file, font_size=style.font_size)
+    elif not label_style.font_file:
+        label_style = label_style.model_copy(update={"font_file": style.font_file})
+    output = [header(style, title_size=None, label=label_style if labels else None)]
     if title is not None:
         title_text = _safe_text(title.text)
         output.append(f"Dialogue: 0,{_time(title.start)},{_time(title.end)},Title,,0,0,0,,"
@@ -113,5 +122,8 @@ def write(path: Path, style: CaptionStyle, events: list[CaptionEvent],
         text = _caption_text(event, style)
         output.append(f"Dialogue: 0,{_time(event.start)},{_time(event.end)},Cap,,0,0,0,,"
                       f"{{\\an5\\pos(540,{event.y_center})}}{text}\n")
+    for event in labels or []:
+        output.append(f"Dialogue: 1,{_time(event.start)},{_time(event.end)},Label,,0,0,0,,"
+                      f"{{\\an5\\pos(540,{event.y_center})}}{_safe_text(event.text)}\n")
     path.write_text("".join(output), encoding="utf-8")
     return path

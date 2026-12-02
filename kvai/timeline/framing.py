@@ -82,15 +82,26 @@ def emphasis_split(segments: list[Segment], emphasis_word_starts: list[float],
     return result
 
 
-def push_in(seg: Segment, face: tuple[float, float, float, float] | None) -> Segment:
-    """Set an 8% tighter end crop, centered on the face when available."""
+def push_in(seg: Segment, face: tuple[float, float, float, float] | None,
+            src_w: int, src_h: int, max_upscale: float) -> Segment:
+    """Set an 8% tighter end crop around the subject, bounded by source and upscale limit."""
+    if src_w <= 0 or src_h <= 0 or max_upscale < 1:
+        raise ValueError("source dimensions must be positive and max_upscale at least 1")
     crop = seg.crop
-    width, height = max(1, round(crop.w * 0.92)), max(1, round(crop.h * 0.92))
+    max_h = min(src_h, int(src_w * 16 / 9))
+    max_w = min(src_w, int(max_h * 9 / 16))
+    min_h = max_h / max_upscale
+    width = max(round(crop.w * .92), round(min_h * 9 / 16))
+    height = max(round(crop.h * .92), round(width * 16 / 9), math.ceil(min_h))
+    height = min(height, max_h)
+    width = min(width, max_w, round(height * 9 / 16))
+    height = min(height, round(width * 16 / 9))
     if face is None:
         cx, cy = crop.x + crop.w / 2, crop.y + crop.h / 2
     else:
-        cx = (face[0] + face[2] / 2) * (crop.x + crop.w)
-        cy = (face[1] + face[3] / 2) * (crop.y + crop.h)
-    x = max(0, round(cx - width / 2))
-    y = max(0, round(cy - height / 2))
-    return seg.model_copy(update={"crop_end": Rect(x=x, y=y, w=width, h=height)})
+        cx = (face[0] + face[2] / 2) * src_w
+        cy = (face[1] + face[3] / 2) * src_h
+    x = round(min(max(cx - width / 2, 0), src_w - width))
+    y = round(min(max(cy - height / 2, 0), src_h - height))
+    end_crop = Rect(x=x, y=y, w=max(1, width), h=max(1, height))
+    return seg.model_copy(update={"crop_end": end_crop})

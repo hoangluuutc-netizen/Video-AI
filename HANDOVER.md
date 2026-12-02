@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Codex — KVAI-M2D
+- **Agent:** Claude (không có thợ đang ghi)
 - **Mã task:** KVAI-M2D (`D:/AI/_DIEU_PHOI/TASK_KVAI-M2D.md`) — Task 17 gốc + Task 26 (màu, âm thanh, lắp timeline, cảnh phụ + nhãn). M2C đã nghiệm thu; ASR đã chặn ảo giác (`2cfa44a`).
-- **Nhánh:** `task/KVAI-M2D`
+- **Nhánh:** `main`
 - **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
 - **Chủ dự án đã đưa:** video giọng `bench/Video mẫu.mp4` (73 s); kho cảnh `kho-canh/vi-nu-den/` (1 clip 4K 40 s ví da nữ đen + 4 ảnh). Đang thử ASR: EraX hỏng (ảo giác đa ngôn ngữ), large-v3-turbo bịa câu 'subscribe' ở cuối — đang thử tùy chọn chống ảo giác.
 
@@ -21,6 +21,9 @@
 - **M2B** (Task 14–16): đạt; Claude sửa `kept_spans`: khoảng nghỉ dài rút về đúng `pause_target` (trước còn ~0,45 s do cộng đệm ra ngoài + trừ đệm 2 lần) + 2 test hồi quy. Ghi chú cho Task 17: `push_in` cần kích thước nguồn để kẹp vùng phóng (đề xuất của Codex). `pytest` **113 passed**.
 
 - **M2C** (Task 24–25 + ảnh tĩnh làm cảnh phụ): đạt, không sửa. Luật nhãn kiểm theo **toàn câu chứa neo** (đúng ý thiết kế). `pytest` **125 passed**.
+
+- **M2D** (Task 17 + 26): đạt; Claude sửa `ass.write` nhận `label_style` (nhãn theo kiểu chữ đồ họa DNA, trước mượn kiểu phụ đề) + test; kế hoạch Task 27 ghi rõ cách gọi. `pytest` **140 passed**.
+- **ASR (đo khi máy rảnh, 73 s âm thanh, 4 luồng, ghim nhóm nhân 12–21):** PhoWhisper RTF 3,75 / WER 2,2% · large-v3-turbo RTF 1,10 / WER 4,8%. Không ghim nhân: turbo RTF 2,27; 8 luồng còn chậm hơn (CPU lai P/E). Chờ chủ dự án chọn mô hình.
 
 ## Quyết định mới (02/12/2026)
 - Chủ dự án chốt 3 phong cách: `mau/toi-gian/` (A: 01 Dior xưởng, 03 Chanel ELLE, 04 LV, 11 Jennie), `mau/dien-anh/` (B: 05 Chanel N°5, 06 Dior J'adore), `mau/thuong-mai/` (C: 07 Coca-Cola, 08 Sunhouse, 09 Top10 gia dụng, 10 Enchanteur); `mau/_khong-dung/` (02 hướng dẫn quay unboxing).
@@ -101,3 +104,14 @@
   - `git diff --check` → sạch. `git status --short --branch` → nhánh `task/KVAI-M2C`, chỉ các tệp được TASK cho phép đang sửa/tạo.
 - **Rủi ro/giới hạn:** Chỉ dùng media tổng hợp trong thư mục tạm; chưa quét kho cảnh thật theo đúng phạm vi (Task 29 do Claude/chủ dự án thực hiện). Mỗi test quét clip tổng hợp mất khoảng 50–60 giây.
 - **Đề xuất sửa kế hoạch:** Test mẫu yêu cầu neo `tu="bốn bánh xe"` nhưng nhãn `"bốn bánh xe xoay"`, trong khi câu mô tả luật “mọi từ phải có trong câu neo”. Để giữ test bắt buộc, implementation kiểm tra từ nhãn có trong toàn bộ câu chứa neo. Nên làm rõ luật là kiểm tra theo toàn câu hay chính xác cụm từ neo.
+
+
+### Bàn giao của thợ — KVAI-M2D (Task 17 + Task 26)
+
+- **Trạng thái:** Hoàn tất Task 17 gốc và Task 26 trên nhánh `task/KVAI-M2D`; không commit/push/merge/đổi nhánh.
+- **Đã làm:** Task 17 thêm logic kẹp màu, lập kế hoạch audio (chỉ có nhạc khi DNA bật và có tệp; SFX tắt mặc định), lắp timeline từ cắt/khung/zoom/phụ đề, LUT và tiêu đề; cập nhật `push_in` có kích thước nguồn và giới hạn phóng; thêm lệnh `timeline <slug> --style s [--san-pham ma]`. Task 26 thêm bố trí/crop cảnh phụ, kiểm luật 2 s / 3 s / 40%, màu cảnh và event nhãn ASS né phụ đề.
+- **TDD:** Các test mới báo FAIL ban đầu vì module/chữ ký chưa có; sau cài đặt, nhóm test phạm vi đạt 19 passed. Có test crop theo chủ thể và kiểm 40% tại các mốc `[2.0, 7.0, 12.0]` / 14,5 s.
+- **Tệp đã sửa/tạo:** `kvai/timeline/color.py`, `kvai/timeline/audio.py`, `kvai/timeline/build.py`, `kvai/timeline/broll.py`, `kvai/timeline/framing.py` (chỉ `push_in`), `kvai/render/ass.py`, `kvai/cli.py`, `tests/conftest.py`, `tests/test_timeline_build.py`, `tests/test_timeline_broll.py`, `tests/test_framing.py`, `tests/test_ass_events.py`, `HANDOVER.md`.
+- **Lệnh và kết quả:** `.venv\Scripts\python -m pytest -q -m "not slow"` → **139 passed in 481.45s** trên cây cuối cùng; `.venv\Scripts\python -m kvai timeline --help` thành công, hiển `slug`, `--style`, `--san-pham`; `git diff --check` sạch.
+- **Rủi ro/giới hạn:** `ass.write` theo interface chỉ nhận thêm `labels`, nên style ASS của nhãn hiện dẫn xuất từ caption, chưa thể nhận riêng `Timeline.text_style`. CLI mới được kiểm tra `--help`, chưa chạy end-to-end trên dữ liệu thật.
+- **Đề xuất sửa kế hoạch:** Làm rõ cách chuyển `Timeline.text_style` đến ASS trong Task 26/27 khi interface chỉ cho phép thêm tham số `labels` cho `ass.write`; quy định nhãn dùng Caption style hay có nguồn style khác.

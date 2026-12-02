@@ -6,7 +6,11 @@ from kvai.broll import catalog as broll_catalog
 from kvai.dna import build as dna_build
 from kvai.config import load_config
 from kvai.measure.video import measure_video
-from kvai.prep.run import run as prep_run
+from kvai.prep.run import PrepResult, run as prep_run
+from kvai.models import ColorStats, EditPlan, FaceSample, Sentence, Word
+from kvai.plan import resolve as plan_resolve
+from kvai.timeline import build as timeline_build
+from kvai.dna.build import load_dna
 
 REQUIRED_FILTERS = ["ass", "lut3d", "eq", "colortemperature", "colorbalance", "crop", "scale", "ebur128", "loudnorm", "sidechaincompress", "afade", "atrim", "amix", "alimiter", "arnndn", "silencedetect", "blackdetect", "freezedetect", "signalstats", "zscale", "tonemap", "fps", "concat"]
 DEFAULT_MODELS = ["assets/models/asr/phowhisper-large-ct2", "assets/models/asr/erax-wow-turbo-v1.1-ct2", "assets/models/asr/large-v3-turbo"]
@@ -94,6 +98,38 @@ def _broll(args) -> int:
     return 0
 
 
+
+def _timeline(args) -> int:
+    cfg = load_config()
+    work = cfg.root / "thanh-pham" / args.slug / "work"
+    source = work / "source.mp4"
+    if not source.is_file():
+        raise FileNotFoundError(f"Kh\u00f4ng t\u00ecm th\u1ea5y d\u1eef li\u1ec7u prep: {work}")
+    words = [Word.model_validate(row) for row in __import__("json").loads((work / "transcript.json").read_text(encoding="utf-8"))]
+    sentences = [Sentence.model_validate(row) for row in __import__("json").loads((work / "sentences.json").read_text(encoding="utf-8"))]
+    faces = [FaceSample.model_validate(row) for row in __import__("json").loads((work / "faces.json").read_text(encoding="utf-8"))]
+    raw_color = ColorStats.model_validate_json((work / "raw_color.json").read_text(encoding="utf-8"))
+    info = ffmpeg.probe(source)
+    video = next(stream for stream in info["streams"] if stream.get("codec_type") == "video")
+    from fractions import Fraction
+    prep = PrepResult(work=work, source=source, voice_wav=work / "voice.wav", words=words, sentences=sentences,
+                      faces=faces, raw_color=raw_color, fps=float(Fraction(video.get("avg_frame_rate", "30/1"))),
+                      width=int(video["width"]), height=int(video["height"]),
+                      duration=float(info.get("format", {}).get("duration", 0)), san_pham=args.san_pham)
+    dna = load_dna(args.style, cfg.root)
+    plan_path = work / "edit_plan.json"
+    if not plan_path.is_file():
+        plan_path = work / "edit_plan.draft.json"
+    plan = EditPlan.model_validate_json(plan_path.read_text(encoding="utf-8"))
+    cat = broll_catalog.load(args.san_pham, cfg) if args.san_pham else None
+    resolved = plan_resolve.resolve(plan, sentences, words, dna, cfg.root / "assets" / "music", catalog=cat)
+    timeline = timeline_build.build_timeline(prep, resolved, dna, cfg, catalog=cat)
+    output = work / "timeline.json"
+    output.write_text(timeline.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    print(f"\u0110\u00e3 t\u1ea1o timeline: {output}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m kvai", description="Công cụ xử lý video Kho Video AI")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -116,6 +152,10 @@ def build_parser() -> argparse.ArgumentParser:
                               ("xem", "Đọc tóm tắt danh mục cảnh")):
         action_parser = broll_commands.add_parser(action, help=help_text)
         action_parser.add_argument("san_pham", help="Mã sản phẩm")
+    timeline_parser = commands.add_parser("timeline", help="Lắp timeline dựng video")
+    timeline_parser.add_argument("slug", help="Tên video đã prep")
+    timeline_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
+    timeline_parser.add_argument("--san-pham", help="Mã sản phẩm để dùng kho cảnh phụ")
     dna_parser = commands.add_parser("build-dna", help="Học và quản lý DNA phong cách")
     dna_parser.add_argument("mau_dir", nargs="?", help="Thư mục chứa video mẫu")
     dna_parser.add_argument("--style", required=True, help="Tên phong cách")
@@ -138,6 +178,8 @@ def main(argv: list[str] | None = None) -> int:
         return _prep(args)
     if args.command == "kho-canh":
         return _broll(args)
+    if args.command == "timeline":
+        return _timeline(args)
     if args.command == "build-dna":
         cfg = load_config()
         if args.approve:

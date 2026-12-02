@@ -280,3 +280,13 @@ def prep_project_with_catalog(tmp_path, cfg_with_root, words_fixture, monkeypatc
     monkeypatch.setattr(color, "signalstats", lambda *a: ColorStats(
         yavg=1, ylow=1, yhigh=1, satavg=1, uavg=1, vavg=1))
     return SimpleNamespace(raw=raw, cfg=cfg)
+
+
+@pytest.fixture
+def dna_with_music(dna):
+    return dna.model_copy(update={"audio": dna.audio.model_copy(update={"has_music": True, "music_offset_db": -20})})
+
+
+@pytest.fixture
+def dna_no_music(dna):
+    return dna
