@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Claude (không có thợ đang ghi)
-- **Mã task:** KVAI-M2E (`D:/AI/_DIEU_PHOI/TASK_KVAI-M2E.md`) — Task 18 gốc + Task 27 (render FFmpeg + chồng cảnh phụ). M2D đã nghiệm thu.
-- **Nhánh:** `main`
+- **Agent:** Codex — KVAI-M2F
+- **Mã task:** KVAI-M2F (`D:/AI/_DIEU_PHOI/TASK_KVAI-M2F.md`) — Task 19 gốc + Task 28 (QC + pipeline `run`). M0, M1 đã chốt; M2B–M2E đã nghiệm thu.
+- **Nhánh:** `task/KVAI-M2F`
 - **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
 - **Chủ dự án đã đưa:** video giọng `bench/Video mẫu.mp4` (73 s); kho cảnh `kho-canh/vi-nu-den/` (1 clip 4K 40 s ví da nữ đen + 4 ảnh). Đang thử ASR: EraX hỏng (ảo giác đa ngôn ngữ), large-v3-turbo bịa câu 'subscribe' ở cuối — đang thử tùy chọn chống ảo giác.
 
