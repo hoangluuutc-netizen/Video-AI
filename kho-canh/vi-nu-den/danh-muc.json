@@ -7,17 +7,21 @@
       "bat_dau": 0.0,
       "ket_thuc": 5.704761857142857,
       "fingerprint": "d010151e275b7b8c38bfdca7cf142deab241a449",
-      "mo_ta": "",
-      "the": [],
+      "mo_ta": "ví đen mở gập, lộ ngăn thẻ, xoay trên đế trắng",
+      "the": [
+        "tong-the",
+        "ngan-the",
+        "xoay-360"
+      ],
       "chu_the_x": 0.5,
       "chat_luong": "tot",
       "color": {
-        "yavg": 143.7038034682081,
-        "ylow": 50.786127167630056,
-        "yhigh": 198.364161849711,
-        "satavg": 4.423543294797688,
-        "uavg": 129.30869942196531,
-        "vavg": 126.47973410404623
+        "yavg": 143.6979768786127,
+        "ylow": 50.73410404624278,
+        "yhigh": 198.34104046242774,
+        "satavg": 4.428554797687862,
+        "uavg": 129.30969942196532,
+        "vavg": 126.47252023121386
       },
       "kind": "video"
     },
@@ -27,17 +31,21 @@
       "bat_dau": 5.704761857142857,
       "ket_thuc": 11.409523714285713,
       "fingerprint": "d010151e275b7b8c38bfdca7cf142deab241a449",
-      "mo_ta": "",
-      "the": [],
+      "mo_ta": "ví xoay, lộ nút bấm kim loại và ô cửa sổ",
+      "the": [
+        "nut-bam",
+        "o-cua-so",
+        "xoay-360"
+      ],
       "chu_the_x": 0.5,
       "chat_luong": "tot",
       "color": {
-        "yavg": 141.3731387283237,
-        "ylow": 46.907514450867055,
-        "yhigh": 195.3757225433526,
-        "satavg": 4.324149479768786,
-        "uavg": 129.03398265895953,
-        "vavg": 126.70052023121387
+        "yavg": 141.3423583815029,
+        "ylow": 46.716763005780344,
+        "yhigh": 195.35260115606937,
+        "satavg": 4.3245268786127165,
+        "uavg": 129.02701156069364,
+        "vavg": 126.68684393063585
       },
       "kind": "video"
     },
@@ -47,17 +55,21 @@
       "bat_dau": 11.409523714285713,
       "ket_thuc": 17.11428557142857,
       "fingerprint": "d010151e275b7b8c38bfdca7cf142deab241a449",
-      "mo_ta": "",
-      "the": [],
+      "mo_ta": "ví xoay khoe khóa kéo vàng chạy dọc thân",
+      "the": [
+        "khoa-keo",
+        "xoay-360",
+        "tong-the"
+      ],
       "chu_the_x": 0.5,
       "chat_luong": "tot",
       "color": {
-        "yavg": 142.011,
-        "ylow": 55.630057803468205,
-        "yhigh": 200.10982658959537,
-        "satavg": 4.979851560693642,
-        "uavg": 129.26688439306358,
-        "vavg": 126.12912138728323
+        "yavg": 142.00071676300578,
+        "ylow": 55.54913294797688,
+        "yhigh": 200.13294797687863,
+        "satavg": 4.975902427745665,
+        "uavg": 129.26638728323698,
+        "vavg": 126.1208612716763
       },
       "kind": "video"
     },
@@ -67,17 +79,21 @@
       "bat_dau": 17.11428557142857,
       "ket_thuc": 22.819047428571427,
       "fingerprint": "d010151e275b7b8c38bfdca7cf142deab241a449",
-      "mo_ta": "",
-      "the": [],
-      "chu_the_x": 0.5,
+      "mo_ta": "nhìn từ trên xuống, ví mở lộ ngăn thẻ và khóa kéo",
+      "the": [
+        "ben-trong",
+        "ngan-the",
+        "khoa-keo"
+      ],
+      "chu_the_x": 0.55,
       "chat_luong": "tot",
       "color": {
-        "yavg": 133.73697687861272,
-        "ylow": 64.46820809248555,
+        "yavg": 133.7480346820809,
+        "ylow": 64.4971098265896,
         "yhigh": 207.89595375722544,
-        "satavg": 8.126569306358382,
-        "uavg": 132.37398265895953,
-        "vavg": 123.36167630057804
+        "satavg": 8.128894797687861,
+        "uavg": 132.36725433526013,
+        "vavg": 123.34490751445088
       },
       "kind": "video"
     },
@@ -87,17 +103,21 @@
       "bat_dau": 22.819047428571427,
       "ket_thuc": 28.523809285714286,
       "fingerprint": "d010151e275b7b8c38bfdca7cf142deab241a449",
-      "mo_ta": "",
-      "the": [],
+      "mo_ta": "từ trên xuống rồi cận ngăn thẻ, nút bấm, ô cửa sổ",
+      "the": [
+        "ben-trong",
+        "ngan-the",
+        "nut-bam"
+      ],
       "chu_the_x": 0.5,
       "chat_luong": "tot",
       "color": {
-        "yavg": 148.00660693641618,
-        "ylow": 66.28323699421965,
-        "yhigh": 208.41040462427745,
-        "satavg": 5.576826647398844,
-        "uavg": 129.60687283236996,
-        "vavg": 125.53090173410405
+        "yavg": 148.00272832369944,
+        "ylow": 66.30635838150289,
+        "yhigh": 208.39884393063585,
+        "satavg": 5.582310867052023,
+        "uavg": 129.60224855491327,
+        "vavg": 125.517
       },
       "kind": "video"
     },
@@ -107,17 +127,21 @@
       "bat_dau": 28.523809285714286,
       "ket_thuc": 34.22857114285714,
       "fingerprint": "d010151e275b7b8c38bfdca7cf142deab241a449",
-      "mo_ta": "",
-      "the": [],
+      "mo_ta": "cận mặt da vân, nút bấm và khóa kéo vàng",
+      "the": [
+        "chat-lieu",
+        "nut-bam",
+        "khoa-keo"
+      ],
       "chu_the_x": 0.5,
       "chat_luong": "tot",
       "color": {
-        "yavg": 150.37609826589593,
-        "ylow": 46.34104046242775,
+        "yavg": 150.35738150289018,
+        "ylow": 46.30635838150289,
         "yhigh": 198.0635838150289,
-        "satavg": 3.3846641040462426,
-        "uavg": 127.30418497109827,
-        "vavg": 127.90422543352601
+        "satavg": 3.3784169942196534,
+        "uavg": 127.30356069364161,
+        "vavg": 127.90567630057804
       },
       "kind": "video"
     },
@@ -127,17 +151,21 @@
       "bat_dau": 34.22857114285714,
       "ket_thuc": 39.933333,
       "fingerprint": "d010151e275b7b8c38bfdca7cf142deab241a449",
-      "mo_ta": "",
-      "the": [],
+      "mo_ta": "cận ví gập gọn, khóa kéo vàng ánh kim",
+      "the": [
+        "khoa-keo",
+        "chat-lieu",
+        "nho-gon"
+      ],
       "chu_the_x": 0.5,
       "chat_luong": "tot",
       "color": {
-        "yavg": 145.28581286549706,
-        "ylow": 46.12865497076023,
-        "yhigh": 199.74269005847952,
-        "satavg": 4.109556959064327,
-        "uavg": 128.1882105263158,
-        "vavg": 127.27568421052632
+        "yavg": 145.27752046783624,
+        "ylow": 46.15204678362573,
+        "yhigh": 199.75438596491227,
+        "satavg": 4.1030133918128655,
+        "uavg": 128.18127485380117,
+        "vavg": 127.26483625730994
       },
       "kind": "video"
     },
@@ -147,8 +175,12 @@
       "bat_dau": 0.0,
       "ket_thuc": 4.0,
       "fingerprint": "4bf2c75412fda91b8141bf30ed179b5b68723758",
-      "mo_ta": "",
-      "the": [],
+      "mo_ta": "ví gập gọn, khóa kéo vàng, đặt trên đế trắng",
+      "the": [
+        "tong-the",
+        "khoa-keo",
+        "nho-gon"
+      ],
       "chu_the_x": 0.5,
       "chat_luong": "tot",
       "color": null,
@@ -160,9 +192,12 @@
       "bat_dau": 0.0,
       "ket_thuc": 4.0,
       "fingerprint": "7825710e229cd4e1fd1ed88c26442106b9af548d",
-      "mo_ta": "",
-      "the": [],
-      "chu_the_x": 0.5,
+      "mo_ta": "ví mở nắp, nút bấm và ô cửa sổ trong suốt",
+      "the": [
+        "o-cua-so",
+        "nut-bam"
+      ],
+      "chu_the_x": 0.55,
       "chat_luong": "tot",
       "color": null,
       "kind": "anh"
@@ -173,9 +208,12 @@
       "bat_dau": 0.0,
       "ket_thuc": 4.0,
       "fingerprint": "cddf6627f7337b3fb0b46f39de923ae7a895e2b9",
-      "mo_ta": "",
-      "the": [],
-      "chu_the_x": 0.5,
+      "mo_ta": "ví mở lộ ngăn thẻ, cạnh đồng hồ đeo tay",
+      "the": [
+        "ngan-the",
+        "ben-trong"
+      ],
+      "chu_the_x": 0.35,
       "chat_luong": "tot",
       "color": null,
       "kind": "anh"
@@ -186,9 +224,13 @@
       "bat_dau": 0.0,
       "ket_thuc": 4.0,
       "fingerprint": "07cf009f7d1c978885af46380f08f382cbfd34e6",
-      "mo_ta": "",
-      "the": [],
-      "chu_the_x": 0.5,
+      "mo_ta": "ví mở cạnh hoa hồng và hộp quà, nền be",
+      "the": [
+        "qua-tang",
+        "tong-the",
+        "ngan-the"
+      ],
+      "chu_the_x": 0.45,
       "chat_luong": "tot",
       "color": null,
       "kind": "anh"

@@ -83,3 +83,13 @@ def test_scan_image_respects_exif_rotation(tmp_path, cfg_with_root):
     (scene,) = BrollCatalog.model_validate_json(catalog.scan("vi-a", cfg).read_text(encoding="utf-8")).scenes
     stream = next(x for x in ffmpeg.probe(cfg.root / scene.file)["streams"] if x["codec_type"] == "video")
     assert int(stream["height"]) > int(stream["width"])
+
+
+def test_merge_keeps_all_scenes_of_one_clip(tmp_path, cfg_with_root):
+    # 7 cảnh cắt từ CÙNG một clip có chung fingerprint (của tệp nguồn) — gộp không được làm mất cảnh nào.
+    cfg = cfg_with_root(tmp_path); d = catalog.folder("vi-a", cfg); d.mkdir(parents=True)
+    scenes = [BrollScene(id=f"clip-{i:02d}", file="x.mp4", bat_dau=i * 5.0, ket_thuc=i * 5.0 + 5, fingerprint="cung-mot-clip",
+                         mo_ta="cận khóa kéo", the=["khoa-keo"]) for i in range(1, 4)]
+    (d / "danh-muc.draft.json").write_text(BrollCatalog(san_pham="vi-a", scenes=scenes).model_dump_json(), encoding="utf-8")
+    merged = catalog.merge("vi-a", cfg)
+    assert [s.id for s in merged.scenes] == ["clip-01", "clip-02", "clip-03"]

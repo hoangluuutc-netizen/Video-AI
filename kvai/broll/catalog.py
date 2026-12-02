@@ -189,9 +189,11 @@ def merge(san_pham: str, cfg) -> BrollCatalog:
     if errors:
         raise CatalogError(errors)
     existing = load(san_pham, cfg)
-    by_fingerprint = {scene.fingerprint: scene for scene in existing.scenes} if existing else {}
-    by_fingerprint.update({scene.fingerprint: scene for scene in draft.scenes})
-    merged = BrollCatalog(san_pham=san_pham, scenes=list(by_fingerprint.values()))
+    # Gộp theo MÃ CẢNH: nhiều cảnh cắt từ cùng một clip có chung fingerprint của tệp nguồn
+    # (gộp theo fingerprint làm mất hết trừ cảnh cuối của mỗi clip).
+    by_id = {scene.id: scene for scene in existing.scenes} if existing else {}
+    by_id.update({scene.id: scene for scene in draft.scenes})
+    merged = BrollCatalog(san_pham=san_pham, scenes=list(by_id.values()))
     _write_catalog(catalog_path, merged)
     draft_path.unlink()
     return merged
