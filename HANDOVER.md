@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Claude (không có thợ đang ghi)
-- **Mã task:** KVAI-M1A ĐÃ NGHIỆM THU, gộp `main`. Kế tiếp: KVAI-M1B (Task 9–10).
-- **Nhánh:** `main`
+- **Agent:** Codex — KVAI-M1B
+- **Mã task:** KVAI-M1B (`D:\AI\_DIEU_PHOI\TASK_KVAI-M1B.md`) — Task 9–10 (tổng hợp DNA, `build-dna`). KVAI-M1A đã nghiệm thu.
+- **Nhánh:** `task/KVAI-M1B`
 - **Trạng thái:** Phần mã M0 + bộ đo M1 (Task 1–8) xong. Chờ chủ dự án: 1–2 phút video nói trước máy trong `bench/` (Task 3 Step 6–7, chốt M0); sau M1B: 5–10 video mẫu trong `mau/<ten-phong-cach>/` (Task 11).
 
 ## Nghiệm thu KVAI-M0 (Codex làm, Claude sửa 3 lỗi)
