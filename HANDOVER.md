@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Codex — KVAI-M2F
+- **Agent:** Claude (không có thợ đang ghi)
 - **Mã task:** KVAI-M2F (`D:/AI/_DIEU_PHOI/TASK_KVAI-M2F.md`) — Task 19 gốc + Task 28 (QC + pipeline `run`). M0, M1 đã chốt; M2B–M2E đã nghiệm thu.
-- **Nhánh:** `task/KVAI-M2F`
+- **Nhánh:** `main`
 - **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
 - **Chủ dự án đã đưa:** video giọng `bench/Video mẫu.mp4` (73 s); kho cảnh `kho-canh/vi-nu-den/` (1 clip 4K 40 s ví da nữ đen + 4 ảnh). Đang thử ASR: EraX hỏng (ảo giác đa ngôn ngữ), large-v3-turbo bịa câu 'subscribe' ở cuối — đang thử tùy chọn chống ảo giác.
 
@@ -26,6 +26,8 @@
 - **ASR (chốt M0):** PhoWhisper (WER 2,2%), chặn ảo giác, RTF thực ~0,8–1,05 khi máy rảnh; ghim nhân CPU không giúp → tắt.
 
 - **M2E** (Task 18 + 27, render + chồng cảnh phụ): Codex bị ngắt lúc 17:29 khi phiên trước kết thúc (không lỗi hạn mức), đã viết xong mã + 3 test nhưng chưa chạy kiểm cuối/ghi bàn giao. Claude tiếp quản theo luật tình huống 2: không sửa đè, chạy test → 3 test render đạt, toàn bộ **143 passed**; `kvai render --help` chạy. Chưa có test đi qua nhánh `h264_qsv` (test ép libx264) → kiểm ở lần dựng video thật.
+
+- **M2F** (Task 19 + 28, QC + `run`): đạt, không sửa. `pytest` **155 passed**. Phần mã M2 đủ; còn Task 29 (kho cảnh thật) + Task 20 (dựng video thật) do Claude làm.
 
 ## Quyết định mới (02/12/2026)
 - Chủ dự án chốt 3 phong cách: `mau/toi-gian/` (A: 01 Dior xưởng, 03 Chanel ELLE, 04 LV, 11 Jennie), `mau/dien-anh/` (B: 05 Chanel N°5, 06 Dior J'adore), `mau/thuong-mai/` (C: 07 Coca-Cola, 08 Sunhouse, 09 Top10 gia dụng, 10 Enchanteur); `mau/_khong-dung/` (02 hướng dẫn quay unboxing).
@@ -117,3 +119,13 @@
 - **Lệnh và kết quả:** `.venv\Scripts\python -m pytest -q -m "not slow"` → **139 passed in 481.45s** trên cây cuối cùng; `.venv\Scripts\python -m kvai timeline --help` thành công, hiển `slug`, `--style`, `--san-pham`; `git diff --check` sạch.
 - **Rủi ro/giới hạn:** `ass.write` theo interface chỉ nhận thêm `labels`, nên style ASS của nhãn hiện dẫn xuất từ caption, chưa thể nhận riêng `Timeline.text_style`. CLI mới được kiểm tra `--help`, chưa chạy end-to-end trên dữ liệu thật.
 - **Đề xuất sửa kế hoạch:** Làm rõ cách chuyển `Timeline.text_style` đến ASS trong Task 26/27 khi interface chỉ cho phép thêm tham số `labels` cho `ass.write`; quy định nhãn dùng Caption style hay có nguồn style khác.
+
+
+### Bàn giao của thợ — KVAI-M2F (Task 19 + Task 28)
+
+- **Trạng thái:** Hoàn tất Task 19 và Task 28 trên nhánh `task/KVAI-M2F`; không commit/push/đổi nhánh.
+- **Đã làm:** Thêm kiểm bắt buộc cho thời lượng, từ nguyên vẹn, độ to, vùng an toàn, che mặt, chữ khớp lời, đen/đứng hình và cảnh phụ; thêm chấm điểm khớp DNA, báo cáo QC có cảnh báo điểm thấp, số/giá cần soát và ảnh `qc_sheet.png` 12 khung 4×3. Thêm `pipeline.run` với bước dừng chờ Claude, tiếp tục resolve/timeline/render/QC và mã thoát 0/2/3; nối catalog cảnh phụ, `san_pham`, QC cảnh phụ, và các lệnh `run`/`qc`. Đo video đã dựng ở 1 khung/giây, với từ và mặt đã ánh xạ sang thời gian đầu ra.
+- **Tệp đã sửa/tạo:** `kvai/qc/__init__.py`, `kvai/qc/checks.py`, `kvai/qc/score.py`, `kvai/qc/report.py`, `kvai/pipeline.py`, `kvai/cli.py`, `tests/conftest.py` (chỉ thêm fixture), `tests/test_qc.py`, `tests/test_pipeline.py`, `HANDOVER.md`.
+- **TDD và kiểm tra:** Test phạm vi ban đầu FAIL khi thu thập vì module QC/pipeline chưa có. Sau cài đặt, test phạm vi đạt **10 passed**; lượt đầu toàn bộ bắt lỗi fixture `resolved_fixture` trùng tên với fixture dùng chung, đã xóa fixture trùng và xác nhận lại. `.venv\Scripts\python -m pytest -q -m "not slow"` → **155 passed in 168.81s**. Test tích hợp `pipeline.run(..., cont=True)` dựng video trên dự án tạm, ghi `qc_report.md` và `qc_sheet.png`. `.venv\Scripts\python -m kvai run --help` và `.venv\Scripts\python -m kvai qc --help` chạy thành công. `git diff --check` sạch. `git status --short --branch` chỉ có tệp được TASK cho phép sửa/tạo; nhánh vẫn `task/KVAI-M2F`.
+- **Rủi ro/giới hạn:** Chỉ xác minh với video/dự án tổng hợp theo phạm vi; không chạy trên video hoặc catalog cảnh thật. Kiểm encoder QSV và pipeline dựng video có cảnh phụ thật chưa được chạy trong lượt này.
+- **Đề xuất sửa kế hoạch:** Không có.

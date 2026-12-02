@@ -13,6 +13,7 @@ from kvai.render import final as render_final
 from kvai.plan import resolve as plan_resolve
 from kvai.timeline import build as timeline_build
 from kvai.dna.build import load_dna
+from kvai import pipeline as pipeline_module
 
 REQUIRED_FILTERS = ["ass", "lut3d", "eq", "colortemperature", "colorbalance", "crop", "scale", "ebur128", "loudnorm", "sidechaincompress", "afade", "atrim", "amix", "alimiter", "arnndn", "silencedetect", "blackdetect", "freezedetect", "signalstats", "zscale", "tonemap", "fps", "concat"]
 DEFAULT_MODELS = ["assets/models/asr/phowhisper-large-ct2", "assets/models/asr/erax-wow-turbo-v1.1-ct2", "assets/models/asr/large-v3-turbo"]
@@ -176,6 +177,15 @@ def build_parser() -> argparse.ArgumentParser:
     render_parser.add_argument("slug", help="Tên video đã prep")
     render_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
     render_parser.add_argument("--preview", action="store_true", help="Xuất bản xem nhanh 540×960")
+    run_parser = commands.add_parser("run", help="Chạy quy trình prep, chờ duyệt, dựng và tự kiểm")
+    run_parser.add_argument("video", help="Video đầu vào")
+    run_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
+    run_parser.add_argument("--continue", dest="cont", action="store_true", help="Tiếp tục sau khi edit_plan.json đã được duyệt")
+    run_parser.add_argument("--preview", action="store_true", help="Xuất bản xem nhanh")
+    run_parser.add_argument("--san-pham", help="Mã sản phẩm để dùng kho cảnh phụ")
+    qc_parser = commands.add_parser("qc", help="Chạy lại tự kiểm video đã dựng")
+    qc_parser.add_argument("slug", help="Tên video đã prep")
+    qc_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
     dna_parser = commands.add_parser("build-dna", help="Học và quản lý DNA phong cách")
     dna_parser.add_argument("mau_dir", nargs="?", help="Thư mục chứa video mẫu")
     dna_parser.add_argument("--style", required=True, help="Tên phong cách")
@@ -202,6 +212,11 @@ def main(argv: list[str] | None = None) -> int:
         return _timeline(args)
     if args.command == "render":
         return _render(args)
+    if args.command == "run":
+        return pipeline_module.run(Path(args.video), args.style, load_config(), cont=args.cont,
+                                  preview=args.preview, san_pham=args.san_pham)
+    if args.command == "qc":
+        return pipeline_module.qc(args.slug, args.style, load_config())
     if args.command == "build-dna":
         cfg = load_config()
         if args.approve:

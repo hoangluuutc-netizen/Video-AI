@@ -330,3 +330,92 @@ def dna_with_music(dna):
 @pytest.fixture
 def dna_no_music(dna):
     return dna
+
+
+@pytest.fixture
+def prep_fixture(tmp_path, words_fixture, vali_sentences):
+    from types import SimpleNamespace
+    return SimpleNamespace(words=words_fixture, sentences=vali_sentences, duration=15.0)
+
+
+@pytest.fixture
+def faces_out_fixture():
+    from kvai.models import Rect
+    return [Rect(x=100, y=800, w=400, h=500)]
+
+
+@pytest.fixture
+def tl_fixture(tmp_path, make_video, timeline_for, faces_out_fixture):
+    from kvai.models import CaptionEvent, Token
+    tl = timeline_for(make_video(seconds=15.0), tmp_path / "qc-work", [(0.0, 15.0)], with_captions=True)
+    tl.captions = [CaptionEvent(start=0.0, end=0.5, lines=[[Token(text="chào")]], y_center=1200)]
+    return tl
+
+
+@pytest.fixture
+def tl_with_broll(tl_fixture):
+    from kvai.models import BrollOverlay, Rect
+    tl_fixture.broll = [BrollOverlay(out_start=3.0, out_end=5.0,
+                                     file="kho-canh/vali-a/.work/banh-xe.mp4",
+                                     src_start=0.0, crop=Rect(x=0, y=0, w=608, h=1080))]
+    return tl_fixture
+
+
+@pytest.fixture
+def metrics_in_band(dna):
+    from kvai.models import AudioStats, CaptionMetrics, ColorStats, HookStats, Shot, VideoMetrics
+    color = {key: band.median for key, band in dna.color.items()}
+    duration = 6.4
+    shots = [Shot(start=0.0, end=1.5, face_ratio=.25, eye_y=.33),
+             Shot(start=1.5, end=4.5, face_ratio=.25, eye_y=.33),
+             Shot(start=4.5, end=6.4, face_ratio=.25, eye_y=.33)]
+    return VideoMetrics(
+        duration=duration, fps=30, width=1080, height=1920, shots=shots, pauses=[dna.pause.median],
+        speech_rate=99.0, cut_framing_change_ratio=dna.cut_framing_change_ratio.median,
+        caption=CaptionMetrics(y_center=[dna.caption.y_center.median], height=[dna.caption.height.median],
+                               words_per_chunk=[dna.caption.words_per_chunk.median], lines=[dna.caption.lines],
+                               mode=dna.caption.mode, main_color=dna.caption.main_color,
+                               highlight_color=dna.caption.highlight_color),
+        color=ColorStats(**color),
+        audio=AudioStats(lufs=dna.audio.lufs, true_peak=-1.0, music_offset_db=None),
+        broll_ratio=0.0, hook=HookStats(first_sentence_s=1.0, caption_from_zero=True, has_title=False))
+
+
+@pytest.fixture
+def tmp_project(tmp_path, cfg_with_root, make_video, monkeypatch):
+    import shutil
+    from types import SimpleNamespace
+
+    from kvai import asr, denoise
+    from kvai.measure import faces
+    from kvai.models import Word
+
+    raw = make_video(seconds=3.0, size="360x640", fps=10)
+    cfg = cfg_with_root(tmp_path)
+    cfg.asr["model"] = "fixture-model"
+    shutil.copy(Path(__file__).parent / "fixtures" / "dna_min.json", tmp_path / "dna_min.json")
+    dna_dir = tmp_path / "dna" / "s"
+    dna_dir.mkdir(parents=True)
+    (dna_dir / "current.txt").write_text("v1\n", encoding="utf-8")
+    v1 = dna_dir / "v1"
+    v1.mkdir()
+    shutil.copy(Path(__file__).parent / "fixtures" / "dna_min.json", v1 / "style_dna.json")
+    words = [Word(id=0, start=.1, end=.5, text="chào", prob=1),
+             Word(id=1, start=.55, end=1.0, text="mọi", prob=1),
+             Word(id=2, start=1.05, end=1.5, text="người", prob=1)]
+    monkeypatch.setattr(asr, "transcribe", lambda *args, **kwargs: words)
+    from kvai import ffmpeg
+    monkeypatch.setattr(ffmpeg, "pick_encoder", lambda *args, **kwargs: "libx264")
+
+    def fake_denoise(src, dst, cfg):
+        import subprocess
+        subprocess.run(["ffmpeg", "-y", "-i", str(src), "-c:a", "pcm_s16le", str(dst)],
+                       check=True, capture_output=True)
+        return Path(dst)
+
+    monkeypatch.setattr(denoise, "denoise", fake_denoise)
+    monkeypatch.setattr(faces, "track", lambda *args, **kwargs: [])
+    slug = "synthetic"
+    work = tmp_path / "thanh-pham" / slug / "work"
+    output = work.parent / f"{slug}__s.mp4"
+    return SimpleNamespace(raw=raw, cfg=cfg, work=work, output=output)
