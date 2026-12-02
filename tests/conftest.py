@@ -45,6 +45,46 @@ def cfg_with_root(tmp_path):
 
 
 @pytest.fixture
+def timeline_for(tmp_path, caption_style):
+    """Build a small render timeline from source-time ranges."""
+    from kvai import ffmpeg, media
+    from kvai.models import AudioPlan, ColorParams, Rect, Segment, Timeline
+
+    def _timeline(src, work, segments, with_captions=False, lufs=-14.0):
+        src, work = Path(src), Path(work)
+        work.mkdir(parents=True, exist_ok=True)
+        info = ffmpeg.probe(src)
+        stream = next(s for s in info["streams"] if s.get("codec_type") == "video")
+        width, height = int(stream["width"]), int(stream["height"])
+        # Largest 9:16 crop that fits inside the source frame.
+        if width / height >= 9 / 16:
+            crop_h = height
+            crop_w = min(width, round(crop_h * 9 / 16))
+        else:
+            crop_w = width
+            crop_h = min(height, round(crop_w * 16 / 9))
+        crop = Rect(x=(width - crop_w) // 2, y=(height - crop_h) // 2,
+                    w=crop_w, h=crop_h)
+        voice_wav = work / "voice.wav"
+        media.extract_audio(src, voice_wav)
+        caption_events = []
+        if with_captions:
+            from kvai.models import CaptionEvent, Token
+            caption_events = [CaptionEvent(start=0, end=0.5,
+                                           lines=[[Token(text="Thử nghiệm")]], y_center=1200)]
+        return Timeline(
+            fps=30, source=str(src),
+            segments=[Segment(src_start=start, src_end=end, crop=crop)
+                      for start, end in segments],
+            captions=caption_events, title=None, color=ColorParams(),
+            audio=AudioPlan(voice_wav=str(voice_wav), fade_ms=12, lufs=lufs,
+                            true_peak=-1.5, music=None, sfx=[]),
+            caption_style=caption_style,
+        )
+    return _timeline
+
+
+@pytest.fixture
 def vali_words():
     from kvai.models import Word
     path = Path(__file__).parent / "fixtures" / "vali.json"

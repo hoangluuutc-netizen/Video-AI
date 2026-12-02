@@ -8,6 +8,8 @@ from kvai.config import load_config
 from kvai.measure.video import measure_video
 from kvai.prep.run import PrepResult, run as prep_run
 from kvai.models import ColorStats, EditPlan, FaceSample, Sentence, Word
+from kvai.models import Timeline
+from kvai.render import final as render_final
 from kvai.plan import resolve as plan_resolve
 from kvai.timeline import build as timeline_build
 from kvai.dna.build import load_dna
@@ -130,6 +132,20 @@ def _timeline(args) -> int:
     return 0
 
 
+def _render(args) -> int:
+    cfg = load_config()
+    work = cfg.root / "thanh-pham" / args.slug / "work"
+    timeline_path = work / "timeline.json"
+    if not timeline_path.is_file():
+        raise FileNotFoundError(f"Không tìm thấy timeline: {timeline_path}")
+    timeline = Timeline.model_validate_json(timeline_path.read_text(encoding="utf-8"))
+    suffix = "-preview" if args.preview else ""
+    output = work.parent / f"{args.slug}{suffix}.mp4"
+    render_final.render(timeline, work, output, preview=args.preview)
+    print(f"Đã dựng xong: {output}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m kvai", description="Công cụ xử lý video Kho Video AI")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -156,6 +172,10 @@ def build_parser() -> argparse.ArgumentParser:
     timeline_parser.add_argument("slug", help="Tên video đã prep")
     timeline_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
     timeline_parser.add_argument("--san-pham", help="Mã sản phẩm để dùng kho cảnh phụ")
+    render_parser = commands.add_parser("render", help="Dựng video từ timeline bằng FFmpeg")
+    render_parser.add_argument("slug", help="Tên video đã prep")
+    render_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
+    render_parser.add_argument("--preview", action="store_true", help="Xuất bản xem nhanh 540×960")
     dna_parser = commands.add_parser("build-dna", help="Học và quản lý DNA phong cách")
     dna_parser.add_argument("mau_dir", nargs="?", help="Thư mục chứa video mẫu")
     dna_parser.add_argument("--style", required=True, help="Tên phong cách")
@@ -180,6 +200,8 @@ def main(argv: list[str] | None = None) -> int:
         return _broll(args)
     if args.command == "timeline":
         return _timeline(args)
+    if args.command == "render":
+        return _render(args)
     if args.command == "build-dna":
         cfg = load_config()
         if args.approve:

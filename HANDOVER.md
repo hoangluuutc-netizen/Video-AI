@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Codex — KVAI-M2E
+- **Agent:** Claude (không có thợ đang ghi)
 - **Mã task:** KVAI-M2E (`D:/AI/_DIEU_PHOI/TASK_KVAI-M2E.md`) — Task 18 gốc + Task 27 (render FFmpeg + chồng cảnh phụ). M2D đã nghiệm thu.
-- **Nhánh:** `task/KVAI-M2E`
+- **Nhánh:** `main`
 - **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
 - **Chủ dự án đã đưa:** video giọng `bench/Video mẫu.mp4` (73 s); kho cảnh `kho-canh/vi-nu-den/` (1 clip 4K 40 s ví da nữ đen + 4 ảnh). Đang thử ASR: EraX hỏng (ảo giác đa ngôn ngữ), large-v3-turbo bịa câu 'subscribe' ở cuối — đang thử tùy chọn chống ảo giác.
 
@@ -24,6 +24,9 @@
 
 - **M2D** (Task 17 + 26): đạt; Claude sửa `ass.write` nhận `label_style` (nhãn theo kiểu chữ đồ họa DNA, trước mượn kiểu phụ đề) + test; kế hoạch Task 27 ghi rõ cách gọi. `pytest` **140 passed**.
 - **ASR (đo khi máy rảnh, 73 s âm thanh, 4 luồng, ghim nhóm nhân 12–21):** PhoWhisper RTF 3,75 / WER 2,2% · large-v3-turbo RTF 1,10 / WER 4,8%. Không ghim nhân: turbo RTF 2,27; 8 luồng còn chậm hơn (CPU lai P/E). Chờ chủ dự án chọn mô hình.
+
+- **M2E** (Task 18 + 27, render + chồng cảnh phụ): Codex bị ngắt lúc 17:29 khi phiên trước kết thúc (không lỗi hạn mức), đã viết xong mã + 3 test nhưng chưa chạy kiểm cuối/ghi bàn giao. Claude tiếp quản theo luật tình huống 2: không sửa đè, chạy test → 3 test render đạt, toàn bộ **143 passed**; `kvai render --help` chạy. Chưa có test đi qua nhánh `h264_qsv` (test ép libx264) → kiểm ở lần dựng video thật.
+- **ASR:** chủ dự án chọn **PhoWhisper** (02/12/2026).
 
 ## Quyết định mới (02/12/2026)
 - Chủ dự án chốt 3 phong cách: `mau/toi-gian/` (A: 01 Dior xưởng, 03 Chanel ELLE, 04 LV, 11 Jennie), `mau/dien-anh/` (B: 05 Chanel N°5, 06 Dior J'adore), `mau/thuong-mai/` (C: 07 Coca-Cola, 08 Sunhouse, 09 Top10 gia dụng, 10 Enchanteur); `mau/_khong-dung/` (02 hướng dẫn quay unboxing).
