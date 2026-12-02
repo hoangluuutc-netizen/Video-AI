@@ -126,6 +126,7 @@ def detect_all(frames: list[tuple[float, np.ndarray]]) -> list[tuple[float, list
 def analyze(frames: list[tuple[float, np.ndarray]], words: list[Word], frame_h: int, fixed_s: float,
             detected: list[tuple[float, list[Box]]] | None = None) -> tuple[CaptionMetrics | None, bool]:
     detected = detected if detected is not None else detect_all(frames)
+    detected = [(t, [box for box in boxes if box[3] <= frame_h * 0.15]) for t, boxes in detected]
     tracks = _tracks(detected)
     fixed, moving = split_fixed(tracks, fixed_s)
     title = any(np.mean([b[1] for b in tr.boxes]) < frame_h * 0.35 and tr.times[0] <= 3 for tr in fixed)
@@ -151,32 +152,64 @@ def analyze(frames: list[tuple[float, np.ndarray]], words: list[Word], frame_h: 
     return metrics, title
 
 
-def _box_background(frame: np.ndarray, box: Box, ring_factor: float, std_max: float,
-                    contrast_min: float, text_color: str) -> str | None:
+def _box_background_impl(frame: np.ndarray, box: Box, text_color: str, params: dict,
+                         other_boxes: list[Box] | None = None) -> str | None:
     h, w = frame.shape[:2]
     x, y, bw, bh = box
-    pad = max(1, round(bh * ring_factor))
-    x1, y1, x2, y2 = max(0, x - pad), max(0, y - pad), min(w, x + bw + pad), min(h, y + bh + pad)
-    region = frame[y1:y2, x1:x2]
-    if not region.size:
+    if bh <= 0 or bw <= 0:
         return None
-    mask = np.ones(region.shape[:2], dtype=bool)
-    ix1, iy1, ix2, iy2 = max(0, x - x1), max(0, y - y1), min(region.shape[1], x + bw - x1), min(region.shape[0], y + bh - y1)
-    mask[iy1:iy2, ix1:ix2] = False
-    pixels = region[mask]
-    if len(pixels) < 10 or float(np.mean(np.std(pixels.astype(float), axis=0))) >= std_max:
+    try:
+        text_rgb = np.asarray([int(text_color[i:i + 2], 16) for i in (1, 3, 5)], dtype=float)
+    except (ValueError, IndexError):
         return None
-    bgr = np.median(pixels, axis=0)
-    rgb = bgr[::-1]
-    text = np.asarray([int(text_color[i:i + 2], 16) for i in (1, 3, 5)], dtype=float)
-    if float(np.linalg.norm(rgb - text)) <= contrast_min:
+    # Pixel frames use BGR; compare to text RGB after channel reversal.
+    inside = frame[max(0, y):min(h, y + bh), max(0, x):min(w, x + bw)]
+    if not inside.size:
         return None
-    red, green, blue = np.clip(np.rint(rgb), 0, 255).astype(int)
+    inside_rgb = inside[:, :, ::-1].astype(float)
+    non_text = inside_rgb[np.linalg.norm(inside_rgb - text_rgb, axis=2) > 80]
+    if len(non_text) < 0.30 * inside.shape[0] * inside.shape[1]:
+        return None
+    std_max = float(params.get("text_box_std_max", 25))
+    # Tight OCR boxes can include a few pixels of the surrounding scene. Use
+    # the dominant color neighborhood for the uniformity check and estimate.
+    center = np.median(non_text, axis=0)
+    uniform = non_text[np.linalg.norm(non_text - center, axis=1) <= std_max]
+    if len(uniform) < 0.30 * inside.shape[0] * inside.shape[1] or float(np.mean(np.std(uniform, axis=0))) >= std_max:
+        return None
+    inner_rgb = np.median(uniform, axis=0)
+
+    near, far = params.get("text_box_far", [0.6, 1.2])
+    near_px = max(1, round(float(near) * bh))
+    far_px = max(near_px + 1, round(float(far) * bh))
+    x1, y1 = max(0, x - far_px), max(0, y - far_px)
+    x2, y2 = min(w, x + bw + far_px), min(h, y + bh + far_px)
+    xx, yy = np.meshgrid(np.arange(x1, x2), np.arange(y1, y2))
+    outside_box = (xx < x) | (xx >= x + bw) | (yy < y) | (yy >= y + bh)
+    distance = np.maximum.reduce((np.maximum(x - xx, 0), np.maximum(xx - (x + bw - 1), 0),
+                                  np.maximum(y - yy, 0), np.maximum(yy - (y + bh - 1), 0)))
+    mask = outside_box & (distance >= near_px) & (distance <= far_px)
+    for ox, oy, ow, oh in other_boxes or []:
+        mask[max(0, oy - y1):min(mask.shape[0], oy + oh - y1),
+             max(0, ox - x1):min(mask.shape[1], ox + ow - x1)] = False
+    far_pixels = frame[y1:y2, x1:x2][mask]
+    if not len(far_pixels):
+        return None
+    far_rgb = np.median(far_pixels[:, ::-1], axis=0)
+    if float(np.linalg.norm(inner_rgb - far_rgb)) <= float(params.get("text_box_contrast_min", 60)):
+        return None
+    red, green, blue = np.clip(np.rint(inner_rgb), 0, 255).astype(int)
     return "#%02X%02X%02X" % (red, green, blue)
+
+
+def _box_background(frame: np.ndarray, box: Box, text_color: str, params: dict) -> str | None:
+    return _box_background_impl(frame, box, text_color, params)
 
 
 def graphic_text(frames: list[tuple[float, np.ndarray]], detected: list[tuple[float, list[Box]]],
                  frame_h: int, min_s: float, params: dict) -> TextMetrics | None:
+    max_height = float(params.get("graphic_text_max_h", 0.15)) * frame_h
+    detected = [(t, [box for box in boxes if box[3] <= max_height]) for t, boxes in detected]
     tracks = _tracks(detected)
     fixed, _ = split_fixed(tracks, min_s)
     # Chữ đứng yên quá lâu là logo/watermark ("CHANEL presents", logo góc TVC), không phải nhãn tính năng.
@@ -196,11 +229,9 @@ def graphic_text(frames: list[tuple[float, np.ndarray]], detected: list[tuple[fl
             if frame is None:
                 continue
             colors.append(dominant_colors(frame, [box])[0])
-            found = _box_background(frame, box,
-                                    float(params.get("text_box_ring", 0.4)),
-                                    float(params.get("text_box_std_max", 18)),
-                                    float(params.get("text_box_contrast_min", 60)),
-                                    colors[-1])
+            other_boxes = next((boxes for frame_t, boxes in detected if frame_t == t), [])
+            found = _box_background_impl(frame, box, colors[-1], params,
+                                         [other for other in other_boxes if other != box])
             box_colors.append(found)
     color = Counter(colors).most_common(1)[0][0] if colors else "#FFFFFF"
     valid_boxes = [value for value in box_colors if value is not None]

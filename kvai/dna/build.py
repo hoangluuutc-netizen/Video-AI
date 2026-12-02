@@ -1,5 +1,6 @@
 import json
 import re
+import time
 from pathlib import Path
 
 from kvai import fonts, media, sheets
@@ -34,9 +35,10 @@ def draft(refs_dir: Path, style: str, cfg) -> Path:
     for folder in (metrics_dir, sheets_dir): folder.mkdir(parents=True, exist_ok=True)
     measured, names = [], []
     for ref in refs:
+        started = time.perf_counter()
         name = ref.stem
         work = draft_dir / "work" / name
-        normalized = media.normalize(ref, work / "normalized.mp4", cfg.render.get("max_fps", 30))
+        normalized = media.normalize(ref, work / "normalized.mp4", cfg.render.get("max_fps", 30), max_side=1280)
         metric = measure_video(normalized, cfg, words=[], work=work / "measure", normalized=True)
         measured.append(metric); names.append(name)
         (metrics_dir / f"{name}.json").write_text(metric.model_dump_json(indent=2), encoding="utf-8")
@@ -44,6 +46,7 @@ def draft(refs_dir: Path, style: str, cfg) -> Path:
         times = [duration * (i + .5) / 16 for i in range(16)]
         frames = media.frames_at(normalized, times, 720)
         sheets.contact_sheet(frames, [f"{t // 60:02.0f}:{t % 60:04.1f}" for t in times], 4).save(sheets_dir / f"{name}.png")
+        print(f"Đo xong {name} ({duration:.1f} s video) trong {time.perf_counter() - started:.1f} s")
     check = consistency.check(dict(zip(names, measured)))
     (draft_dir / "consistency.md").write_text(check.table_md, encoding="utf-8")
     font_paths = fonts.candidates(Path(cfg.root) / "assets" / "fonts")

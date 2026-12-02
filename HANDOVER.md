@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Codex — KVAI-M1D
+- **Agent:** Claude (không có thợ đang ghi)
 - **Mã task:** KVAI-M1D (`D:\AI\_DIEU_PHOI\TASK_KVAI-M1D.md`) — sửa lỗi đo trên 11 TVC thật (khối nền chữ, chữ cao bất thường, đồng nhất 3 nhóm, tốc độ build-dna). M1C đã nghiệm thu.
-- **Nhánh:** `task/KVAI-M1D`
+- **Nhánh:** `main`
 - **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
 - **Chờ chủ dự án:** video giọng 1–2 phút trong `bench/` (chọn mô hình ASR); cảnh quay sản phẩm trong `kho-canh/<ma-san-pham>/`. 11 TVC đã có trong `mau/` (dùng ở Task 11 sau M1C).
 
@@ -13,6 +13,8 @@
 - **M1B** (Task 9–10): `push_in_ratio` chỉ cú máy có mặt; đếm dòng phụ đề theo hàng; `finalize` chép `rules.md` + kiểu `Title`.
 - **M2A** (Task 12–13): đạt, không sửa.
 - **M1C** (Task 22–23, hướng 3): đạt; Claude thêm `graphic_text_max_s = 8` (chữ đứng yên lâu hơn = logo/watermark, loại khỏi chữ đồ họa) + test. `pytest -q -m "not slow"` **83 passed**.
+
+- **M1D** (sửa đo trên TVC thật): đạt, không sửa; Claude kiểm thêm trên khung Sunhouse thật — khối xanh ngọc `#0E7081` nhận đúng, chữ trên tường trơn không nhận nhầm. `pytest` **88 passed**.
 
 ## Quyết định mới (02/12/2026)
 - Chủ dự án chốt 3 phong cách: `mau/toi-gian/` (A: 01 Dior xưởng, 03 Chanel ELLE, 04 LV, 11 Jennie), `mau/dien-anh/` (B: 05 Chanel N°5, 06 Dior J'adore), `mau/thuong-mai/` (C: 07 Coca-Cola, 08 Sunhouse, 09 Top10 gia dụng, 10 Enchanteur); `mau/_khong-dung/` (02 hướng dẫn quay unboxing).
@@ -38,3 +40,19 @@
   - `git diff --check` → không có lỗi whitespace; `git status` chỉ có các tệp được Task cho phép; nhánh vẫn là `task/KVAI-M1C`.
 - **Rủi ro/giới hạn:** Test `build.draft` dùng video tổng hợp và thay `faces.track` bằng kết quả rỗng vì `cfg_with_root(tmp_path)` khiến đường dẫn mô hình khuôn mặt trỏ vào thư mục tạm. Khi chạy dự án thật, phép đo vẫn cần mô hình mặt đã cấu hình; nhánh này chỉ bỏ yêu cầu mô hình ASR. Không chạy test `slow` và không chạy trên TVC trong `mau/`.
 - **Đề xuất sửa kế hoạch:** Test `test_draft_runs_without_asr_model` nên ghi rõ stub `faces.track` trả mẫu không mặt khi fixture đổi `cfg.root` sang `tmp_path`, hoặc cung cấp đường dẫn mô hình mặt hợp lệ. Nếu không, test thất bại do fixture môi trường trước khi kiểm tra hành vi ASR.
+
+
+
+### Bàn giao của thợ — KVAI-M1D
+
+- **Trạng thái:** Hoàn tất phạm vi KVAI-M1D trên nhánh `task/KVAI-M1D`; không commit/push.
+- **Đã làm:** Thêm đủ 5 test bắt buộc và xác nhận cả 5 FAIL trước khi sửa. Thay phát hiện khối nền chữ bằng vùng nền trong hộp và dải cảnh xa; thêm ngưỡng chiều cao 0,15 cho chữ đồ họa và phụ đề; thử phân cụm consistency với k=2/3, chọn silhouette đạt ngưỡng cao hơn; bổ sung `max_side` khi chuẩn hóa, dùng 1280 và preset `veryfast`/CRF 20 trong `build.draft`, đồng thời in thời gian đo mỗi video.
+- **Tệp đã sửa:** `kvai/measure/captions.py`, `kvai/dna/consistency.py`, `kvai/media.py`, `kvai/dna/build.py`, `kvai.toml`, `tests/test_measure_captions.py`, `tests/test_dna_synth.py`, `tests/test_media.py`, `HANDOVER.md`.
+- **Kiểm tra và kết quả:**
+  - `.venv\Scripts\python -m pytest -vv --tb=short tests/test_measure_captions.py::test_box_background_tight_block_detected tests/test_measure_captions.py::test_box_background_plain_wall_is_not_block tests/test_measure_captions.py::test_graphic_text_ignores_tall_boxes tests/test_dna_synth.py::test_consistency_finds_three_groups tests/test_media.py::test_normalize_max_side` → **5 failed** trước khi sửa (đúng TDD).
+  - `.venv\Scripts\python -m pytest -q tests/test_measure_captions.py::test_box_background_tight_block_detected tests/test_measure_captions.py::test_box_background_plain_wall_is_not_block tests/test_measure_captions.py::test_graphic_text_ignores_tall_boxes tests/test_dna_synth.py::test_consistency_finds_three_groups tests/test_media.py::test_normalize_max_side` → **5 passed** sau khi sửa.
+  - `.venv\Scripts\python -m pytest -q -m "not slow"` → **88 passed**, không cảnh báo.
+  - `git diff --check` → sạch.
+  - `git status --short --branch` → nhánh `task/KVAI-M1D`; chỉ các tệp trong danh sách được phép đang sửa (`HANDOVER.md` cùng 8 tệp mã/cấu hình/test nêu trên).
+- **Rủi ro/giới hạn:** Chỉ xác minh trên test tổng hợp; không chạy `build-dna` trên 11 TVC thật theo phạm vi TASK. Thời gian thực tế 3075 giây cần được đánh giá lại ở lượt chạy video thật do Claude thực hiện.
+- **Đề xuất sửa kế hoạch:** Không có.

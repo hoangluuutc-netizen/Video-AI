@@ -52,3 +52,9 @@ def test_cropdetect_finds_letterbox(tmp_path):
 
 def test_cropdetect_none_without_bars(make_video):
     assert media.cropdetect(make_video(seconds=2.0, size="1920x1080"), 2.0) is None
+
+
+def test_normalize_max_side(make_video, tmp_path):
+    out = media.normalize(make_video(seconds=1.0, size="1920x1080"), tmp_path / "n.mp4", max_side=1280)
+    v = next(s for s in ffmpeg.probe(out)["streams"] if s["codec_type"] == "video")
+    assert (int(v["width"]), int(v["height"])) == (1280, 720)

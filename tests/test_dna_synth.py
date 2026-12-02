@@ -43,6 +43,14 @@ def test_consistency_two_clusters(fake_metrics_two_groups):
     assert result.clusters and sorted(map(len, result.clusters)) == [3, 3] and result.needs_decision
 
 
+def test_consistency_finds_three_groups(tvc_metrics):
+    looks = [(40, 15), (125, 6), (150, 20)]  # (yavg, satavg): tối / sáng ít màu / sáng nhiều màu
+    group = {f"g{i}{j}": m.model_copy(update={"color": m.color.model_copy(update={"yavg": y, "satavg": s})}, deep=True)
+             for i, (y, s) in enumerate(looks) for j, m in enumerate(tvc_metrics)}
+    r = consistency.check(group)
+    assert r.clusters and sorted(map(len, r.clusters)) == [3, 3, 3]
+
+
 def test_push_in_ratio_ignores_no_face_shots(fake_metrics):
     from kvai.models import Shot
     base = synth.synthesize(fake_metrics, "s", 1).push_in_ratio

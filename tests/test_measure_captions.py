@@ -43,16 +43,16 @@ def _blank():
     return np.full((1280, 720, 3), 90, dtype=np.uint8)
 
 
-def _frame_with_label(text, box):
+def _frame_with_label(text, box, pad=20, bg=(90, 90, 90), text_rgb=(255, 255, 255)):
     from PIL import Image, ImageDraw, ImageFont
-    image = Image.new("RGB", (720, 1280), (90, 90, 90))
+    image = Image.new("RGB", (720, 1280), bg)
     draw = ImageDraw.Draw(image)
     font = ImageFont.truetype(str(Path.cwd() / "assets" / "fonts" / "BeVietnamPro-Bold.ttf"), 56)
     bounds = draw.textbbox((0, 0), text, font=font)
     x, y = 50, 250
     if box is not None:
-        draw.rectangle((x - 20, y - 20, x + bounds[2] + 20, y + bounds[3] + 20), fill=box)
-    draw.text((x, y), text, font=font, fill=(255, 255, 255))
+        draw.rectangle((x - pad, y - pad, x + bounds[2] + pad, y + bounds[3] + pad), fill=box)
+    draw.text((x, y), text, font=font, fill=text_rgb)
     return np.asarray(image)[:, :, ::-1].copy()
 
 
@@ -74,3 +74,24 @@ def test_graphic_text_ignores_persistent_logo():
     from kvai.config import load_config
     logo_only = [(t / 2, _frame_with_label("SUNHOUSE", box=None)) for t in range(18)]
     assert captions.graphic_text(logo_only, captions.detect_all(logo_only), 1280, 1.0, load_config().params) is None
+
+
+def test_box_background_tight_block_detected():
+    from kvai.config import load_config
+    frame = _frame_with_label("THIẾT KẾ HIỆN ĐẠI", box=(14, 124, 134), pad=4, bg=(200, 198, 190))
+    (box,) = [b for b in captions.detect_boxes(frame) if b[3] > 20]
+    assert captions._box_background(frame, box, "#FFFFFF", load_config().params) is not None
+
+
+def test_box_background_plain_wall_is_not_block():
+    from kvai.config import load_config
+    frame = _frame_with_label("PHÙ HỢP MỌI CĂN BẾP", box=None, text_rgb=(14, 124, 134), bg=(200, 198, 190))
+    (box,) = [b for b in captions.detect_boxes(frame) if b[3] > 20]
+    assert captions._box_background(frame, box, "#0E7C86", load_config().params) is None
+
+
+def test_graphic_text_ignores_tall_boxes():
+    from kvai.config import load_config
+    frames = [(t / 2, _blank()) for t in range(5)]
+    detected = [(t, [(100, 300, 400, 474)]) for t, _ in frames]
+    assert captions.graphic_text(frames, detected, 1280, 1.0, load_config().params) is None

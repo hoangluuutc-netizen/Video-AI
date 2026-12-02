@@ -40,7 +40,7 @@ def _fps(stream: dict) -> float:
     return 30.0
 
 
-def normalize(src: Path, dst: Path, max_fps: int = 30) -> Path:
+def normalize(src: Path, dst: Path, max_fps: int = 30, max_side: int | None = None) -> Path:
     """Transcode a source to constant-frame-rate SDR BT.709 with AAC audio."""
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -52,11 +52,20 @@ def normalize(src: Path, dst: Path, max_fps: int = 30) -> Path:
         filters.extend(["zscale=t=linear:npl=100", "format=gbrpf32le", "zscale=p=bt709",
                         "tonemap=hable:desat=0", "zscale=t=bt709:m=bt709:r=tv"])
     filters.append(f"fps={fps}")
+    if max_side is not None:
+        width, height = _scaled_size(int(stream["width"]), int(stream["height"]), max_side)
+        filters.append(f"scale={width}:{height}")
     filters.append("format=yuv420p")
-    ffmpeg.run(["-i", str(src), "-vf", ",".join(filters), "-fps_mode", "cfr", "-c:v", "libx264", "-crf", "16",
+    args = ["-i", str(src), "-vf", ",".join(filters), "-fps_mode", "cfr", "-c:v", "libx264"]
+    if max_side is not None:
+        args.extend(["-preset", "veryfast", "-crf", "20"])
+    else:
+        args.extend(["-crf", "16"])
+    args.extend([
                 "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709",
                 "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
                 "-c:a", "aac", "-ar", "48000", "-b:a", "192k", "-movflags", "+faststart", str(dst)])
+    ffmpeg.run(args)
     return dst
 
 

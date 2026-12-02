@@ -44,14 +44,25 @@ def check(metrics: dict[str, object]) -> ConsistencyReport:
     clusters = None
     if len(names) >= 4 and matrix.shape[1] and len(np.unique(matrix, axis=0)) >= 2:
         scaled = StandardScaler().fit_transform(matrix)
-        labels = KMeans(n_clusters=2, random_state=0, n_init=10).fit_predict(scaled)
-        counts = np.bincount(labels, minlength=2)
-        if min(counts) >= 2 and silhouette_score(scaled, labels) >= 0.5:
-            clusters = [[names[i] for i in range(len(names)) if labels[i] == group] for group in range(2)]
+        candidates = []
+        distinct = len(np.unique(scaled, axis=0))
+        for k in (2, 3):
+            if len(names) < k * 2 or distinct < k:
+                continue
+            labels = KMeans(n_clusters=k, random_state=0, n_init=10).fit_predict(scaled)
+            counts = np.bincount(labels, minlength=k)
+            if min(counts) < 2:
+                continue
+            score = float(silhouette_score(scaled, labels))
+            if score >= 0.5:
+                groups = [[names[i] for i in range(len(names)) if labels[i] == group] for group in range(k)]
+                candidates.append((score, groups))
+        if candidates:
+            clusters = max(candidates, key=lambda candidate: candidate[0])[1]
     status = {name: ("ngoại lai" if name in outliers else "") for name in names}
     lines = ["| Mẫu | Trạng thái |", "|---|---|"]
     lines.extend(f"| {name} | {status[name]} |" for name in names)
     if clusters:
-        lines += ["", "Hai nhóm phong cách có thể có:"]
+        lines += ["", f"{len(clusters)} nhóm phong cách có thể có:"]
         lines += [f"- Nhóm {i + 1}: {', '.join(group)}" for i, group in enumerate(clusters)]
     return ConsistencyReport(outliers, clusters, bool(outliers or clusters), "\n".join(lines) + "\n")
