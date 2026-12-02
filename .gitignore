@@ -43,3 +43,11 @@ Thumbs.db
 # DNA: ảnh lưới & bảng font tạo lại được, nặng (~21 MB)
 dna/**/draft/sheets/
 dna/**/draft/fonts.png
+
+# Kho cảnh: ảnh/video sản phẩm của chủ dự án không vào git (chỉ danh-muc.json vào git)
+kho-canh/**/*.jpg
+kho-canh/**/*.jpeg
+kho-canh/**/*.png
+kho-canh/**/*.heic
+kho-canh/**/*.webp
+kho-canh/**/.work/

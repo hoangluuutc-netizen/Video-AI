@@ -2,7 +2,7 @@ from pathlib import Path
 
 from fontTools.ttLib import TTFont
 
-from kvai.models import CaptionStyle, TextStyle
+from kvai.models import CaptionEvent, CaptionStyle, TextStyle, TitleEvent
 
 _ROOT = Path(__file__).resolve().parents[2]
 
@@ -66,3 +66,52 @@ def header(style: CaptionStyle, title_size: int | None, label: TextStyle | None 
             f"{style.outline_px},{style.shadow_px},8,60,150,120,1\n"
             f"{label_line}\n[Events]\n"
             "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+
+
+def _time(value: float) -> str:
+    centiseconds = max(0, round(value * 100))
+    hours, remainder = divmod(centiseconds, 360000)
+    minutes, remainder = divmod(remainder, 6000)
+    seconds, centiseconds = divmod(remainder, 100)
+    return f"{hours}:{minutes:02d}:{seconds:02d}.{centiseconds:02d}"
+
+
+def _safe_text(value: str) -> str:
+    return value.replace("{", "(").replace("}", ")")
+
+
+def _caption_text(event: CaptionEvent, style: CaptionStyle) -> str:
+    visible_count = event.visible_count
+    lines: list[str] = []
+    token_index = 0
+    for line in event.lines:
+        rendered: list[str] = []
+        for token in line:
+            visible = visible_count is None or token_index < visible_count
+            value = _safe_text(token.text)
+            if visible and token.highlight:
+                value = "{\\c" + color(style.highlight_color) + "}" + value + "{\\c}"
+            if not visible:
+                value = "{\\alpha&HFF&}" + value + "{\\r}"
+            rendered.append(value)
+            token_index += 1
+        lines.append(" ".join(rendered))
+    return r"\N".join(lines)
+
+
+def write(path: Path, style: CaptionStyle, events: list[CaptionEvent],
+          title: TitleEvent | None) -> Path:
+    """Write caption and optional title events in ASS format."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    output = [header(style, title_size=None)]
+    if title is not None:
+        title_text = _safe_text(title.text)
+        output.append(f"Dialogue: 0,{_time(title.start)},{_time(title.end)},Title,,0,0,0,,"
+                      f"{{\\an8\\pos(540,120)}}{title_text}\n")
+    for event in events:
+        text = _caption_text(event, style)
+        output.append(f"Dialogue: 0,{_time(event.start)},{_time(event.end)},Cap,,0,0,0,,"
+                      f"{{\\an5\\pos(540,{event.y_center})}}{text}\n")
+    path.write_text("".join(output), encoding="utf-8")
+    return path

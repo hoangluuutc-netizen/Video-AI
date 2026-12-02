@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Codex — KVAI-M2B
+- **Agent:** Claude (không có thợ đang ghi)
 - **Mã task:** KVAI-M2B (`D:/AI/_DIEU_PHOI/TASK_KVAI-M2B.md`) — Task 14–16 kế hoạch gốc (cắt, khung, phụ đề + `.ass`). Mốc M1 đã chốt (3 DNA đã duyệt).
-- **Nhánh:** `task/KVAI-M2B`
+- **Nhánh:** `main`
 - **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
 - **Chờ chủ dự án:** video giọng 1–2 phút trong `bench/` (chọn mô hình ASR); cảnh quay sản phẩm trong `kho-canh/<ma-san-pham>/`. 11 TVC đã có trong `mau/` (dùng ở Task 11 sau M1C).
 
@@ -17,6 +17,8 @@
 - **M1D** (sửa đo trên TVC thật): đạt, không sửa; Claude kiểm thêm trên khung Sunhouse thật — khối xanh ngọc `#0E7081` nhận đúng, chữ trên tường trơn không nhận nhầm. `pytest` **88 passed**.
 
 - **Task 11 (học DNA 3 phong cách, Claude làm):** đo xong 10 TVC trong 25 phút (trước 51). Claude sửa thêm: màu nhấn phụ đề phải đậm màu và khác chữ chính (trước ra trắng-gần-trắng → nhấn vô hình); `captions_base.ass` ghi **tên họ font** thay vì đường dẫn (libass trước đó âm thầm thay font) + cờ Bold đúng; viền nhãn tỉ lệ theo cỡ chữ. Font: A Montserrat Bold / nhấn `#E6C88F`; B Inter Bold / `#D4AF37`; C Be Vietnam Pro ExtraBold / `#FFD400`. `pytest` **95 passed**. **Chủ dự án đã duyệt cả 3 (v1, `dna/<phong-cach>/current.txt`). Mốc M1 đã chốt.**
+
+- **M2B** (Task 14–16): đạt; Claude sửa `kept_spans`: khoảng nghỉ dài rút về đúng `pause_target` (trước còn ~0,45 s do cộng đệm ra ngoài + trừ đệm 2 lần) + 2 test hồi quy. Ghi chú cho Task 17: `push_in` cần kích thước nguồn để kẹp vùng phóng (đề xuất của Codex). `pytest` **113 passed**.
 
 ## Quyết định mới (02/12/2026)
 - Chủ dự án chốt 3 phong cách: `mau/toi-gian/` (A: 01 Dior xưởng, 03 Chanel ELLE, 04 LV, 11 Jennie), `mau/dien-anh/` (B: 05 Chanel N°5, 06 Dior J'adore), `mau/thuong-mai/` (C: 07 Coca-Cola, 08 Sunhouse, 09 Top10 gia dụng, 10 Enchanteur); `mau/_khong-dung/` (02 hướng dẫn quay unboxing).
@@ -58,3 +60,23 @@
   - `git status --short --branch` → nhánh `task/KVAI-M1D`; chỉ các tệp trong danh sách được phép đang sửa (`HANDOVER.md` cùng 8 tệp mã/cấu hình/test nêu trên).
 - **Rủi ro/giới hạn:** Chỉ xác minh trên test tổng hợp; không chạy `build-dna` trên 11 TVC thật theo phạm vi TASK. Thời gian thực tế 3075 giây cần được đánh giá lại ở lượt chạy video thật do Claude thực hiện.
 - **Đề xuất sửa kế hoạch:** Không có.
+
+
+### Bàn giao của thợ — KVAI-M2B (Task 14–16)
+
+- **Trạng thái:** Đã triển khai Task 14, 15, 16 trên nhánh `task/KVAI-M2B`; không commit/push/đổi nhánh. Toàn bộ test `not slow` đạt **111 passed**.
+- **Đã làm:**
+  - Task 14: tạo `timeline.cuts` với `kept_spans`, lượng tử hóa theo lưới khung, chia span dài theo ranh giới câu/từ, gộp span ngắn liền nhau và ánh xạ thời gian nguồn → đầu ra.
+  - Task 15: tạo `timeline.framing` với crop 9:16 có giới hạn biên/phóng, giữ mặt gần nhất hoặc căn giữa khi không có mặt, phân mức khung tất định, chọn push-in theo tỷ lệ và tách tại từ nhấn.
+  - Task 16: tạo `timeline.captions` với đo chữ Pillow theo tệp font/cỡ chỉ định, chia cụm và dòng theo bề rộng, né mặt/vùng an toàn, áp dụng sửa chữ/từ khóa; thêm `ass.write` cho phụ đề/tiêu đề, từ ẩn, màu nhấn, vị trí và thoát dấu ngoặc. Giữ nguyên thân hàm `header`, `color`, `_font_fields`.
+  - Bổ sung test hồi quy để xác nhận từ bị xóa không lọt vào span giữ.
+- **Tệp đã sửa/tạo:** `kvai/timeline/__init__.py`, `kvai/timeline/cuts.py`, `kvai/timeline/framing.py`, `kvai/timeline/captions.py`, `kvai/render/ass.py`, `tests/conftest.py`, `tests/test_cuts.py`, `tests/test_framing.py`, `tests/test_captions_layout.py`, `tests/test_ass_events.py`, `HANDOVER.md`.
+- **Lệnh và kết quả:**
+  - `.venv\Scripts\python -m pytest -q tests/test_cuts.py` → **5 passed**.
+  - `.venv\Scripts\python -m pytest -q tests/test_framing.py` → **5 passed**.
+  - `.venv\Scripts\python -m pytest -q tests/test_captions_layout.py tests/test_ass_events.py` → **5 passed**.
+  - Test đầu mỗi nhóm báo FAIL lúc thu thập do module chưa tồn tại; sau khi cài đặt, các test nhóm đạt. Test bổ sung `test_removed_word_stays_out_of_kept_spans` cũng đã chạy FAIL trước khi sửa logic và PASS sau sửa.
+  - `.venv\Scripts\python -m pytest -q -m "not slow"` → **111 passed in 381.32s**.
+  - `git diff --check` → sạch trước khi cập nhật mục bàn giao này.
+- **Rủi ro/giới hạn:** `git status` cho thấy `kho-canh/vi-nu-den/` untracked, xuất hiện sau trạng thái sạch lúc bắt đầu. Đây là dữ liệu hình/video ngoài phạm vi; không đọc nội dung, sửa hay xóa. Vì thế tiêu chí chỉ có tệp được phép trong status chưa đạt. Không chạy test `slow`.
+- **Đề xuất sửa kế hoạch:** Task 15 ghi tiêu thụ mẫu mặt đã làm mượt nhưng chưa nêu interface dựng crop theo từng đoạn; `push_in(seg, face)` thiếu kích thước nguồn để tính/kiểm biên crop tuyệt đối, còn `emphasis_split` không nhận danh sách mức khung để chọn chính xác mức sát kế tiếp. Nên làm rõ ở Task 17 cách truyền kích thước nguồn, mẫu mặt và mức khung vào các helper này.

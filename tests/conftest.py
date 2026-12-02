@@ -68,6 +68,55 @@ def sentences_fixture(vali_sentences):
 
 
 @pytest.fixture
+def long_span_fixture(dna):
+    from types import SimpleNamespace
+
+    from kvai.models import Sentence, Word
+
+    words = []
+    sentences = []
+    starts = []
+    for sentence_id in range(4):
+        start = sentence_id * 4.0
+        starts.append(start)
+        word_ids = []
+        for offset, text in enumerate(("mot", "hai", "ba", "bon")):
+            word_id = sentence_id * 4 + offset
+            word_ids.append(word_id)
+            word_start = start + offset * 0.9
+            words.append(Word(id=word_id, start=word_start, end=word_start + 0.5,
+                              text=text, prob=1.0))
+        sentences.append(Sentence(id=sentence_id, word_ids=word_ids, start=start,
+                                  end=start + 3.5, text="mot hai ba bon", flags=[]))
+    return SimpleNamespace(spans=[(0.0, 16.0)], words=words, sentences=sentences,
+                           sentence_starts=starts)
+
+
+@pytest.fixture
+def font():
+    return Path("assets/fonts/BeVietnamPro-Bold.ttf")
+
+
+@pytest.fixture
+def resolved_fixture(words_fixture):
+    from kvai.models import ResolvedPlan
+
+    return ResolvedPlan(removed=set(), fixes=[([38, 39, 40, 41, 42], "360°")],
+                        keywords={26}, emphasis=[], title=None, music=None,
+                        number_warnings=[])
+
+
+@pytest.fixture
+def resolved_ctx(words_fixture, resolved_fixture, caption_style, font):
+    from kvai.models import Rect, Segment
+
+    segments = [Segment(src_start=0.0, src_end=15.0,
+                        crop=Rect(x=0, y=0, w=1080, h=1920))]
+    faces_out = [None] * len(words_fixture)
+    return words_fixture, resolved_fixture, segments, caption_style, font, faces_out
+
+
+@pytest.fixture
 def dna():
     from kvai.models import StyleDNA
     path = Path(__file__).parent / "fixtures" / "dna_min.json"
@@ -84,6 +133,11 @@ def ctx(vali_sentences, vali_words, dna, tmp_path):
 @pytest.fixture
 def caption_style(dna):
     return dna.caption
+
+
+@pytest.fixture
+def style(caption_style):
+    return caption_style
 
 
 @pytest.fixture
