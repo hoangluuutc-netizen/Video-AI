@@ -12,11 +12,17 @@ def _filter_color(color: ColorParams) -> str:
 def _crop_filter(start: Rect, end: Rect | None, duration: float) -> str:
     if end is None:
         return f"crop={start.w}:{start.h}:{start.x}:{start.y}"
-    # Crop expressions are evaluated per frame, which gives a linear pan/zoom.
-    def expr(a: int, b: int) -> str:
-        return f"({a}+({b}-{a})*t/{duration:.9f})"
-    return (f"crop=w='{expr(start.w, end.w)}':h='{expr(start.h, end.h)}':"
-            f"x='{expr(start.x, end.x)}':y='{expr(start.y, end.y)}':eval=frame")
+    # Zoom trượt tuyến tính từ `start` tới `end` (tọa độ nguồn). Filter crop KHÔNG có 'eval' và chỉ tính w/h
+    # một lần, nên: cắt khung đầu → phóng to dần bằng scale (eval=frame, hệ số z(t) = w0 / w(t)) → cắt khung
+    # cố định w0×h0 tại vị trí cửa sổ (t) đã quy đổi sang hệ tọa độ đã phóng. Đã thử chạy trên FFmpeg 9.
+    d = f"{duration:.9f}"
+    w_t = f"({start.w}+({end.w}-{start.w})*t/{d})"
+    x_t = f"({start.x}+({end.x}-{start.x})*t/{d})"
+    y_t = f"({start.y}+({end.y}-{start.y})*t/{d})"
+    z = f"({start.w}/{w_t})"
+    return (f"crop={start.w}:{start.h}:{start.x}:{start.y},"
+            f"scale=w='trunc({start.w}*{z}/2)*2':h='trunc({start.h}*{z}/2)*2':eval=frame,"
+            f"crop={start.w}:{start.h}:x='({x_t}-{start.x})*{z}':y='({y_t}-{start.y})*{z}'")
 
 
 def render_segments(tl: Timeline, work: Path) -> Path:

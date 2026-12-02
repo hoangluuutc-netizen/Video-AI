@@ -34,4 +34,4 @@ def plan(voice_wav: Path, dna: StyleDNA, music: str | None, music_dir: Path, fad
                    gain_db=float(sfx_cfg.get("sfx_gain_db", -10)))
              for index, t in enumerate(emphasis_out) if effects]
     return AudioPlan(voice_wav=str(voice_wav), fade_ms=int(fade_ms), lufs=dna.audio.lufs,
-                     true_peak=-1.5, music=music_plan, sfx=hits)
+                     true_peak=-2.0, music=music_plan, sfx=hits)

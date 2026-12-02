@@ -14,6 +14,11 @@ def _project_path(value: str) -> Path:
     return load_config().root / path
 
 
+def _limiter_limit(true_peak_db: float) -> float:
+    """Ngưỡng alimiter (tuyến tính) thấp hơn đỉnh thật mục tiêu 0,5 dB (chừa đệm cho đỉnh nhô sau AAC)."""
+    return 10 ** ((true_peak_db - 0.5) / 20)
+
+
 def _loudnorm_measure(stderr: str) -> dict[str, float]:
     matches = re.findall(r"\{[^{}]*\"input_i\"[^{}]*\}", stderr, flags=re.DOTALL)
     if not matches:
@@ -44,9 +49,9 @@ def render(tl: Timeline, work: Path) -> Path:
 
     target = tl.audio.lufs
     first = ffmpeg.run(["-i", str(cut_path), "-af",
-                        f"loudnorm=I={target}:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"])
+                        f"loudnorm=I={target}:TP={tl.audio.true_peak}:LRA=11:print_format=json", "-f", "null", "-"])
     measured = _loudnorm_measure(first.stderr)
-    loud_filter = (f"loudnorm=I={target}:TP=-1.5:LRA=11:"
+    loud_filter = (f"loudnorm=I={target}:TP={tl.audio.true_peak}:LRA=11:"
                    f"measured_I={measured['input_i']}:measured_TP={measured['input_tp']}:"
                    f"measured_LRA={measured['input_lra']}:measured_thresh={measured['input_thresh']}:"
                    f"offset={measured['target_offset']}:linear=true:print_format=summary")
@@ -80,8 +85,19 @@ def render(tl: Timeline, work: Path) -> Path:
         mixed = f"mix{input_index}"
         graph_parts.append(f"[{current}][duck]amix=inputs=2:duration=first:normalize=0[{mixed}]")
         current = mixed
-    graph_parts.append(f"[{current}]alimiter=limit=0.891,atrim=duration={total}[out]")
-    output = work / "audio_final.wav"
+    graph_parts.append(f"[{current}]atrim=duration={total}[out]")
+    mix_path = work / "audio_mix.wav"
     ffmpeg.run([*inputs, "-filter_complex", ";".join(graph_parts), "-map", "[out]",
+                "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", "-t", str(total), str(mix_path)])
+
+    # Bù độ lợi TƯỜNG MINH rồi giới hạn đỉnh KHÔNG tự khuếch đại (level=0).
+    # alimiter mặc định level=1 tự cộng 1/limit (+2,5 dB với 0,75): tiếng thật chỉ "tình cờ" đúng −14 LUFS vì
+    # loudnorm bị giới hạn đỉnh nên còn thiếu đúng chừng đó; tín hiệu đã đạt chuẩn thì bị đẩy lên −11,5 LUFS.
+    mix_i = _loudnorm_measure(ffmpeg.run(["-i", str(mix_path), "-af", f"loudnorm=I={target}:print_format=json",
+                                          "-f", "null", "-"]).stderr)["input_i"]
+    gain = target - mix_i
+    output = work / "audio_final.wav"
+    ffmpeg.run(["-i", str(mix_path), "-af",
+                f"volume={gain:.2f}dB,alimiter=limit={_limiter_limit(tl.audio.true_peak):.3f}:level=0",
                 "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", "-t", str(total), str(output)])
     return output

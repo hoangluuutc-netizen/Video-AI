@@ -53,4 +53,38 @@ def test_audio_picks_first_music_file_by_name_when_dna_has_music(dna_with_music,
     (tmp_path / "z.mp3").write_bytes(b"z"); (tmp_path / "a.wav").write_bytes(b"a")
     result = audio.plan(tmp_path / "v.wav", dna_with_music, None, tmp_path, 12, {"sfx": False}, tmp_path, [])
     assert Path(result.music.path).name == "a.wav"
-    assert result.music.gain_db == dna_with_music.audio.music_offset_db and result.true_peak == -1.5
+    assert result.music.gain_db == dna_with_music.audio.music_offset_db and result.true_peak == -2.0
+
+
+def _prep(tmp_path, words, faces):
+    source = tmp_path / "source.mp4"; source.write_bytes(b"video")
+    voice = tmp_path / "voice.wav"; voice.write_bytes(b"voice")
+    sentence = Sentence(id=1, word_ids=[w.id for w in words], start=words[0].start, end=words[-1].end,
+                        text=" ".join(w.text for w in words))
+    return PrepResult(work=tmp_path, source=source, voice_wav=voice, words=words, sentences=[sentence], faces=faces,
+                      raw_color=ColorStats(yavg=110, ylow=16, yhigh=235, satavg=36, uavg=126, vavg=131),
+                      fps=30, width=1080, height=1920, duration=30)
+
+
+def test_pause_over_dna_max_is_trimmed(tmp_path, dna):
+    # Khoảng nghỉ 1,5 s > pause.p75 (0,40) phải rút về ~0,25 s. Lỗi cũ: lấy nhầm scene_adaptive_threshold (2,0)
+    # làm ngưỡng → mọi khoảng nghỉ dưới 2 s được giữ nguyên.
+    words = [Word(id=1, start=0.2, end=0.8, text="ví", prob=1), Word(id=2, start=2.3, end=2.9, text="da", prob=1)]
+    resolved = ResolvedPlan(removed=set(), fixes=[], keywords=set(), emphasis=[], title=None, music=None, number_warnings=[])
+    tl = build.build_timeline(_prep(tmp_path, words, []), resolved, dna,
+                              __import__("kvai.config", fromlist=["load_config"]).load_config(tmp_path))
+    kept = sum(s.src_end - s.src_start for s in tl.segments)
+    assert kept < (2.9 - 0.2) - 1.0                       # đã bỏ ít nhất 1 s im lặng
+
+
+def test_captions_avoid_face_in_built_timeline(tmp_path, dna):
+    # faces_out phải theo ĐOẠN HÌNH ở cả timeline lẫn QC: mặt thấp (y 0,55–0,80) → phụ đề không được nằm trong vùng đó.
+    words = [Word(id=i, start=0.2 + i * 0.35, end=0.45 + i * 0.35, text=t, prob=1)
+             for i, t in enumerate("cái ví da bò này rất đẹp".split(), 1)]
+    faces = [FaceSample(t=t / 5, box=(0.3, 0.55, 0.4, 0.25)) for t in range(16)]
+    resolved = ResolvedPlan(removed=set(), fixes=[], keywords=set(), emphasis=[], title=None, music=None, number_warnings=[])
+    tl = build.build_timeline(_prep(tmp_path, words, faces), resolved, dna,
+                              __import__("kvai.config", fromlist=["load_config"]).load_config(tmp_path))
+    half = (tl.caption_style.font_size + tl.caption_style.outline_px * 2) // 2
+    for ev in tl.captions:
+        assert ev.y_center + half <= 0.55 * 1920 - 24 or ev.y_center - half >= 0.80 * 1920 + 24

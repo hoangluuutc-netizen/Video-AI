@@ -56,3 +56,17 @@ def test_check_caption_text_uses_fixed_text(prep_fixture, resolved_fixture, tl_f
     result = checks.check_caption_text(tl_fixture, prep_fixture, resolved_fixture)
     assert result.ok
 
+
+
+def test_face_check_ignores_segment_starting_exactly_at_caption_end(tl_fixture):
+    # Video thật: phụ đề 8 kết thúc 13,40 s, đoạn kế bắt đầu 13,40 s (mặt thấp hơn) → báo nhầm do sai số số thực.
+    from kvai.models import Rect
+    seg = tl_fixture.segments[0]
+    mid = (seg.src_start + seg.src_end) / 2
+    tl_fixture.segments[:1] = [seg.model_copy(update={"src_end": mid}), seg.model_copy(update={"src_start": mid})]
+    ev = tl_fixture.captions[0]
+    ev.start, ev.end = 0.0, (mid - seg.src_start) + 1e-9            # kết thúc đúng mép đoạn 2 (+ sai số)
+    faces = [None] * len(tl_fixture.segments); faces[1] = Rect(x=0, y=ev.y_center - 40, w=1080, h=80)
+    assert checks.check_face(tl_fixture, faces).ok
+    ev.end += 0.5                                                    # thật sự kéo sang đoạn 2 → phải báo
+    assert not checks.check_face(tl_fixture, faces).ok

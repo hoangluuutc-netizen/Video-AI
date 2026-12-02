@@ -42,8 +42,9 @@ def build_timeline(prep, resolved, dna, cfg, catalog=None) -> Timeline:
     params = cfg.params
     nhip = cfg.nhip_noi or {}
     fps = max(1, min(round(prep.fps), int(cfg.render.get("max_fps", 30))))
-    spans = cuts.kept_spans(prep.words, resolved.removed, dna.pause.median,
-                            float(params.get("scene_adaptive_threshold", 2.0)),
+    # pause_max = p75 khoảng nghỉ của DNA (0,40 s). Lỗi cũ: lấy nhầm scene_adaptive_threshold (2,0 — ngưỡng
+    # dò cắt cảnh) → mọi khoảng nghỉ dưới 2 s được giữ nguyên, "rút khoảng nghỉ" gần như không chạy.
+    spans = cuts.kept_spans(prep.words, resolved.removed, dna.pause.median, dna.pause.p75,
                             float(params.get("pad_before_s", .06)), float(params.get("pad_after_s", .08)))
     spans = cuts.quantize(spans, fps)
     spans = [item[0] for item in cuts.split_long(spans, prep.words, prep.sentences, dna,
@@ -79,13 +80,9 @@ def build_timeline(prep, resolved, dna, cfg, catalog=None) -> Timeline:
             face = _median_face(prep.faces, segment.src_start, segment.src_end)
             segments[i] = framing.push_in(segment, face, prep.width, prep.height,
                                           float(params.get("max_upscale", 1.35)))
-    faces_out=[]
-    for word in prep.words:
-        seg = next((s for s in segments if s.src_start <= word.start <= s.src_end), None)
-        if seg is None:
-            faces_out.append(None); continue
-        face = _median_face(prep.faces, seg.src_start, seg.src_end)
-        faces_out.append(_face_in_output(face, seg.crop, prep.width, prep.height))
+    # faces_out THEO ĐOẠN HÌNH (cùng hợp đồng với captions.build_events và QC check_face).
+    faces_out = [_face_in_output(_median_face(prep.faces, seg.src_start, seg.src_end), seg.crop,
+                                 prep.width, prep.height) for seg in segments]
     caption_events = captions.build_events(prep.words, resolved, segments, dna.caption,
                                            Path(dna.caption.font_file), faces_out)
     duration_out = sum(segment.src_end - segment.src_start for segment in segments)

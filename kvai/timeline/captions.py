@@ -84,6 +84,18 @@ def _fix_by_id(resolved: ResolvedPlan) -> dict[int, tuple[list[int], str]]:
     return {ids[0]: (ids, text) for ids, text in resolved.fixes if ids}
 
 
+def _faces_union(start: float, end: float, seg_ranges: list[tuple[float, float]],
+                 faces_out: list[Rect | None]) -> Rect | None:
+    """Hộp bao mọi mặt (tọa độ ra) của các đoạn hình mà cụm phụ đề [start, end) kéo dài qua."""
+    boxes = [faces_out[i] for i, (a, b) in enumerate(seg_ranges)
+             if i < len(faces_out) and faces_out[i] is not None and start < b - 1e-3 and end > a + 1e-3]
+    if not boxes:
+        return None
+    x0, y0 = min(b.x for b in boxes), min(b.y for b in boxes)
+    x1, y1 = max(b.x + b.w for b in boxes), max(b.y + b.h for b in boxes)
+    return Rect(x=x0, y=y0, w=x1 - x0, h=y1 - y0)
+
+
 def build_events(words: list[Word], resolved: ResolvedPlan, segments: list[Segment],
                  style: CaptionStyle, font: Path, faces_out: list[Rect | None]) -> list[CaptionEvent]:
     by_id = {word.id: word for word in words}
@@ -111,9 +123,11 @@ def build_events(words: list[Word], resolved: ResolvedPlan, segments: list[Segme
     if not items:
         return []
 
-    # A face box list follows the source word ordering; use the box at the event's first word.
-    face_by_id = {word.id: faces_out[i] for i, word in enumerate(sorted(words, key=lambda w: (w.start, w.id)))
-                  if i < len(faces_out)}
+    # faces_out là danh sách THEO ĐOẠN HÌNH (trước đây bị tra theo thứ tự từ → né nhầm mặt).
+    seg_ranges, cursor = [], 0.0
+    for segment in segments:
+        length = segment.src_end - segment.src_start
+        seg_ranges.append((cursor, cursor + length)); cursor += length
     word_triplets = [(word, text, highlight) for word, text, highlight, _, _ in items]
     groups = _build_chunks(word_triplets, style, font)
     item_cursor = 0
@@ -125,7 +139,7 @@ def build_events(words: list[Word], resolved: ResolvedPlan, segments: list[Segme
         if not group_items:
             continue
         start, end = group_items[0][3], group_items[-1][4]
-        first_face = face_by_id.get(group_items[0][0].id)
+        first_face = _faces_union(start, end, seg_ranges, faces_out)
         block_h = max(1, style.font_size + style.outline_px * 2) * len(group)
         y = place(style.y_center.median, block_h, first_face, 24)
         if style.mode == "tung-tu":

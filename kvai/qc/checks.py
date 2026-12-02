@@ -75,7 +75,8 @@ def check_face(tl: Timeline, faces_out: list[Rect | None]) -> CheckResult:
         cursor = 0.0
         for seg_index, segment in enumerate(tl.segments):
             end = cursor + segment.src_end - segment.src_start
-            if event.start < end and event.end > cursor and seg_index < len(faces_out) and faces_out[seg_index]:
+            # Dung sai 1 ms: đoạn bắt đầu ĐÚNG lúc phụ đề kết thúc không tính là trùng (sai số số thực).
+            if event.start < end - 1e-3 and event.end > cursor + 1e-3 and seg_index < len(faces_out) and faces_out[seg_index]:
                 relevant.append(faces_out[seg_index])
             cursor = end
         if any(top < face.y + face.h + 24 and bottom > face.y - 24 for face in relevant):
