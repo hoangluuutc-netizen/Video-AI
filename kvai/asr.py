@@ -32,7 +32,11 @@ def transcribe(wav: Path, model_id: str, vocab: list[str], cfg: Config) -> list[
     if not str(model_id).strip():
         raise ValueError("Chưa chọn mô hình nhận dạng giọng — chạy python -m kvai asr-bench rồi ghi [asr] model trong kvai.toml.")
     model = _load_model(str(model_id), cfg)
-    segments, _ = model.transcribe(str(wav), language="vi", word_timestamps=True, vad_filter=True, initial_prompt=", ".join(vocab), beam_size=5)
+    # condition_on_previous_text=False + hallucination_silence_threshold: chặn Whisper "bịa" câu vào khoảng lặng
+    # (đã gặp trên video giọng thật: "subscribe cho kênh…", lặp lại câu cuối).
+    segments, _ = model.transcribe(str(wav), language="vi", word_timestamps=True, vad_filter=True,
+                                   initial_prompt=", ".join(vocab), beam_size=5,
+                                   condition_on_previous_text=False, hallucination_silence_threshold=2.0)
     result = []
     for segment in segments:
         for item in (getattr(segment, "words", None) or []):

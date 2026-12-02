@@ -28,3 +28,17 @@ def test_load_vocab_skips_comments_and_blanks(tmp_path):
 
 def test_wer_identical_is_zero():
     assert bench.wer("cái vali này", "cái vali này") == 0.0
+
+
+def test_transcribe_blocks_hallucination_in_silence(monkeypatch, tmp_path):
+    # Video giọng thật: cả PhoWhisper lẫn large-v3-turbo bịa câu ("subscribe cho kênh…") vào 0,9 s lặng cuối;
+    # hai tùy chọn này chặn được (đã thử trên bench/Video mẫu.mp4).
+    calls = {}
+    class FakeModel:
+        def transcribe(self, path, **kw):
+            calls.update(kw)
+            return iter([]), None
+    monkeypatch.setattr(asr, "_load_model", lambda model_id, cfg: FakeModel())
+    asr.transcribe(tmp_path / "a.wav", "m", [], load_config())
+    assert calls["condition_on_previous_text"] is False
+    assert calls["hallucination_silence_threshold"] == 2.0
