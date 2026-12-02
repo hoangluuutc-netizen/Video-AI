@@ -1,6 +1,11 @@
 [asr]
-model = ""
+# Chủ dự án chọn PhoWhisper (02/12/2026): WER 2,2% trên giọng chủ dự án (turbo 4,8%, EraX hỏng).
+model = "assets/models/asr/phowhisper-large-ct2"
 compute_type = "int8"
+# 4 luồng (8 luồng đo chậm hơn trên CPU lai P/E). Ghim nhân (cpu_affinity, mặt nạ hex) đo A/B KHÔNG nhanh hơn
+# (không ghim 58–77 s, ghim 86–97 s cho 73 s âm thanh) → để rỗng = không ghim.
+cpu_threads = 4
+cpu_affinity = ""
 
 [denoise]
 engine = "deepfilter"
