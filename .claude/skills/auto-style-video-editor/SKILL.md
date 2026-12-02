@@ -70,6 +70,8 @@ Phong cách mẫu là TVC (không người nói): nhịp nói lấy từ `kvai.t
   Thông số đo/dựng: `[params]`. Mô hình nhận dạng giọng: `[asr]` (PhoWhisper, CPU int8).
 - Sau **mỗi lần sửa mã hoặc thông số**: `.venv\Scripts\python -m pytest -q -m "not slow"` rồi
   `golden check --style thuong-mai` (mã `0` đạt, `5` lệch so với mẫu chuẩn → xem các dòng lệch in ra).
+  `golden check` (~10 phút) dùng bản chép lời đã lưu, KHÔNG kiểm nhận dạng giọng — nhận dạng không cho kết quả
+  y hệt giữa các lần chạy; sửa `kvai/asr.py` thì đo lại bằng `asr-bench bench/… --ref bench/ban-chu-chuan.txt`.
 - Môi trường: `doctor`. Tải gói/mô hình/font/nhạc mới phải được chủ dự án duyệt và ghi `docs/GIAY_PHEP.md`.
 - Không đọc/sửa: `mau/`, video trong `thanh-pham/`, `assets/models/`, `tools/`, `.venv/`.
 

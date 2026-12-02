@@ -1,5 +1,6 @@
 import json
 import re
+import shutil
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -59,7 +60,8 @@ def _cached(work: Path, stage: str, paths: list[Path], params: dict, output: Pat
     cache.mark(work, stage, fp)
 
 
-def run(raw: Path, style: str, cfg: Config, san_pham: str | None = None) -> PrepResult:
+def run(raw: Path, style: str, cfg: Config, san_pham: str | None = None,
+        transcript: Path | None = None) -> PrepResult:
     raw = Path(raw).resolve()
     if not raw.is_file():
         raise FileNotFoundError(f"Không tìm thấy video đầu vào: {raw}")
@@ -69,7 +71,7 @@ def run(raw: Path, style: str, cfg: Config, san_pham: str | None = None) -> Prep
     raw_audio = work / "audio_raw.wav"
     voice = work / "voice.wav"
     voice16k = work / "voice16k.wav"
-    transcript = work / "transcript.json"
+    transcript_path = work / "transcript.json"
     faces_path = work / "faces.json"
 
     _cached(work, "normalize", [raw], {"max_fps": cfg.render.get("max_fps", 30)}, source,
@@ -83,16 +85,24 @@ def run(raw: Path, style: str, cfg: Config, san_pham: str | None = None) -> Prep
         cache.mark(work, "denoise", fp_denoise)
     media.extract_audio(voice, voice16k, sr=16000, mono=True)
 
-    vocab = asr.load_vocab(cfg.root / "assets" / "tu-dien.txt")
-    model_id = str(cfg.asr.get("model", "")).strip()
-    # asr.VERSION + compute_type: đổi thuật toán/tùy chọn nhận dạng thì bản chép lời cũ không còn được dùng lại.
-    asr_fp = cache.fingerprint([voice], {"model": model_id, "vocab": vocab, "asr": asr.VERSION,
-                                         "compute_type": cfg.asr.get("compute_type")})
-    if not transcript.is_file() or not cache.is_fresh(work, "asr", asr_fp):
-        words = asr.transcribe(voice16k, model_id, vocab, cfg)
-        _write_json(transcript, [word.model_dump(mode="json") for word in words])
-        cache.mark(work, "asr", asr_fp)
-    words = _model_rows(transcript, Word)
+    transcript_path = work / "transcript.json"
+    if transcript is not None:
+        transcript_source = Path(transcript)
+        if not transcript_source.is_file():
+            raise FileNotFoundError(f"Không tìm thấy bản chép lời đã lưu: {transcript_source}")
+        if transcript_source.resolve() != transcript_path.resolve():
+            shutil.copy2(transcript_source, transcript_path)
+    else:
+        vocab = asr.load_vocab(cfg.root / "assets" / "tu-dien.txt")
+        model_id = str(cfg.asr.get("model", "")).strip()
+        # asr.VERSION + compute_type: đổi thuật toán/tùy chọn nhận dạng thì bản chép lời cũ không còn được dùng lại.
+        asr_fp = cache.fingerprint([voice], {"model": model_id, "vocab": vocab, "asr": asr.VERSION,
+                                             "compute_type": cfg.asr.get("compute_type")})
+        if not transcript_path.is_file() or not cache.is_fresh(work, "asr", asr_fp):
+            words = asr.transcribe(voice16k, model_id, vocab, cfg)
+            _write_json(transcript_path, [word.model_dump(mode="json") for word in words])
+            cache.mark(work, "asr", asr_fp)
+    words = _model_rows(transcript_path, Word)
     if not words:
         raise PrepError(f"Không nhận được lời nói nào trong video {raw.name}")
 

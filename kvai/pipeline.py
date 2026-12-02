@@ -211,11 +211,13 @@ def _qc(out: Path, tl: Timeline, prep, resolved: ResolvedPlan, dna, cfg: Config,
 
 
 def run(raw: Path, style: str, cfg: Config, cont: bool = False, preview: bool = False,
-        san_pham: str | None = None, work_root: Path | None = None) -> int:
+        san_pham: str | None = None, work_root: Path | None = None,
+        transcript: Path | None = None) -> int:
     if work_root is not None:
         isolated = _isolated_config(cfg, style, Path(work_root), san_pham=san_pham)
-        return run(raw, style, isolated, cont=cont, preview=preview, san_pham=san_pham)
-    prep = prep_run(Path(raw), style, cfg, san_pham=san_pham)
+        return run(raw, style, isolated, cont=cont, preview=preview, san_pham=san_pham,
+                   transcript=transcript)
+    prep = prep_run(Path(raw), style, cfg, san_pham=san_pham, transcript=transcript)
     (prep.work / "pipeline.json").write_text(json.dumps({
         "san_pham": san_pham, "raw_name": Path(raw).name, "raw_path": str(Path(raw).resolve()),
     }, ensure_ascii=False), encoding="utf-8")

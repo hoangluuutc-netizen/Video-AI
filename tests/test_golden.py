@@ -47,6 +47,8 @@ def test_golden_save_and_check_uses_isolated_workspace(tmp_path, cfg_with_root, 
     work = tmp_path / "thanh-pham" / "speaker" / "work"
     work.mkdir(parents=True)
     (work / "edit_plan.json").write_text('{"version":1,"style":"s"}', encoding="utf-8")
+    transcript = [{"id": 0, "start": 0.1, "end": 0.4, "text": "chào", "prob": 0.9}]
+    (work / "transcript.json").write_text(json.dumps(transcript), encoding="utf-8")
     (work / "pipeline.json").write_text(json.dumps({
         "raw_path": str(source), "raw_name": source.name, "san_pham": "vali",
     }), encoding="utf-8")
@@ -61,11 +63,14 @@ def test_golden_save_and_check_uses_isolated_workspace(tmp_path, cfg_with_root, 
     golden_dir = golden.save("speaker", "s", cfg)
     assert (golden_dir / "source.mp4").read_bytes() == b"raw-video"
     assert json.loads((golden_dir / "metrics.json").read_text(encoding="utf-8")) == metrics
+    assert json.loads((golden_dir / "transcript.json").read_text(encoding="utf-8")) == transcript
     assert json.loads((golden_dir / "meta.json").read_text(encoding="utf-8"))["san_pham"] == "vali"
 
-    def fake_run(raw, style, passed_cfg, cont=False, preview=False, san_pham=None, work_root=None):
+    def fake_run(raw, style, passed_cfg, cont=False, preview=False, san_pham=None, work_root=None,
+                 transcript=None):
         assert cont and Path(raw).name == "source.mp4" and style == "s"
         assert san_pham == "vali" and Path(work_root) == golden_dir / "work"
+        assert Path(transcript) == golden_dir / "transcript.json"
         output_work = Path(work_root) / "thanh-pham" / "source" / "work"
         assert (output_work / "edit_plan.json").is_file()
         (output_work / "score.json").write_text(json.dumps({
@@ -78,7 +83,7 @@ def test_golden_save_and_check_uses_isolated_workspace(tmp_path, cfg_with_root, 
     assert result.ok and result.diffs == []
 
 
-def test_golden_check_on_tmp_project(tmp_project):
+def test_golden_check_on_tmp_project(tmp_project, monkeypatch):
     import json
 
     from kvai import pipeline
@@ -88,6 +93,28 @@ def test_golden_check_on_tmp_project(tmp_project):
         json.dumps({"version": 1, "style": "s"}), encoding="utf-8")
     assert pipeline.run(tmp_project.raw, "s", tmp_project.cfg, cont=True) == 0
     saved_dir = golden.save("synthetic", "s", tmp_project.cfg)
+    from kvai import asr
+    import pytest
+    monkeypatch.setattr(asr, "transcribe", lambda *a, **k: pytest.fail("golden check gọi ASR"))
     result = golden.check("s", tmp_project.cfg)
     assert result.ok, result.diffs
     assert (saved_dir / "work" / "thanh-pham" / "source" / "work" / "score.json").is_file()
+
+
+def test_golden_check_rejects_missing_transcript(tmp_path, cfg_with_root):
+    import json
+    import pytest
+
+    cfg = cfg_with_root(tmp_path)
+    version = tmp_path / "dna" / "s" / "v1"
+    version.mkdir(parents=True)
+    (version.parent / "current.txt").write_text("v1\n", encoding="utf-8")
+    (version / "style_dna.json").write_text("{}", encoding="utf-8")
+    golden_dir = version / "golden"
+    golden_dir.mkdir()
+    (golden_dir / "source.mp4").write_bytes(b"raw")
+    (golden_dir / "edit_plan.json").write_text('{"version":1,"style":"s"}', encoding="utf-8")
+    (golden_dir / "metrics.json").write_text(json.dumps({"pause": 0.2}), encoding="utf-8")
+    (golden_dir / "meta.json").write_text(json.dumps({}), encoding="utf-8")
+    with pytest.raises(FileNotFoundError, match="lưu lại mẫu chuẩn"):
+        golden.check("s", cfg)

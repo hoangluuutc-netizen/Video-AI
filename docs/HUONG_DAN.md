@@ -41,4 +41,4 @@ Mã thoát: `0` hoàn tất và QC đạt; `2` kế hoạch không hợp lệ; `
 - Thêm tên sản phẩm, thương hiệu và cách viết chuẩn vào `assets/tu-dien.txt` (mỗi từ/cụm một dòng).
 - Thêm nhạc có quyền sử dụng vào `assets/music/`. Chỉ dùng khi DNA phong cách bật nhạc.
 - Sau mỗi lần sửa mã dựng/QC, chạy `python -m kvai golden check --style <ten-phong-cach>`. Mã thoát `0` là đạt; `5` là QC hoặc chỉ số hồi quy chưa đạt.
-- Lưu hoặc cập nhật mẫu đã duyệt bằng `python -m kvai golden save <slug> --style <ten-phong-cach>`.
+- Lưu hoặc cập nhật mẫu đã duyệt bằng `python -m kvai golden save <slug> --style <ten-phong-cach>`; golden lưu cả bản chép lời để `check` không nhận dạng lại. Mẫu cũ thiếu `transcript.json` cần được lưu lại.

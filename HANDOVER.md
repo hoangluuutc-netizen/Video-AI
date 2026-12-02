@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-03
-- **Agent:** Codex (KVAI-M3B, nhánh `task/KVAI-M3B`)
-- **Mã task:** KVAI-M3B (`D:/AI/_DIEU_PHOI/TASK_KVAI-M3B.md`) — `golden check` ổn định (lưu bản chép lời trong mẫu chuẩn) + thử làm nhận dạng giọng ổn định giữa các lần chạy. Xong M3B là chốt mốc M3.
-- **Nhánh:** `task/KVAI-M3B` (từ `main`)
+- **Agent:** Claude (không có thợ đang ghi)
+- **Mã task:** không có việc đang mở. **Mốc M3 đã chốt (03/12/2026).**
+- **Nhánh:** `main`
 - **Trạng thái:** Hướng 3 (làm sạch video nói + chất hình TVC + cảnh phụ) đã thi công xong Task 1–29. 3 phong cách v1 đã duyệt; kho cảnh `vi-nu-den`; video thật `thanh-pham/video-mau/` đạt 8/8 kiểm, điểm khớp 92,9%, đã lưu mẫu chuẩn `dna/thuong-mai/v1/golden/`.
 - **Sổ tay:** Claude dùng `.claude/skills/auto-style-video-editor/SKILL.md`; chủ dự án dùng `docs/HUONG_DAN.md`. Sau mỗi lần sửa mã: `pytest -q -m "not slow"` + `python -m kvai golden check --style thuong-mai`.
 
@@ -32,6 +32,8 @@
 - **M3A** (bộ chấm điểm khớp + Task 21 golden + HUONG_DAN): đạt, không sửa. `pytest` **174 passed**.
 
 - **Chốt M3 (Claude):** `SKILL.md` hoàn chỉnh; khối DNA liệt kê mọi phong cách đã duyệt (`skillblock.update_all`) + test; dựng lại video thật 8/8 kiểm đạt, điểm khớp 92,9%; lưu golden `thuong-mai`. Sửa nhận dạng sót lời cuối (lấp lỗ giữa hai từ có tiếng nói + loại đoạn bịa; khóa đệm có `asr.VERSION`). `pytest` **180 passed**.
+
+- **M3B** (Codex, golden lưu/dùng lại bản chép lời): đạt, không sửa. Claude chạy phần thật (sandbox Codex không ghi đè được tệp trong `thanh-pham/`): video 8/8, `golden check` 2/2 lần đạt. `pytest` **181 passed**. **Chốt mốc M3.**
 
 ## Quyết định mới (02/12/2026)
 - Chủ dự án chốt 3 phong cách: `mau/toi-gian/` (A: 01 Dior xưởng, 03 Chanel ELLE, 04 LV, 11 Jennie), `mau/dien-anh/` (B: 05 Chanel N°5, 06 Dior J'adore), `mau/thuong-mai/` (C: 07 Coca-Cola, 08 Sunhouse, 09 Top10 gia dụng, 10 Enchanteur); `mau/_khong-dung/` (02 hướng dẫn quay unboxing).
@@ -73,8 +75,6 @@
   - `git status --short --branch` → nhánh `task/KVAI-M1D`; chỉ các tệp trong danh sách được phép đang sửa (`HANDOVER.md` cùng 8 tệp mã/cấu hình/test nêu trên).
 - **Rủi ro/giới hạn:** Chỉ xác minh trên test tổng hợp; không chạy `build-dna` trên 11 TVC thật theo phạm vi TASK. Thời gian thực tế 3075 giây cần được đánh giá lại ở lượt chạy video thật do Claude thực hiện.
 - **Đề xuất sửa kế hoạch:** Không có.
-
-
 ### Bàn giao của thợ — KVAI-M2B (Task 14–16)
 
 - **Trạng thái:** Đã triển khai Task 14, 15, 16 trên nhánh `task/KVAI-M2B`; không commit/push/đổi nhánh. Toàn bộ test `not slow` đạt **111 passed**.
@@ -148,3 +148,24 @@
   - `git diff --check` → sạch; `git status --short --branch` → vẫn `task/KVAI-M3A`, chỉ tệp trong phạm vi được phép đang sửa/tạo.
 - **Rủi ro/giới hạn:** Không chạy golden trên video hoặc kho cảnh thật theo giới hạn TASK. `golden.save` cần `raw_path` đã được ghi vào `thanh-pham/<slug>/work/pipeline.json`; lần chạy cũ trước thay đổi này chưa có trường đó nên cần chạy prep/run lại từ video gốc trước khi lưu mẫu. Chưa chạy test `slow`.
 - **Đề xuất sửa kế hoạch:** Không có.
+
+
+### Bàn giao của thợ — KVAI-M3B (Codex)
+
+- **Trạng thái:** Đã triển khai phần ổn định `golden check` và test; chưa thể nghiệm thu golden thật do lệnh dựng bị FFmpeg từ chối quyền đọc `thanh-pham/video-mau/work/voice.wav`. Không commit/push/đổi nhánh. Nhánh vẫn `task/KVAI-M3B`.
+- **Đã làm:** `golden.save` chép `transcript.json`; `golden.check` báo rõ mẫu cũ thiếu transcript và truyền transcript đã lưu qua `pipeline.run` xuống `prep.run`, bỏ qua ASR. Thêm test golden không gọi `asr.transcribe`, lưu transcript, và từ chối mẫu thiếu transcript. Cập nhật 1 dòng trong hướng dẫn. Không sửa `asr.py`: phép đo không tìm được cấu hình vừa ổn định vừa đạt ngưỡng áp dụng.
+- **Tệp đã sửa:** `kvai/golden.py`, `kvai/pipeline.py`, `kvai/prep/run.py`, `tests/test_golden.py`, `docs/HUONG_DAN.md`, `HANDOVER.md`.
+- **TDD/kiểm tra:** Các test mới ban đầu FAIL (3 lỗi: không chép transcript, golden check gọi ASR, lỗi thiếu transcript chưa rõ); sau cài đặt `.venv\Scripts\python -m pytest -q tests/test_golden.py` → **7 passed**. `.venv\Scripts\python -m pytest -q -m "not slow"` → **181 passed in 443.80s**. `git diff --check` → sạch.
+- **Đo ASR:** Tệp `thanh-pham/video-mau/work/voice16k.wav`, từng tiến trình riêng và tuần tự. Script đặt ngoài repo tại `%TEMP%\kvai_m3b_asr_measure.py` (không thể ghi vào thư mục điều phối do quyền sandbox).
+
+  | Cấu hình | Hash khác nhau | Thời gian mỗi lượt | Kết quả |
+  |---|---:|---|---|
+  | Đối chứng, bỏ `MKL_CBWR` | 1/3 | 324.90s, 318.17s, 324.46s | Cùng hash `5712fd3b8569490bb2a4accd60bd2adccf94ab363d554b34929b81642b822fa3`, 186 từ |
+  | `MKL_CBWR=AUTO,STRICT` | 2/3 | 212.50s, 212.50s, 207.23s | Hash `b63e40139f36a2d3c00c55c1ab48e4e2ea8266ba1389877e26851ba5bf12b6e9` (182 từ) hai lần; hash `75a39d6360768798af5fa0baf2b35279ab3b23ce79609cf9ae5341aba357bd39` (186 từ) một lần |
+  | `MKL_CBWR=COMPATIBLE` | Không đủ dữ liệu | Một lượt vượt 20 phút rồi bị dừng; lượt kế tiếp bị dừng ngay | Không có hash hợp lệ; không áp dụng |
+
+  `AUTO,STRICT` nhanh hơn đối chứng nhưng cho hai kết quả khác nhau trong ba tiến trình nên không chạy thêm đến năm lượt. `COMPATIBLE` vượt xa ngưỡng chậm cho phép. Tài liệu `faster_whisper` trong site-packages ghi `cpu_threads` khác 0 sẽ ghi đè `OMP_NUM_THREADS`; cấu hình dự án đang đặt `cpu_threads=4`, nên OMP không phải ứng viên để chỉnh. Không cấu hình nào đạt điều kiện 1 hash/5 lượt; không thay đổi `asr.py`.
+- **Lệnh dựng thật:** Chạy tương đương `python -m kvai run "bench/Video mẫu.mp4" --style thuong-mai --san-pham vi-nu-den`; lệnh dừng mã **1** ở `media.extract_audio`, FFmpeg báo `Permission denied` khi mở `thanh-pham/video-mau/work/voice.wav`. Tệp có tồn tại, không có tiến trình FFmpeg còn chạy; sandbox không cho đọc ACL để tìm nguyên nhân. Vì vậy chưa chạy được `run --continue`, chưa lưu lại golden, và chưa chứng minh `golden check` thật đạt 2 lần. Golden đang có từ trước thiếu `transcript.json`; code mới sẽ yêu cầu lưu lại trước khi check.
+- **Kết quả ngoài repo:** Không ghi được `D:\AI\_DIEU_PHOI\ket-qua-codex\KVAI-M3B\TRA_LOI.md`; phép thử ghi tệp trả `PermissionError [Errno 13]`. Bảng đo, lệnh và giới hạn đã được ghi tại mục bàn giao này.
+- **Trạng thái Git:** Chỉ có 6 tệp sửa trong phạm vi và thư mục `dna/thuong-mai/v1/golden/` chưa được theo dõi từ đầu lượt; không sửa `edit_plan.json` hay tệp ngoài phạm vi.
+- **Rủi ro/đề xuất:** Cần xử lý quyền đọc FFmpeg trên `thanh-pham/video-mau/work/voice.wav`, sau đó chạy `run --continue`, `golden save`, và hai `golden check` liên tiếp. Cần cấp quyền ghi thư mục kết quả điều phối để tạo `TRA_LOI.md`. Không sửa kế hoạch.

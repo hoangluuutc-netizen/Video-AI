@@ -49,8 +49,9 @@ def save(slug: str, style: str, cfg) -> Path:
     if raw is None or not raw.is_file():
         raise FileNotFoundError(f"Không tìm thấy video gốc để lưu mẫu chuẩn cho {slug}.")
     plan_path, score_path = work / "edit_plan.json", work / "score.json"
-    if not plan_path.is_file() or not score_path.is_file():
-        raise FileNotFoundError(f"Thiếu edit_plan.json hoặc score.json trong {work}.")
+    transcript_path = work / "transcript.json"
+    if not plan_path.is_file() or not score_path.is_file() or not transcript_path.is_file():
+        raise FileNotFoundError(f"Thiếu edit_plan.json, score.json hoặc transcript.json trong {work}.")
     score_data = json.loads(score_path.read_text(encoding="utf-8"))
     metrics = _metrics_from_score(score_path)
     if not metrics:
@@ -63,6 +64,7 @@ def save(slug: str, style: str, cfg) -> Path:
             old_source.unlink()
     shutil.copy2(raw, target / source_name)
     shutil.copy2(plan_path, target / "edit_plan.json")
+    shutil.copy2(transcript_path, target / "transcript.json")
     (target / "metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n",
                                          encoding="utf-8")
     (target / "score.json").write_text(json.dumps(score_data, ensure_ascii=False, indent=2) + "\n",
@@ -81,7 +83,10 @@ def check(style: str, cfg) -> GoldenResult:
     saved_path = golden_dir / "metrics.json"
     plan_path = golden_dir / "edit_plan.json"
     meta_path = golden_dir / "meta.json"
+    transcript_path = golden_dir / "transcript.json"
     sources = sorted(golden_dir.glob("source.*"))
+    if not transcript_path.is_file():
+        raise FileNotFoundError(f"Mẫu chuẩn thiếu transcript.json; hãy lưu lại mẫu chuẩn bằng golden save: {golden_dir}.")
     if not saved_path.is_file() or not plan_path.is_file() or not meta_path.is_file() or not sources:
         raise FileNotFoundError(f"Mẫu chuẩn chưa đầy đủ trong {golden_dir}.")
     source = sources[0]
@@ -101,7 +106,8 @@ def check(style: str, cfg) -> GoldenResult:
 
     from kvai import pipeline
     exit_code = pipeline.run(source, style, cfg, cont=True,
-                             san_pham=metadata.get("san_pham"), work_root=work_root)
+                             san_pham=metadata.get("san_pham"), work_root=work_root,
+                             transcript=transcript_path)
     if exit_code != 0:
         return GoldenResult(ok=False, diffs=[f"Kiểm bắt buộc QC không đạt (mã thoát {exit_code})."])
     score_path = output_work / "score.json"
