@@ -1,0 +1,135 @@
+{
+  "style": "thuong-mai",
+  "version": 1,
+  "built_at": "2026-12-02T07:05:44.669465+00:00",
+  "n_refs": 4,
+  "measure_version": "1",
+  "shot_len": {
+    "mo_dau": {
+      "p25": 1.2,
+      "median": 1.8,
+      "p75": 2.5
+    },
+    "than": {
+      "p25": 1.5,
+      "median": 3.0,
+      "p75": 4.5
+    },
+    "ket": {
+      "p25": 1.5,
+      "median": 3.0,
+      "p75": 4.5
+    }
+  },
+  "pause": {
+    "p25": 0.15,
+    "median": 0.25,
+    "p75": 0.4
+  },
+  "speech_rate": null,
+  "framing_levels": [
+    0.22,
+    0.26
+  ],
+  "eye_y": {
+    "p25": 0.31,
+    "median": 0.33,
+    "p75": 0.35
+  },
+  "cut_framing_change_ratio": {
+    "p25": 0.5,
+    "median": 0.6,
+    "p75": 0.7
+  },
+  "push_in_ratio": 0.2,
+  "caption": {
+    "y_center": {
+      "p25": 0.64,
+      "median": 0.66,
+      "p75": 0.68
+    },
+    "height": {
+      "p25": 0.037,
+      "median": 0.04,
+      "p75": 0.043
+    },
+    "words_per_chunk": {
+      "p25": 3.0,
+      "median": 4.0,
+      "p75": 5.0
+    },
+    "lines": 2,
+    "mode": "cum",
+    "main_color": "#FFFFFF",
+    "highlight_color": "#FFD400",
+    "uppercase": false,
+    "font_file": "assets/fonts/BeVietnamPro-ExtraBold.ttf",
+    "font_size": 65,
+    "outline_px": 6,
+    "outline_color": "#000000",
+    "shadow_px": 2
+  },
+  "color": {
+    "yavg": {
+      "p25": 107.92308569858051,
+      "median": 115.36590491048553,
+      "p75": 126.08019420242957
+    },
+    "ylow": {
+      "p25": 45.980114092466515,
+      "median": 55.007971655902026,
+      "p75": 69.5118880331426
+    },
+    "yhigh": {
+      "p25": 164.7008411944475,
+      "median": 176.58944487942028,
+      "p75": 188.97096282464594
+    },
+    "satavg": {
+      "p25": 11.501441884237085,
+      "median": 11.867293477287841,
+      "p75": 13.867078953658456
+    },
+    "uavg": {
+      "p25": 123.17780487758644,
+      "median": 123.36642695252189,
+      "p75": 124.5586703944664
+    },
+    "vavg": {
+      "p25": 127.92097327904867,
+      "median": 130.48492487115766,
+      "p75": 133.30063102781116
+    }
+  },
+  "audio": {
+    "lufs": -14.0,
+    "true_peak_max": -1.0,
+    "has_music": true,
+    "music_offset_db": -20.0
+  },
+  "has_title": false,
+  "broll_ratio": 0.0,
+  "lut_file": null,
+  "broll_shot_len": {
+    "p25": 0.7599999999999909,
+    "median": 1.1999999999999957,
+    "p75": 2.0
+  },
+  "text_style": {
+    "y_center": {
+      "p25": 0.050694444444444445,
+      "median": 0.07013888888888889,
+      "p75": 0.2914930555555556
+    },
+    "height": {
+      "p25": 0.02638888888888889,
+      "median": 0.03194444444444444,
+      "p75": 0.03611111111111111
+    },
+    "color": "#FFFEFF",
+    "box": false,
+    "box_color": null,
+    "font_file": "assets/fonts/BeVietnamPro-ExtraBold.ttf",
+    "font_size": 52
+  }
+}

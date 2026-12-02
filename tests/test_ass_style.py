@@ -1,3 +1,4 @@
+import pytest
 from kvai.render import ass
 
 
@@ -28,3 +29,24 @@ def test_ass_label_style_with_box(caption_style):
     header = ass.header(caption_style, None, label=style)
     line = next(l for l in header.splitlines() if l.startswith("Style: Label,"))
     assert ",3," in line and ass.color("#0E7C86") in line
+
+
+@pytest.mark.parametrize("font_file, family, bold", [
+    ("assets/fonts/Montserrat-Bold.ttf", "Montserrat", "-1"),                  # họ chuẩn + kiểu Bold
+    ("assets/fonts/BeVietnamPro-ExtraBold.ttf", "Be Vietnam Pro ExtraBold", "0"),  # họ riêng, không đậm thêm giả
+])
+def test_header_uses_font_family_not_path(caption_style, font_file, family, bold):
+    # libass chọn font theo TÊN HỌ; ghi đường dẫn tệp thì nó lặng lẽ thay bằng font mặc định của Windows.
+    h = ass.header(caption_style.model_copy(update={"font_file": font_file}), None)
+    cap = next(l for l in h.splitlines() if l.startswith("Style: Cap,")).split(",")
+    assert cap[1] == family and cap[7] == bold
+
+
+def test_label_outline_scales_with_size(caption_style):
+    # Viền nhãn tỉ lệ theo cỡ chữ như phụ đề (6 px cho 65 px) — nhãn 43 px viền 4 px, không dày như phụ đề.
+    from kvai.models import Band, TextStyle
+    cap = caption_style.model_copy(update={"font_size": 65, "outline_px": 6})
+    ts = TextStyle(y_center=Band(p25=.3, median=.3, p75=.3), height=Band(p25=.02, median=.02, p75=.02),
+                   color="#FFFFFF", box=False, box_color=None, font_file=cap.font_file, font_size=43)
+    line = next(l for l in ass.header(cap, None, label=ts).splitlines() if l.startswith("Style: Label,")).split(",")
+    assert line[16] == "4"

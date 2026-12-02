@@ -8,6 +8,19 @@ from kvai.models import (AudioTarget, Band, CaptionStyle, StyleDNA, TextStyle)
 from kvai.measure.video import MEASURE_VERSION
 
 
+def _rgb(hex_color: str) -> tuple[int, int, int]:
+    h = hex_color.lstrip("#")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def _usable_highlight(color: str, main_color: str, min_chroma: int = 60, min_distance: float = 80.0) -> bool:
+    """Màu nhấn phải đậm màu (không trắng/xám) và khác hẳn màu chữ chính — không thì từ khóa nhìn như chữ thường."""
+    r, g, b = _rgb(color)
+    chroma = max(r, g, b) - min(r, g, b)
+    distance = sum((x - y) ** 2 for x, y in zip((r, g, b), _rgb(main_color))) ** 0.5
+    return chroma >= min_chroma and distance >= min_distance
+
+
 def band(values: list[float]) -> Band:
     if not values:
         raise ValueError("Không thể tổng hợp Band từ danh sách rỗng")
@@ -61,9 +74,10 @@ def _synthesize_huong3(metrics: list, style: str, version: int, nhip: dict) -> S
     color_names = ("yavg", "ylow", "yhigh", "satavg", "uavg", "vavg")
     color = {name: band([float(getattr(m.color, name)) for m in metrics]) for name in color_names}
     graphic_style = text_style(metrics)
-    highlight = (graphic_style.box_color if graphic_style and graphic_style.box and graphic_style.box_color else
-                 graphic_style.color if graphic_style and graphic_style.color.upper() != "#FFFFFF" else
-                 nhip["caption_highlight_color"])
+    main_color = nhip["caption_main_color"]
+    candidates = ([graphic_style.box_color] if graphic_style and graphic_style.box and graphic_style.box_color else []) + \
+                 ([graphic_style.color] if graphic_style else [])
+    highlight = next((c for c in candidates if _usable_highlight(c, main_color)), nhip["caption_highlight_color"])
     caption = CaptionStyle(
         y_center=_nhip_band(nhip, "caption_y_center"), height=_nhip_band(nhip, "caption_height"),
         words_per_chunk=_nhip_band(nhip, "words_per_chunk"), lines=nhip["caption_lines"],

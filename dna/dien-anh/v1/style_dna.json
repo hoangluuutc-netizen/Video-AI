@@ -1,0 +1,135 @@
+{
+  "style": "dien-anh",
+  "version": 1,
+  "built_at": "2026-12-02T06:48:07.792020+00:00",
+  "n_refs": 2,
+  "measure_version": "1",
+  "shot_len": {
+    "mo_dau": {
+      "p25": 1.2,
+      "median": 1.8,
+      "p75": 2.5
+    },
+    "than": {
+      "p25": 1.5,
+      "median": 3.0,
+      "p75": 4.5
+    },
+    "ket": {
+      "p25": 1.5,
+      "median": 3.0,
+      "p75": 4.5
+    }
+  },
+  "pause": {
+    "p25": 0.15,
+    "median": 0.25,
+    "p75": 0.4
+  },
+  "speech_rate": null,
+  "framing_levels": [
+    0.22,
+    0.26
+  ],
+  "eye_y": {
+    "p25": 0.31,
+    "median": 0.33,
+    "p75": 0.35
+  },
+  "cut_framing_change_ratio": {
+    "p25": 0.5,
+    "median": 0.6,
+    "p75": 0.7
+  },
+  "push_in_ratio": 0.2,
+  "caption": {
+    "y_center": {
+      "p25": 0.64,
+      "median": 0.66,
+      "p75": 0.68
+    },
+    "height": {
+      "p25": 0.037,
+      "median": 0.04,
+      "p75": 0.043
+    },
+    "words_per_chunk": {
+      "p25": 3.0,
+      "median": 4.0,
+      "p75": 5.0
+    },
+    "lines": 2,
+    "mode": "cum",
+    "main_color": "#FFFFFF",
+    "highlight_color": "#D4AF37",
+    "uppercase": false,
+    "font_file": "assets/fonts/Inter-Bold.ttf",
+    "font_size": 67,
+    "outline_px": 6,
+    "outline_color": "#000000",
+    "shadow_px": 2
+  },
+  "color": {
+    "yavg": {
+      "p25": 63.412693582258065,
+      "median": 64.29592345483871,
+      "p75": 65.17915332741936
+    },
+    "ylow": {
+      "p25": 28.883559139784946,
+      "median": 30.571118279569895,
+      "p75": 32.25867741935484
+    },
+    "yhigh": {
+      "p25": 104.13672043010753,
+      "median": 107.2089247311828,
+      "p75": 110.28112903225806
+    },
+    "satavg": {
+      "p25": 8.445068849718414,
+      "median": 11.782311030923386,
+      "p75": 15.11955321212836
+    },
+    "uavg": {
+      "p25": 116.76451843548386,
+      "median": 119.72391820430107,
+      "p75": 122.68331797311828
+    },
+    "vavg": {
+      "p25": 134.10338374731182,
+      "median": 136.08233738709677,
+      "p75": 138.06129102688172
+    }
+  },
+  "audio": {
+    "lufs": -14.0,
+    "true_peak_max": -1.0,
+    "has_music": true,
+    "music_offset_db": -20.0
+  },
+  "has_title": false,
+  "broll_ratio": 0.0067204435483871105,
+  "lut_file": null,
+  "broll_shot_len": {
+    "p25": 1.183333249999997,
+    "median": 1.9833335,
+    "p75": 2.8999999999999995
+  },
+  "text_style": {
+    "y_center": {
+      "p25": 0.230078125,
+      "median": 0.26484375,
+      "p75": 0.29521484374999996
+    },
+    "height": {
+      "p25": 0.02890625,
+      "median": 0.038671875,
+      "p75": 0.0458984375
+    },
+    "color": "#C7C4C6",
+    "box": false,
+    "box_color": null,
+    "font_file": "assets/fonts/Inter-Bold.ttf",
+    "font_size": 65
+  }
+}

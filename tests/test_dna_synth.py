@@ -1,6 +1,7 @@
 import pytest
 
 from kvai import dna
+from kvai.config import load_config
 from kvai.dna import consistency, synth
 from kvai.models import Band, DnaOverrides
 
@@ -89,3 +90,18 @@ def test_consistency_splits_dark_and_bright(tvc_metrics):
     bright = [m.model_copy(update={"color": m.color.model_copy(update={"yavg": 170, "satavg": 60})}, deep=True) for m in tvc_metrics]
     r = consistency.check({f"t{i}": m for i, m in enumerate(dark + bright)})
     assert r.clusters and sorted(map(len, r.clusters)) == [3, 3]
+
+
+@pytest.mark.parametrize("text_color", ["#FBFCFF", "#C7C4C6", "#393A47"])
+def test_highlight_ignores_near_white_and_grey_text(tvc_metrics, text_color):
+    # Chữ đồ họa trắng-gần-trắng / xám không làm được màu nhấn: tô màu mà nhìn như chữ thường.
+    ms = [m.model_copy(update={"text": m.text.model_copy(update={"color": text_color, "box": False, "box_color": None})}, deep=True)
+          for m in tvc_metrics]
+    dna = synth.synthesize(ms, "s", 1, nhip=load_config().nhip_noi)
+    assert dna.caption.highlight_color == "#FFD400"
+
+
+def test_highlight_keeps_saturated_text_color(tvc_metrics):
+    ms = [m.model_copy(update={"text": m.text.model_copy(update={"color": "#E30613", "box": False, "box_color": None})}, deep=True)
+          for m in tvc_metrics]
+    assert synth.synthesize(ms, "s", 1, nhip=load_config().nhip_noi).caption.highlight_color == "#E30613"

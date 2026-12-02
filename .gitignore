@@ -39,3 +39,7 @@ Thumbs.db
 .DS_Store
 .vscode/
 .idea/
+
+# DNA: ảnh lưới & bảng font tạo lại được, nặng (~21 MB)
+dna/**/draft/sheets/
+dna/**/draft/fonts.png

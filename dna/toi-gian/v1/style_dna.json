@@ -1,0 +1,135 @@
+{
+  "style": "toi-gian",
+  "version": 1,
+  "built_at": "2026-12-02T06:45:25.094677+00:00",
+  "n_refs": 4,
+  "measure_version": "1",
+  "shot_len": {
+    "mo_dau": {
+      "p25": 1.2,
+      "median": 1.8,
+      "p75": 2.5
+    },
+    "than": {
+      "p25": 1.5,
+      "median": 3.0,
+      "p75": 4.5
+    },
+    "ket": {
+      "p25": 1.5,
+      "median": 3.0,
+      "p75": 4.5
+    }
+  },
+  "pause": {
+    "p25": 0.15,
+    "median": 0.25,
+    "p75": 0.4
+  },
+  "speech_rate": null,
+  "framing_levels": [
+    0.22,
+    0.26
+  ],
+  "eye_y": {
+    "p25": 0.31,
+    "median": 0.33,
+    "p75": 0.35
+  },
+  "cut_framing_change_ratio": {
+    "p25": 0.5,
+    "median": 0.6,
+    "p75": 0.7
+  },
+  "push_in_ratio": 0.2,
+  "caption": {
+    "y_center": {
+      "p25": 0.64,
+      "median": 0.66,
+      "p75": 0.68
+    },
+    "height": {
+      "p25": 0.037,
+      "median": 0.04,
+      "p75": 0.043
+    },
+    "words_per_chunk": {
+      "p25": 3.0,
+      "median": 4.0,
+      "p75": 5.0
+    },
+    "lines": 2,
+    "mode": "cum",
+    "main_color": "#FFFFFF",
+    "highlight_color": "#E6C88F",
+    "uppercase": false,
+    "font_file": "assets/fonts/Montserrat-Bold.ttf",
+    "font_size": 65,
+    "outline_px": 6,
+    "outline_color": "#000000",
+    "shadow_px": 2
+  },
+  "color": {
+    "yavg": {
+      "p25": 121.50197015292716,
+      "median": 126.49586120524691,
+      "p75": 128.24891648148147
+    },
+    "ylow": {
+      "p25": 41.67465388752305,
+      "median": 48.72560185185185,
+      "p75": 55.300396825396824
+    },
+    "yhigh": {
+      "p25": 172.72582052858021,
+      "median": 182.4120634920635,
+      "p75": 190.68593474426808
+    },
+    "satavg": {
+      "p25": 6.07333200953661,
+      "median": 8.372812123242424,
+      "p75": 10.341182952191676
+    },
+    "uavg": {
+      "p25": 126.22453198302469,
+      "median": 127.50509633143824,
+      "p75": 128.59789196739544
+    },
+    "vavg": {
+      "p25": 126.73615333899181,
+      "median": 130.11090301964532,
+      "p75": 132.66474027777775
+    }
+  },
+  "audio": {
+    "lufs": -14.0,
+    "true_peak_max": -1.0,
+    "has_music": true,
+    "music_offset_db": -20.0
+  },
+  "has_title": false,
+  "broll_ratio": 0.0,
+  "lut_file": null,
+  "broll_shot_len": {
+    "p25": 0.5799999999999983,
+    "median": 0.7200000000000006,
+    "p75": 1.1999999999999997
+  },
+  "text_style": {
+    "y_center": {
+      "p25": 0.21953125,
+      "median": 0.35810185185185184,
+      "p75": 0.5307327835648148
+    },
+    "height": {
+      "p25": 0.019444444444444445,
+      "median": 0.02638888888888889,
+      "p75": 0.040740740740740744
+    },
+    "color": "#FBFCFF",
+    "box": false,
+    "box_color": null,
+    "font_file": "assets/fonts/Montserrat-Bold.ttf",
+    "font_size": 43
+  }
+}
