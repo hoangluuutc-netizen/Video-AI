@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-03
-- **Agent:** Claude (không có thợ đang ghi)
-- **Mã task:** không có việc đang mở. **Mốc M3 đã chốt (03/12/2026).**
-- **Nhánh:** `main`
+- **Agent:** Codex (KVAI-M4A, nhánh `task/KVAI-M4A`)
+- **Mã task:** KVAI-M4A (`D:/AI/_DIEU_PHOI/TASK_KVAI-M4A.md`) — dựng video thật phong cách `toi-gian` + `dien-anh`, lưu golden mỗi phong cách. Mốc M3 đã chốt (`3e7a5fd`).
+- **Nhánh:** `task/KVAI-M4A` (từ `main`)
 - **Trạng thái:** Hướng 3 (làm sạch video nói + chất hình TVC + cảnh phụ) đã thi công xong Task 1–29. 3 phong cách v1 đã duyệt; kho cảnh `vi-nu-den`; video thật `thanh-pham/video-mau/` đạt 8/8 kiểm, điểm khớp 92,9%, đã lưu mẫu chuẩn `dna/thuong-mai/v1/golden/`.
 - **Sổ tay:** Claude dùng `.claude/skills/auto-style-video-editor/SKILL.md`; chủ dự án dùng `docs/HUONG_DAN.md`. Sau mỗi lần sửa mã: `pytest -q -m "not slow"` + `python -m kvai golden check --style thuong-mai`.
 
