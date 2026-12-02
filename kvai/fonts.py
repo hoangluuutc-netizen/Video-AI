@@ -61,3 +61,25 @@ def family_name(path: Path) -> str:
 
 def candidates(fonts_dir: Path) -> list[Path]:
     return sorted((p for p in Path(fonts_dir).rglob("*") if p.is_file() and p.suffix.lower() in {".ttf", ".otf", ".ttc"} and supports_vietnamese(p)), key=lambda p: p.as_posix().lower())
+
+
+def calibrate_size(font: Path, target_line_px: float) -> int:
+    """Estimate a readable font size whose detected text height matches target_line_px."""
+    from PIL import Image, ImageDraw, ImageFont
+    import numpy as np
+    from kvai.measure.captions import detect_boxes
+
+    if target_line_px <= 0:
+        raise ValueError("target_line_px phải lớn hơn 0")
+    image = Image.new("RGB", (1200, 240), "black")
+    draw = ImageDraw.Draw(image)
+    try:
+        face = ImageFont.truetype(str(font), 100)
+    except OSError as exc:
+        raise ValueError(f"Không mở được font: {font}") from exc
+    draw.text((10, 20), "Vali kéo", font=face, fill="white")
+    boxes = detect_boxes(np.asarray(image))
+    measured = max((box[3] for box in boxes), default=0)
+    if measured <= 0:
+        raise ValueError("Không đo được cỡ chữ bằng OCR")
+    return max(24, min(200, round(100 * target_line_px / measured)))

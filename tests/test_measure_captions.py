@@ -28,3 +28,9 @@ def test_dominant_colors_white_and_yellow():
     img[50:150, 320:580] = (0, 220, 255)
     main, hi = captions.dominant_colors(img, [(0, 0, 600, 200)])
     assert main == "#FFFFFF" and hi is not None
+
+
+def test_line_count_merges_boxes_on_same_row():
+    same_row = [(100, 1300, 200, 70), (320, 1302, 260, 68)]      # một dòng bị tách 2 hộp (từ đổi màu)
+    two_rows = [(100, 1300, 500, 70), (120, 1385, 460, 70)]
+    assert captions._line_count(same_row) == 1 and captions._line_count(two_rows) == 2

@@ -40,3 +40,80 @@ def vali_sentences(vali_words):
     from kvai import text
     from kvai.config import load_config
     return text.flag_sentences(text.split_sentences(vali_words, 0.6), vali_words, load_config().params)
+
+
+@pytest.fixture
+def dna():
+    from kvai.models import StyleDNA
+    path = Path(__file__).parent / "fixtures" / "dna_min.json"
+    return StyleDNA.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def caption_style(dna):
+    return dna.caption
+
+
+@pytest.fixture
+def fake_metrics():
+    from kvai.models import (AudioStats, CaptionMetrics, ColorStats, HookStats,
+                             Shot, VideoMetrics)
+    result = []
+    for i in range(3):
+        result.append(VideoMetrics(
+            duration=30, fps=30, width=1080, height=1920,
+            shots=[Shot(start=0, end=2, face_ratio=.2, eye_y=.33),
+                   Shot(start=2, end=10, face_ratio=.28, eye_y=.34),
+                   Shot(start=10, end=30, face_ratio=.25, eye_y=.32, push_in=True)],
+            pauses=[.2, .3], speech_rate=4.5, cut_framing_change_ratio=.6,
+            caption=CaptionMetrics(y_center=[.66], height=[.04], words_per_chunk=[4],
+                                   lines=[2], mode="cum", main_color="#FFFFFF",
+                                   highlight_color="#FFD400"),
+            color=ColorStats(yavg=110, ylow=16, yhigh=235, satavg=36, uavg=126, vavg=131),
+            audio=AudioStats(lufs=-14 + i * .1, true_peak=-1.5,
+                             music_offset_db=-20 if i > 1 else None),
+            broll_ratio=.1, hook=HookStats(first_sentence_s=2, caption_from_zero=True,
+                                            has_title=i > 1)))
+    return result
+
+
+@pytest.fixture
+def fake_metrics_with_outlier(fake_metrics):
+    from copy import deepcopy
+    m = deepcopy(fake_metrics)
+    m = {f"m{i+1}": item for i, item in enumerate(m)}
+    base = m["m3"]
+    m["m4"] = base.model_copy(deep=True)
+    m["m5"] = base.model_copy(deep=True)
+    out = base.model_copy(deep=True)
+    out.shots = [shot.model_copy(update={"end": shot.end * 3}) for shot in out.shots]
+    out.audio = out.audio.model_copy(update={"lufs": -24})
+    m["m6"] = out
+    return m
+
+
+@pytest.fixture
+def fake_metrics_two_groups(fake_metrics):
+    m = {f"m{i+1}": item.model_copy(deep=True) for i, item in enumerate(fake_metrics)}
+    # Each group differs consistently in shot pace and speech rate.
+    for i in range(3, 6):
+        base = fake_metrics[i % 3].model_copy(deep=True)
+        base.shots = [shot.model_copy(update={"end": shot.end * 3}) for shot in base.shots]
+        base.speech_rate = 12.0
+        base.pauses = [1.2, 1.4]
+        base.caption = base.caption.model_copy(update={"y_center": [.82]})
+        base.audio = base.audio.model_copy(update={"lufs": -19.0})
+        base.color = base.color.model_copy(update={"satavg": 58.0})
+        base.cut_framing_change_ratio = .95
+        m[f"m{i+1}"] = base
+    return m
+
+
+@pytest.fixture
+def measured_draft(tmp_path, dna):
+    import json
+    draft = tmp_path / "dna" / "s" / "v1" / "draft"
+    draft.mkdir(parents=True)
+    (draft / "dna_measured.json").write_text(dna.model_dump_json(indent=2), encoding="utf-8")
+    (draft / "claude_overrides.json").write_text('{"font_file":"assets/fonts/BeVietnamPro-Bold.ttf"}', encoding="utf-8")
+    return draft

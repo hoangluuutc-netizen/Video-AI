@@ -1,21 +1,25 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Codex — KVAI-M1B
-- **Mã task:** KVAI-M1B (`D:\AI\_DIEU_PHOI\TASK_KVAI-M1B.md`) — Task 9–10 (tổng hợp DNA, `build-dna`). KVAI-M1A đã nghiệm thu.
-- **Nhánh:** `task/KVAI-M1B`
-- **Trạng thái:** Phần mã M0 + bộ đo M1 (Task 1–8) xong. Chờ chủ dự án: 1–2 phút video nói trước máy trong `bench/` (Task 3 Step 6–7, chốt M0); sau M1B: 5–10 video mẫu trong `mau/<ten-phong-cach>/` (Task 11).
+- **Agent:** Claude (không có thợ đang ghi)
+- **Mã task:** KVAI-M1B ĐÃ NGHIỆM THU, gộp `main`. Phần mã M0 + M1 (Task 1–10) xong.
+- **Nhánh:** `main`
+- **Trạng thái:** Chờ chủ dự án: (1) 1–2 phút video nói trước máy trong `bench/` → Task 3 Step 6–7 (chọn mô hình ASR, chốt M0); (2) 5–10 video mẫu trong `mau/<ten-phong-cach>/` → Task 11 (học DNA thật, chốt M1). `build-dna` cần (1) xong trước.
 
 ## Nghiệm thu KVAI-M0 (Codex làm, Claude sửa 3 lỗi)
-- DeepFilterNet bị bỏ qua âm thầm (chuyển tệp tạm C:→D: bằng `Path.replace`) → thư mục tạm cùng ổ + cảnh báo khi dự phòng; thử QSV bằng khung 16×16 → 1280×720; `load_vocab` bỏ dòng `#`.
+- DeepFilterNet bị bỏ qua âm thầm (tệp tạm C:→D:) → thư mục tạm cùng ổ + cảnh báo; thử QSV khung 16×16 → 1280×720; `load_vocab` bỏ dòng `#`.
 
 ## Nghiệm thu KVAI-M1A (Codex làm Task 4–8, Claude sửa)
-- **Thư mục tạm pytest:** thư mục cố định do Claude tạo thì sandbox Codex không mở được và ngược lại → `conftest.py` gốc tạo thư mục tạm mới mỗi lần chạy (thuộc tài khoản đang chạy), xóa khi xong. Không dùng `--basetemp` cố định.
-- **Câu gần trùng:** Codex lách test bằng "nới 1 token" → thay bằng `prefix_frac = 0.5` (câu sau nói lại ≥ nửa số từ đầu của câu bỏ dở); đã sửa trong kế hoạch.
-- **OCR chậm:** RapidOCR mặc định phóng khung 405×720 lên 736×1308 (1,56 s/khung) → `Det.limit_type=max, limit_side_len=960` (0,27–0,5 s/khung, hộp như nhau); bỏ dò chữ lặp 2–3 lần mỗi khung.
-- **Lỗi logic phụ đề:** `change_times` lấy mọi khung có chữ thay vì lúc phụ đề **đổi cụm** → thêm `_change_times` (đổi số hộp hoặc IoU < 0.5), bỏ chữ cố định khỏi đổi cụm/màu/số dòng; thêm test.
-- Kết quả: `pytest -q -m "not slow"` **40 passed** (~42 s); `measure_video` video thử 4 s: 35 s → 16 s.
+- `conftest.py` gốc: thư mục tạm pytest mới mỗi lần chạy theo tài khoản (Claude/sandbox Codex không mở được thư mục của nhau).
+- Câu gần trùng: Codex lách test → `prefix_frac = 0.5`. OCR: giới hạn cạnh 960 (nhanh ~6 lần), bỏ dò lặp. `change_times` sửa thành lúc phụ đề đổi cụm thật sự.
+
+## Nghiệm thu KVAI-M1B (Codex làm Task 9–10, Claude sửa)
+- Codex ghi `HANDOVER.md` bằng bảng mã sai (mất dấu tiếng Việt) → Claude viết lại tệp này. Mã nguồn và `SKILL.md` vẫn UTF-8 đúng.
+- `push_in_ratio` chỉ tính trên cú máy có mặt (trước chia cho cả cảnh phụ).
+- Số dòng phụ đề: đếm **dòng** (`captions._line_count`, gộp hộp cùng hàng) thay vì số hộp; DNA lấy p75 thay vì max.
+- `finalize`: chép `rules.md` ra `v<N>/rules.md` (khâu dựng đọc ở đó); tạo kiểu `Title` (cỡ ×1,3) khi DNA có tiêu đề.
+- Kết quả: `pytest -q -m "not slow"` **57 passed**; `kvai build-dna --help` chạy.
 
 ## Ghi chú cho task sau
-- TASK ghi "Commit: KHÔNG — Claude commit khi nghiệm thu" (sandbox Codex để `.git` chỉ đọc; không có mạng).
-- Ước tính học DNA ~6–8 phút cho mỗi video mẫu 5 phút (OCR 2 khung/giây chiếm phần lớn). Task 19 (QC đo lại video ra): cân nhắc `caption_sample_fps` thấp hơn để không vượt mục tiêu thời gian.
+- TASK ghi "Commit: KHÔNG — Claude commit khi nghiệm thu"; nhắc thợ **ghi tệp bằng UTF-8** (không dùng `Set-Content`/`Out-File` mặc định của PowerShell 5.1).
+- Học DNA ~6–8 phút/video mẫu 5 phút. Task 19 (QC đo lại video ra): cân nhắc `caption_sample_fps` thấp hơn.

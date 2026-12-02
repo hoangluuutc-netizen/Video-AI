@@ -1,0 +1,32 @@
+import pytest
+
+from kvai.dna import build
+
+
+def test_finalize_requires_rules_and_font(tmp_path, measured_draft):
+    with pytest.raises(ValueError, match="rules.md"):
+        build.finalize("s", build_test_cfg(tmp_path))
+
+
+def test_current_requires_approval(tmp_path):
+    with pytest.raises(FileNotFoundError, match="chưa duyệt"):
+        build.current("s", tmp_path)
+
+
+def build_test_cfg(root):
+    from kvai.config import load_config
+    cfg = load_config()
+    cfg.root = root
+    return cfg
+
+
+def test_finalize_copies_rules_and_builds_title_style(tmp_path, measured_draft):
+    import json
+    from pathlib import Path
+    font = (Path.cwd() / "assets" / "fonts" / "BeVietnamPro-Bold.ttf").as_posix()
+    (measured_draft / "claude_overrides.json").write_text(json.dumps({"font_file": font, "has_title": True}), encoding="utf-8")
+    (measured_draft / "rules.md").write_text("- Tô màu giá và số.\n", encoding="utf-8")
+    result = build.finalize("s", build_test_cfg(tmp_path))
+    vdir = measured_draft.parent
+    assert (vdir / "rules.md").read_text(encoding="utf-8") == "- Tô màu giá và số.\n"
+    assert result.has_title and "Style: Title," in (vdir / "captions_base.ass").read_text(encoding="utf-8")

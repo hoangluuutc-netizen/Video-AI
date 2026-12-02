@@ -84,6 +84,15 @@ def _change_times(frames_boxes: list[tuple[float, list[Box]]]) -> list[float]:
     return result
 
 
+def _line_count(boxes: list[Box]) -> int:
+    """Số dòng chữ: hộp có tâm dọc gần nhau (< nửa chiều cao) là cùng một dòng — bộ dò hay tách một dòng thành nhiều hộp."""
+    if not boxes:
+        return 0
+    centers = sorted(b[1] + b[3] / 2 for b in boxes)
+    half_h = float(np.median([b[3] for b in boxes])) / 2
+    return 1 + sum(1 for a, b in zip(centers, centers[1:]) if b - a > half_h)
+
+
 def _words_per_chunk(change_times: list[float], words: list[Word]) -> list[float]:
     if len(change_times) < 2:
         return []
@@ -131,7 +140,7 @@ def analyze(frames: list[tuple[float, np.ndarray]], words: list[Word], frame_h: 
     colors = [dominant_colors(frame, boxes) for (_, frame), (_, boxes) in zip(frames, caption_only) if boxes]
     main = Counter(c[0] for c in colors).most_common(1)[0][0] if colors else "#FFFFFF"
     highlight = Counter(c[1] for c in colors if c[1]).most_common(1)[0][0] if any(c[1] for c in colors) else None
-    lines = [len(boxes) for _, boxes in caption_only if boxes]
+    lines = [_line_count(boxes) for _, boxes in caption_only if boxes]
     metrics = CaptionMetrics(y_center=ycenters, height=heights, words_per_chunk=chunks, lines=lines,
                              mode=mode, main_color=main, highlight_color=highlight)
     return metrics, title

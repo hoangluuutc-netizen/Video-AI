@@ -2,6 +2,7 @@ import argparse
 from pathlib import Path
 
 from kvai import asr, bench, ffmpeg, fonts
+from kvai.dna import build as dna_build
 from kvai.config import load_config
 from kvai.measure.video import measure_video
 
@@ -77,6 +78,12 @@ def build_parser() -> argparse.ArgumentParser:
     measure_parser = commands.add_parser("measure", help="Đo chỉ số hình ảnh, phụ đề, màu và âm thanh của video")
     measure_parser.add_argument("video", help="Video đầu vào")
     measure_parser.add_argument("-o", "--output", required=True, help="Tệp JSON đầu ra")
+    dna_parser = commands.add_parser("build-dna", help="Học và quản lý DNA phong cách")
+    dna_parser.add_argument("mau_dir", nargs="?", help="Thư mục chứa video mẫu")
+    dna_parser.add_argument("--style", required=True, help="Tên phong cách")
+    dna_parser.add_argument("--finalize", action="store_true", help="Hoàn tất bản nháp đã được Claude hiệu chỉnh")
+    dna_parser.add_argument("--approve", action="store_true", help="Duyệt một phiên bản DNA đã hoàn tất")
+    dna_parser.add_argument("--version", type=int, help="Số phiên bản cần hoàn tất hoặc duyệt")
     return parser
 
 
@@ -89,4 +96,21 @@ def main(argv: list[str] | None = None) -> int:
         return _asr_bench(args)
     if args.command == "measure":
         return _measure(args)
+    if args.command == "build-dna":
+        cfg = load_config()
+        if args.approve:
+            if args.version is None:
+                parser.error("build-dna --approve cần --version")
+            dna_build.approve(args.style, args.version, cfg.root)
+            return 0
+        if args.finalize:
+            dna_build.finalize(args.style, cfg, args.version)
+            return 0
+        if not args.mau_dir:
+            parser.error("build-dna cần thư mục video mẫu")
+        version_dir = dna_build.draft(Path(args.mau_dir), args.style, cfg)
+        consistency_text = (version_dir / "draft" / "consistency.md").read_text(encoding="utf-8")
+        needs_decision = "ngoại lai" in consistency_text or "Hai nhóm phong cách" in consistency_text
+        print(version_dir)
+        return 4 if needs_decision else 0
     return 2
