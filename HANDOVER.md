@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Claude (không có thợ đang ghi)
-- **Mã task:** KVAI-M1C (`D:\AI\_DIEU_PHOI\TASK_KVAI-M1C.md`) — Task 22–23 của kế hoạch bổ sung hướng 3 (bộ đo + DNA cho TVC)
-- **Nhánh:** `main`
+- **Agent:** Codex — KVAI-M1D
+- **Mã task:** KVAI-M1D (`D:\AI\_DIEU_PHOI\TASK_KVAI-M1D.md`) — sửa lỗi đo trên 11 TVC thật (khối nền chữ, chữ cao bất thường, đồng nhất 3 nhóm, tốc độ build-dna). M1C đã nghiệm thu.
+- **Nhánh:** `task/KVAI-M1D`
 - **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
 - **Chờ chủ dự án:** video giọng 1–2 phút trong `bench/` (chọn mô hình ASR); cảnh quay sản phẩm trong `kho-canh/<ma-san-pham>/`. 11 TVC đã có trong `mau/` (dùng ở Task 11 sau M1C).
 
@@ -13,6 +13,9 @@
 - **M1B** (Task 9–10): `push_in_ratio` chỉ cú máy có mặt; đếm dòng phụ đề theo hàng; `finalize` chép `rules.md` + kiểu `Title`.
 - **M2A** (Task 12–13): đạt, không sửa.
 - **M1C** (Task 22–23, hướng 3): đạt; Claude thêm `graphic_text_max_s = 8` (chữ đứng yên lâu hơn = logo/watermark, loại khỏi chữ đồ họa) + test. `pytest -q -m "not slow"` **83 passed**.
+
+## Quyết định mới (02/12/2026)
+- Chủ dự án chốt 3 phong cách: `mau/toi-gian/` (A: 01 Dior xưởng, 03 Chanel ELLE, 04 LV, 11 Jennie), `mau/dien-anh/` (B: 05 Chanel N°5, 06 Dior J'adore), `mau/thuong-mai/` (C: 07 Coca-Cola, 08 Sunhouse, 09 Top10 gia dụng, 10 Enchanteur); `mau/_khong-dung/` (02 hướng dẫn quay unboxing).
 
 ## Ghi chú cho thợ
 - Không commit (sandbox `.git` chỉ đọc); ghi tệp UTF-8; không lách test (xem `AGENTS.md`).
