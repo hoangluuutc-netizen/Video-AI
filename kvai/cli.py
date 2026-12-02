@@ -14,6 +14,7 @@ from kvai.plan import resolve as plan_resolve
 from kvai.timeline import build as timeline_build
 from kvai.dna.build import load_dna
 from kvai import pipeline as pipeline_module
+from kvai import golden as golden_module
 
 REQUIRED_FILTERS = ["ass", "lut3d", "eq", "colortemperature", "colorbalance", "crop", "scale", "ebur128", "loudnorm", "sidechaincompress", "afade", "atrim", "amix", "alimiter", "arnndn", "silencedetect", "blackdetect", "freezedetect", "signalstats", "zscale", "tonemap", "fps", "concat"]
 DEFAULT_MODELS = ["assets/models/asr/phowhisper-large-ct2", "assets/models/asr/erax-wow-turbo-v1.1-ct2", "assets/models/asr/large-v3-turbo"]
@@ -192,6 +193,13 @@ def build_parser() -> argparse.ArgumentParser:
     dna_parser.add_argument("--finalize", action="store_true", help="Hoàn tất bản nháp đã được Claude hiệu chỉnh")
     dna_parser.add_argument("--approve", action="store_true", help="Duyệt một phiên bản DNA đã hoàn tất")
     dna_parser.add_argument("--version", type=int, help="Số phiên bản cần hoàn tất hoặc duyệt")
+    golden_parser = commands.add_parser("golden", help="Lưu hoặc kiểm tra mẫu chuẩn hồi quy")
+    golden_commands = golden_parser.add_subparsers(dest="golden_action", required=True)
+    golden_save_parser = golden_commands.add_parser("save", help="Lưu mẫu chuẩn từ video đã dựng")
+    golden_save_parser.add_argument("slug", help="Tên video trong thanh-pham")
+    golden_save_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
+    golden_check_parser = golden_commands.add_parser("check", help="Dựng lại và so với mẫu chuẩn")
+    golden_check_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
     return parser
 
 
@@ -234,4 +242,17 @@ def main(argv: list[str] | None = None) -> int:
         needs_decision = "ngoại lai" in consistency_text or "Hai nhóm phong cách" in consistency_text
         print(version_dir)
         return 4 if needs_decision else 0
+    if args.command == "golden":
+        cfg = load_config()
+        if args.golden_action == "save":
+            path = golden_module.save(args.slug, args.style, cfg)
+            print(f"Đã lưu mẫu chuẩn: {path}")
+            return 0
+        result = golden_module.check(args.style, cfg)
+        for detail in result.diffs:
+            print(detail)
+        if result.ok:
+            print("Mẫu chuẩn đạt.")
+            return 0
+        return 5
     return 2

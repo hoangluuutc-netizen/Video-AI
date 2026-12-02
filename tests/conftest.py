@@ -382,6 +382,16 @@ def metrics_in_band(dna):
 
 
 @pytest.fixture
+def golden_fixture():
+    return SimpleNamespace(saved_metrics={
+        "pause": 0.25, "shot_len_mo_dau": 1.5, "caption_y_center": 0.66,
+        "color_yavg": 110.0, "lufs": -14.0, "broll_shot_len": 2.0,
+        "caption_height": 0.04, "caption_words_per_chunk": 4.0,
+        "cut_framing_change_ratio": 0.6, "shot_len_than": 3.0,
+    })
+
+
+@pytest.fixture
 def tmp_project(tmp_path, cfg_with_root, make_video, monkeypatch):
     import shutil
     from types import SimpleNamespace

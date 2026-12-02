@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import statistics
 import copy
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -81,6 +82,96 @@ def _faces_for_checks(prep, tl: Timeline) -> list[Rect | None]:
     return result
 
 
+def _caption_heights(out: Path, tl: Timeline, duration: float) -> list[float]:
+    if not tl.captions or duration <= 0:
+        return []
+    times = [float(value) for value in range(max(1, int(duration) + 1)) if value < duration]
+    frames = media.frames_at(out, times, 720)
+    from kvai.measure.captions import detect_boxes
+
+    heights = []
+    for timestamp, frame in zip(times, frames):
+        event = next((item for item in tl.captions if item.start <= timestamp < item.end), None)
+        if event is None:
+            continue
+        scale = frame.shape[0] / tl.height
+        center = round(event.y_center * scale)
+        block_height = max(1, round((tl.caption_style.font_size + 2 * tl.caption_style.outline_px) *
+                                    max(1, len(event.lines)) * scale))
+        top = max(0, center - block_height // 2)
+        bottom = min(frame.shape[0], center + (block_height + 1) // 2)
+        if bottom <= top:
+            continue
+        crop = frame[top:bottom]
+        heights.extend(box[3] / frame.shape[0] for box in detect_boxes(crop) if box[3] > 0)
+    return heights
+
+
+def _isolated_config(cfg: Config, style: str, work_root: Path,
+                     san_pham: str | None = None) -> Config:
+    root = Path(work_root)
+    root.mkdir(parents=True, exist_ok=True)
+    source_version = dna_build.current(style, cfg.root)
+    style_root = root / "dna" / style
+    style_root.mkdir(parents=True, exist_ok=True)
+    staged_version = style_root / source_version.name
+    staged_version.mkdir(parents=True, exist_ok=True)
+    for name in ("style_dna.json", "rules.md", "captions_base.ass"):
+        source_file = source_version / name
+        if source_file.is_file():
+            shutil.copy2(source_file, staged_version / name)
+    (style_root / "current.txt").write_text(f"{source_version.name}\n", encoding="utf-8")
+
+    assets = root / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    vocabulary = Path(cfg.root) / "assets" / "tu-dien.txt"
+    if vocabulary.is_file():
+        shutil.copy2(vocabulary, assets / vocabulary.name)
+    source_dna = dna_build.load_dna(style, cfg.root)
+    for reference in (source_dna.caption.font_file, source_dna.lut_file,
+                      source_dna.text_style.font_file if source_dna.text_style else None):
+        if not reference:
+            continue
+        path = Path(reference)
+        if not path.is_absolute():
+            path = Path(cfg.root) / path
+        if path.is_file():
+            try:
+                relative = path.relative_to(Path(cfg.root))
+            except ValueError:
+                relative = Path("assets") / path.name
+            destination = root / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, destination)
+    staged = copy.deepcopy(cfg)
+    staged.root = root
+    # Keep configured model/tool paths valid while the project work tree is isolated.
+    for section, keys in ((staged.asr, ("model",)),
+                          (staged.faces, ("model",)),
+                          (staged.denoise, ("arnndn_model", "deepfilter_exe"))):
+        for key in keys:
+            value = section.get(key)
+            if value:
+                path = Path(value)
+                if not path.is_absolute() and (Path(cfg.root) / path).exists():
+                    section[key] = str(Path(cfg.root) / path)
+    if san_pham:
+        from kvai.broll.catalog import folder as catalog_folder
+        catalog_path = catalog_folder(san_pham, cfg) / "danh-muc.json"
+        if catalog_path.is_file():
+            product_dir = root / "kho-canh" / san_pham
+            product_dir.mkdir(parents=True, exist_ok=True)
+            catalog_data = json.loads(catalog_path.read_text(encoding="utf-8"))
+            for scene in catalog_data.get("scenes", []):
+                scene_path = Path(scene["file"])
+                if not scene_path.is_absolute():
+                    scene_path = Path(cfg.root) / scene_path
+                scene["file"] = str(scene_path)
+            (product_dir / "danh-muc.json").write_text(
+                json.dumps(catalog_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return staged
+
+
 def _qc(out: Path, tl: Timeline, prep, resolved: ResolvedPlan, dna, cfg: Config, cat=None):
     params = dict(cfg.params)
     params["caption_sample_fps"] = 1
@@ -92,9 +183,11 @@ def _qc(out: Path, tl: Timeline, prep, resolved: ResolvedPlan, dna, cfg: Config,
                             work=prep.work / "qc_measure", normalized=True)
     results = checks.run_all(out, tl, prep, resolved, metrics=metrics,
                              faces_out=_faces_for_checks(prep, tl), catalog=cat, nhip=cfg.nhip_noi)
-    scored = score.conformance(metrics, dna, float(cfg.params.get("score_tolerance_frac", .15)))
     info = ffmpeg.probe(out)
     duration = float(info.get("format", {}).get("duration", metrics.duration))
+    caption_heights = _caption_heights(out, tl, duration)
+    scored = score.conformance(metrics, dna, float(cfg.params.get("score_tolerance_frac", .15)),
+                               tl=tl, caption_heights=caption_heights)
     cuts_out = []
     cursor = 0.0
     for segment in tl.segments[:-1]:
@@ -107,14 +200,25 @@ def _qc(out: Path, tl: Timeline, prep, resolved: ResolvedPlan, dna, cfg: Config,
     sheet = contact_sheet(frames, [f"{t:.2f}s" for t in times], cols=4, thumb=(270, 480))
     sheet_path = prep.work / "qc_sheet.png"
     sheet.save(sheet_path, format="PNG")
+    (prep.work / "metrics.json").write_text(metrics.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    (prep.work / "score.json").write_text(json.dumps({
+        "score": scored.score,
+        "items": [{"name": item.name, "value": item.value, "band": item.band.model_dump(), "ok": item.ok}
+                  for item in scored.items],
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     report.write(prep.work, results, scored, resolved, sheet_path)
     return results, scored
 
 
 def run(raw: Path, style: str, cfg: Config, cont: bool = False, preview: bool = False,
-        san_pham: str | None = None) -> int:
+        san_pham: str | None = None, work_root: Path | None = None) -> int:
+    if work_root is not None:
+        isolated = _isolated_config(cfg, style, Path(work_root), san_pham=san_pham)
+        return run(raw, style, isolated, cont=cont, preview=preview, san_pham=san_pham)
     prep = prep_run(Path(raw), style, cfg, san_pham=san_pham)
-    (prep.work / "pipeline.json").write_text(json.dumps({"san_pham": san_pham}, ensure_ascii=False), encoding="utf-8")
+    (prep.work / "pipeline.json").write_text(json.dumps({
+        "san_pham": san_pham, "raw_name": Path(raw).name, "raw_path": str(Path(raw).resolve()),
+    }, ensure_ascii=False), encoding="utf-8")
     if not cont:
         print(f"Đã chuẩn bị xong: {prep.work}\nSửa work/edit_plan.draft.json → lưu work/edit_plan.json, rồi chạy python -m kvai run {raw} --style {style} --continue")
         return 0

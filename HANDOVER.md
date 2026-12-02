@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Codex — KVAI-M3A
+- **Agent:** Claude (không có thợ đang ghi)
 - **Mã task:** KVAI-M3A (`D:/AI/_DIEU_PHOI/TASK_KVAI-M3A.md`) — sửa bộ chấm điểm khớp + Task 21 (golden, HUONG_DAN). Phần mã M2 xong; video thật đầu tiên đạt 8/8 kiểm (`6e8c202`).
-- **Nhánh:** `task/KVAI-M3A`
+- **Nhánh:** `main`
 - **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
 - **Chủ dự án đã đưa:** video giọng `bench/Video mẫu.mp4` (73 s); kho cảnh `kho-canh/vi-nu-den/` (1 clip 4K 40 s ví da nữ đen + 4 ảnh). Đang thử ASR: EraX hỏng (ảo giác đa ngôn ngữ), large-v3-turbo bịa câu 'subscribe' ở cuối — đang thử tùy chọn chống ảo giác.
 
@@ -28,6 +28,8 @@
 - **M2E** (Task 18 + 27, render + chồng cảnh phụ): Codex bị ngắt lúc 17:29 khi phiên trước kết thúc (không lỗi hạn mức), đã viết xong mã + 3 test nhưng chưa chạy kiểm cuối/ghi bàn giao. Claude tiếp quản theo luật tình huống 2: không sửa đè, chạy test → 3 test render đạt, toàn bộ **143 passed**; `kvai render --help` chạy. Chưa có test đi qua nhánh `h264_qsv` (test ép libx264) → kiểm ở lần dựng video thật.
 
 - **M2F** (Task 19 + 28, QC + `run`): đạt, không sửa. `pytest` **155 passed**. Phần mã M2 đủ; còn Task 29 (kho cảnh thật) + Task 20 (dựng video thật) do Claude làm.
+
+- **M3A** (bộ chấm điểm khớp + Task 21 golden + HUONG_DAN): đạt, không sửa. `pytest` **174 passed**.
 
 ## Quyết định mới (02/12/2026)
 - Chủ dự án chốt 3 phong cách: `mau/toi-gian/` (A: 01 Dior xưởng, 03 Chanel ELLE, 04 LV, 11 Jennie), `mau/dien-anh/` (B: 05 Chanel N°5, 06 Dior J'adore), `mau/thuong-mai/` (C: 07 Coca-Cola, 08 Sunhouse, 09 Top10 gia dụng, 10 Enchanteur); `mau/_khong-dung/` (02 hướng dẫn quay unboxing).
@@ -128,4 +130,19 @@
 - **Tệp đã sửa/tạo:** `kvai/qc/__init__.py`, `kvai/qc/checks.py`, `kvai/qc/score.py`, `kvai/qc/report.py`, `kvai/pipeline.py`, `kvai/cli.py`, `tests/conftest.py` (chỉ thêm fixture), `tests/test_qc.py`, `tests/test_pipeline.py`, `HANDOVER.md`.
 - **TDD và kiểm tra:** Test phạm vi ban đầu FAIL khi thu thập vì module QC/pipeline chưa có. Sau cài đặt, test phạm vi đạt **10 passed**; lượt đầu toàn bộ bắt lỗi fixture `resolved_fixture` trùng tên với fixture dùng chung, đã xóa fixture trùng và xác nhận lại. `.venv\Scripts\python -m pytest -q -m "not slow"` → **155 passed in 168.81s**. Test tích hợp `pipeline.run(..., cont=True)` dựng video trên dự án tạm, ghi `qc_report.md` và `qc_sheet.png`. `.venv\Scripts\python -m kvai run --help` và `.venv\Scripts\python -m kvai qc --help` chạy thành công. `git diff --check` sạch. `git status --short --branch` chỉ có tệp được TASK cho phép sửa/tạo; nhánh vẫn `task/KVAI-M2F`.
 - **Rủi ro/giới hạn:** Chỉ xác minh với video/dự án tổng hợp theo phạm vi; không chạy trên video hoặc catalog cảnh thật. Kiểm encoder QSV và pipeline dựng video có cảnh phụ thật chưa được chạy trong lượt này.
+- **Đề xuất sửa kế hoạch:** Không có.
+
+
+### Bàn giao của thợ — KVAI-M3A (sửa bộ chấm + Task 21)
+
+- **Trạng thái:** Hoàn tất phần sửa bộ chấm và Task 21 trên nhánh `task/KVAI-M3A`; không commit/push/merge/đổi nhánh. Không đọc hoặc sửa dữ liệu thật, không sửa `.claude/skills/` hay `docs/superpowers/`.
+- **Đã làm:** Dải đạt dùng `[p25 − w, p75 + w]`, `w = max(tol_frac·IQR, 5%·|median|)`. Khi QC có timeline, nhịp và đổi khung lấy từ các đoạn timeline người nói sau khi trừ phần phủ cảnh phụ; phụ đề và cảnh phụ lấy trực tiếp từ timeline; chiều cao phụ đề đo OCR 1 khung/giây trong vùng quanh sự kiện phụ đề. Bổ sung `golden.save|check`, metadata mẫu, so sánh chỉ số theo dung sai 5% tương đối hoặc 0,05 tuyệt đối, workspace `golden/work/` và mã thoát CLI 0/5. Tạo `docs/HUONG_DAN.md` bằng tiếng Việt.
+- **Tệp đã sửa/tạo:** `kvai/qc/score.py`, `kvai/pipeline.py`, `kvai/golden.py`, `kvai/cli.py`, `tests/conftest.py`, `tests/test_qc.py`, `tests/test_golden.py`, `docs/HUONG_DAN.md`, `HANDOVER.md`.
+- **TDD:** Ba test điểm khớp ban đầu FAIL (dải `pause` hẹp và chữ ký chưa nhận timeline); test golden ban đầu FAIL thu thập vì chưa có module. Sau khi cài đặt, các test mục tiêu đạt.
+- **Lệnh và kết quả:**
+  - `.venv\Scripts\python -m pytest -q tests/test_golden.py tests/test_qc.py tests/test_pipeline.py` → **20 passed**.
+  - `.venv\Scripts\python -m pytest -q -m "not slow"` → **174 passed in 293.73s**.
+  - `.venv\Scripts\python -m kvai golden --help` → chạy thành công, hiện `save` và `check`.
+  - `git diff --check` → sạch; `git status --short --branch` → vẫn `task/KVAI-M3A`, chỉ tệp trong phạm vi được phép đang sửa/tạo.
+- **Rủi ro/giới hạn:** Không chạy golden trên video hoặc kho cảnh thật theo giới hạn TASK. `golden.save` cần `raw_path` đã được ghi vào `thanh-pham/<slug>/work/pipeline.json`; lần chạy cũ trước thay đổi này chưa có trường đó nên cần chạy prep/run lại từ video gốc trước khi lưu mẫu. Chưa chạy test `slow`.
 - **Đề xuất sửa kế hoạch:** Không có.

@@ -30,6 +30,62 @@ def test_score_excludes_speech_rate_and_counts(metrics_in_band, dna):
     assert result.score == 1.0 and all(item.name != "speech_rate" for item in result.items)
 
 
+def test_score_tolerance_expands_percentile_band(metrics_in_band, dna):
+    metrics_in_band.pauses = [0.15]
+    result = score.conformance(metrics_in_band, dna, 0.15)
+    item = next(item for item in result.items if item.name == "pause")
+    assert item.ok
+    assert item.band.p25 == pytest.approx(0.1125)
+    assert item.band.p75 == pytest.approx(0.4375)
+
+
+def test_score_uses_timeline_for_captions_and_broll(metrics_in_band, dna, timeline_for,
+                                                   make_video, tmp_path):
+    from kvai.models import Band, BrollOverlay, CaptionEvent, Rect, Token
+
+    tl = timeline_for(make_video(seconds=10), tmp_path / "score-work",
+                      [(0, 2), (2, 6), (6, 8), (8, 10)])
+    tl.captions = [CaptionEvent(start=0, end=1, lines=[[Token(text="hello")]], y_center=1267)]
+    tl.broll = [BrollOverlay(out_start=3, out_end=5, file="insert.mp4", src_start=0,
+                             crop=Rect(x=0, y=0, w=608, h=1080))]
+    dna.broll_shot_len = Band(p25=1, median=2, p75=3)
+    tl.segments[0].crop = Rect(x=0, y=0, w=608, h=1000)
+    tl.segments[1].crop = Rect(x=0, y=0, w=608, h=1800)
+    tl.segments[2].crop = Rect(x=0, y=0, w=608, h=1600)
+    tl.segments[3].crop = Rect(x=0, y=0, w=608, h=700)
+    metrics_in_band.duration = 10
+    metrics_in_band.shots = []  # Scene detector includes background inserts; timeline is authoritative.
+    metrics_in_band.caption.y_center = [0.25]
+    metrics_in_band.caption.height = [0.015]
+    metrics_in_band.caption.words_per_chunk = [99]
+    result = score.conformance(metrics_in_band, dna, 0.15, tl=tl, caption_heights=[0.04, 0.045])
+    items = {item.name: item for item in result.items}
+    assert items["caption_y_center"].value == pytest.approx(1267 / 1920)
+    assert items["caption_height"].value == pytest.approx(0.0425)
+    assert items["caption_words_per_chunk"].value == 1
+    assert items["shot_len_mo_dau"].value == pytest.approx(1.5)
+    assert items["shot_len_than"].value == pytest.approx(1.5)
+    assert items["shot_len_ket"].value == pytest.approx(2)
+    assert items["cut_framing_change_ratio"].value == pytest.approx(1)
+    assert items["broll_shot_len"].value == pytest.approx(2)
+
+
+def test_score_splits_speaker_shots_around_broll(metrics_in_band, dna, timeline_for,
+                                                 make_video, tmp_path):
+    from kvai.models import Band, BrollOverlay, Rect
+
+    tl = timeline_for(make_video(seconds=10), tmp_path / "speaker-work", [(0, 2), (2, 6),
+                                                                            (6, 8), (8, 10)])
+    tl.broll = [BrollOverlay(out_start=3, out_end=5, file="insert.mp4", src_start=0,
+                             crop=Rect(x=0, y=0, w=608, h=1080))]
+    dna.broll_shot_len = Band(p25=1, median=2, p75=3)
+    metrics_in_band.duration = 10
+    result = score.conformance(metrics_in_band, dna, 0.15, tl=tl)
+    item = next(item for item in result.items if item.name == "shot_len_than")
+    assert item.value == pytest.approx(1.5)
+    assert next(i.value for i in result.items if i.name == "broll_shot_len") == pytest.approx(2)
+
+
 def test_check_broll_flags_foreign_clip(tl_with_broll, cat, cfg_with_root):
     tl_with_broll.broll[0].file = "kho-canh/vali-khac/.work/x.mp4"
     result = checks.check_broll(tl_with_broll, cat, cfg_with_root("." ).nhip_noi)
