@@ -135,7 +135,7 @@ class Timeline(BaseModel):
 
 ## Tham số mặc định (`kvai.toml` mục `[params]`, tạo ở Task 1)
 
-`sentence_gap_s=0.6` · `near_dup_window=3` · `near_dup_ratio=0.6` · `prefix_min_tokens=2` · `prefix_frac=0.6` · `filler_words=["ờ","ơ","ừm","ờm","ừ","hmm","ầy"]` · `filler_isolation_s=0.15` · `low_prob=0.45` · `pad_before_s=0.06` · `pad_after_s=0.08` · `fade_ms=12` · `scene_adaptive_threshold=2.0` · `face_jump_rel=0.12` · `merge_cut_s=0.2` · `push_in_rel=0.08` · `face_sample_fps=5` · `caption_sample_fps=2` · `fixed_text_s=3.0` · `max_upscale=1.35` · `min_shot_floor_s=0.6` · `caption_face_margin_px=24` · `color_brightness=[-0.08,0.08]` · `color_contrast=[0.85,1.15]` · `color_saturation=[0.85,1.25]` · `color_balance=[-0.08,0.08]` · `score_tolerance_frac=0.15` · `score_warn_below=0.70` · `music_floor_dbfs=-55`
+`sentence_gap_s=0.6` · `near_dup_window=3` · `near_dup_ratio=0.6` · `prefix_min_tokens=2` · `prefix_frac=0.5` · `filler_words=["ờ","ơ","ừm","ờm","ừ","hmm","ầy"]` · `filler_isolation_s=0.15` · `low_prob=0.45` · `pad_before_s=0.06` · `pad_after_s=0.08` · `fade_ms=12` · `scene_adaptive_threshold=2.0` · `face_jump_rel=0.12` · `merge_cut_s=0.2` · `push_in_rel=0.08` · `face_sample_fps=5` · `caption_sample_fps=2` · `fixed_text_s=3.0` · `max_upscale=1.35` · `min_shot_floor_s=0.6` · `caption_face_margin_px=24` · `color_brightness=[-0.08,0.08]` · `color_contrast=[0.85,1.15]` · `color_saturation=[0.85,1.25]` · `color_balance=[-0.08,0.08]` · `score_tolerance_frac=0.15` · `score_warn_below=0.70` · `music_floor_dbfs=-55`
 
 ## Test & fixture dùng chung (`tests/conftest.py`, `tests/fixtures/`)
 

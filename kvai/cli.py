@@ -1,9 +1,9 @@
 import argparse
 from pathlib import Path
-import sys
 
 from kvai import asr, bench, ffmpeg, fonts
 from kvai.config import load_config
+from kvai.measure.video import measure_video
 
 REQUIRED_FILTERS = ["ass", "lut3d", "eq", "colortemperature", "colorbalance", "crop", "scale", "ebur128", "loudnorm", "sidechaincompress", "afade", "atrim", "amix", "alimiter", "arnndn", "silencedetect", "blackdetect", "freezedetect", "signalstats", "zscale", "tonemap", "fps", "concat"]
 DEFAULT_MODELS = ["assets/models/asr/phowhisper-large-ct2", "assets/models/asr/erax-wow-turbo-v1.1-ct2", "assets/models/asr/large-v3-turbo"]
@@ -57,6 +57,15 @@ def _asr_bench(args) -> int:
     return 0
 
 
+def _measure(args) -> int:
+    cfg = load_config()
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    metrics = measure_video(Path(args.video), cfg)
+    output.write_text(metrics.model_dump_json(indent=2), encoding="utf-8")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m kvai", description="Công cụ xử lý video Kho Video AI")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -65,6 +74,9 @@ def build_parser() -> argparse.ArgumentParser:
     bench_parser.add_argument("audio", help="Tệp âm thanh đầu vào")
     bench_parser.add_argument("--ref", required=True, help="Tệp hoặc nội dung bản chữ chuẩn")
     bench_parser.add_argument("--models", help="Danh sách đường dẫn/mã mô hình, phân cách bằng dấu phẩy")
+    measure_parser = commands.add_parser("measure", help="Đo chỉ số hình ảnh, phụ đề, màu và âm thanh của video")
+    measure_parser.add_argument("video", help="Video đầu vào")
+    measure_parser.add_argument("-o", "--output", required=True, help="Tệp JSON đầu ra")
     return parser
 
 
@@ -75,4 +87,6 @@ def main(argv: list[str] | None = None) -> int:
         return _doctor()
     if args.command == "asr-bench":
         return _asr_bench(args)
+    if args.command == "measure":
+        return _measure(args)
     return 2

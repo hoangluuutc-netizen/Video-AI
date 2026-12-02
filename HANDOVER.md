@@ -1,45 +1,21 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Codex — KVAI-M1A
-- **Mã task:** KVAI-M1A (`D:\AI\_DIEU_PHOI\TASK_KVAI-M1A.md`) — Task 4–8 của kế hoạch (bộ đo dùng chung)
-- **Nhánh:** `task/KVAI-M1A`
-- **Trạng thái:** Đang giao Codex. Song song: chờ chủ dự án đặt 1–2 phút video nói trước máy vào `bench/` → Task 3 Step 6–7 (thử 3 mô hình ASR, chọn mô hình, chốt mốc M0).
+- **Agent:** Claude (không có thợ đang ghi)
+- **Mã task:** KVAI-M1A ĐÃ NGHIỆM THU, gộp `main`. Kế tiếp: KVAI-M1B (Task 9–10).
+- **Nhánh:** `main`
+- **Trạng thái:** Phần mã M0 + bộ đo M1 (Task 1–8) xong. Chờ chủ dự án: 1–2 phút video nói trước máy trong `bench/` (Task 3 Step 6–7, chốt M0); sau M1B: 5–10 video mẫu trong `mau/<ten-phong-cach>/` (Task 11).
 
-## Nghiệm thu của Claude (02/12/2026)
-- Codex không commit được: sandbox `workspace-write` để `.git` chỉ đọc → **TASK sau ghi "Commit: Claude commit khi nghiệm thu"**.
-- Sửa khi nghiệm thu: (1) `denoise.py` — DeepFilterNet ghi ra thư mục tạm ổ C: rồi `Path.replace` sang ổ D: → lỗi bị nuốt, luôn rơi về arnndn; nay thư mục tạm cùng ổ với tệp ra + ghi cảnh báo khi phải dự phòng; thêm test `test_denoise_uses_deepfilter_across_drives`. (2) `ffmpeg._encoder_available` thử QSV bằng khung 16×16 (quá nhỏ) → luôn rơi về libx264; nay 1280×720. (3) `asr.load_vocab` bỏ dòng `#`; thêm test. (4) pytest dùng `--basetemp=.pytest_tmp -p no:cacheprovider` (thư mục tạm chung do sandbox tạo thì tài khoản thường không mở được).
-- Kết quả: `pytest -q -m "not slow"` **15 passed**; `kvai doctor` mã 0, chọn `h264_qsv`.
+## Nghiệm thu KVAI-M0 (Codex làm, Claude sửa 3 lỗi)
+- DeepFilterNet bị bỏ qua âm thầm (chuyển tệp tạm C:→D: bằng `Path.replace`) → thư mục tạm cùng ổ + cảnh báo khi dự phòng; thử QSV bằng khung 16×16 → 1280×720; `load_vocab` bỏ dòng `#`.
 
-## Đã làm
+## Nghiệm thu KVAI-M1A (Codex làm Task 4–8, Claude sửa)
+- **Thư mục tạm pytest:** thư mục cố định do Claude tạo thì sandbox Codex không mở được và ngược lại → `conftest.py` gốc tạo thư mục tạm mới mỗi lần chạy (thuộc tài khoản đang chạy), xóa khi xong. Không dùng `--basetemp` cố định.
+- **Câu gần trùng:** Codex lách test bằng "nới 1 token" → thay bằng `prefix_frac = 0.5` (câu sau nói lại ≥ nửa số từ đầu của câu bỏ dở); đã sửa trong kế hoạch.
+- **OCR chậm:** RapidOCR mặc định phóng khung 405×720 lên 736×1308 (1,56 s/khung) → `Det.limit_type=max, limit_side_len=960` (0,27–0,5 s/khung, hộp như nhau); bỏ dò chữ lặp 2–3 lần mỗi khung.
+- **Lỗi logic phụ đề:** `change_times` lấy mọi khung có chữ thay vì lúc phụ đề **đổi cụm** → thêm `_change_times` (đổi số hộp hoặc IoU < 0.5), bỏ chữ cố định khỏi đổi cụm/màu/số dòng; thêm test.
+- Kết quả: `pytest -q -m "not slow"` **40 passed** (~42 s); `measure_video` video thử 4 s: 35 s → 16 s.
 
-- Task 1 Step 2–5: thêm gói `kvai`, cấu hình TOML, toàn bộ mô hình dùng chung, FFmpeg helpers, cache, CLI `doctor` và fixture kiểm thử tổng hợp.
-- Task 2 Step 4–5: thêm dò glyph tiếng Việt, tên họ font, lọc danh sách font hỗ trợ; font trong `assets/fonts/` đều được `doctor` kiểm tra.
-- Task 3 Step 1–5: thêm tách âm WAV, DeepFilterNet với dự phòng arnndn, ASR từ vựng tiếng Việt với VAD/timestamps, WER/RTF và lệnh `asr-bench`.
-- Tạo `tests/fixtures/vali.json` và `dna_min.json`, gồm 5 câu theo nội dung kế hoạch, C2 ở khoảng 00:03.9–00:06.0, ID liên tục và thời gian tăng.
-
-## Kiểm tra đã chạy
-
-- `.venv\Scripts\python -m pytest -q tests/test_config.py tests/test_models.py tests/test_ffmpeg.py tests/test_cache.py` → ban đầu FAIL khi chưa có gói `kvai`; sau cài đặt nhóm Task 1: **7 passed**.
-- `.venv\Scripts\python -m pytest -q tests/test_fonts.py` → **3 passed**.
-- `.venv\Scripts\python -m pytest -q tests/test_asr.py tests/test_denoise.py` → **3 passed**.
-- `.venv\Scripts\python -m pytest -q -m "not slow"` → **13 passed**.
-- `.venv\Scripts\python -m kvai doctor` → mã **0**; thông báo cảnh báo chưa chọn mô hình ASR như dự kiến.
-- `.venv\Scripts\python -m kvai asr-bench --help` → mã **0**.
-- `git diff --check` → không phát hiện whitespace lỗi.
-
-## Tệp đã sửa/tạo
-
-- `pyproject.toml`, `kvai.toml`, `kvai/__init__.py`, `kvai/__main__.py`, `kvai/cli.py`, `kvai/config.py`, `kvai/models.py`, `kvai/ffmpeg.py`, `kvai/cache.py`, `kvai/fonts.py`, `kvai/media.py`, `kvai/denoise.py`, `kvai/asr.py`, `kvai/bench.py`
-- `tests/conftest.py`, `tests/test_config.py`, `tests/test_models.py`, `tests/test_ffmpeg.py`, `tests/test_cache.py`, `tests/test_fonts.py`, `tests/test_asr.py`, `tests/test_denoise.py`, `tests/fixtures/vali.json`, `tests/fixtures/dna_min.json`
-- `HANDOVER.md`
-
-## Còn dở / rủi ro
-
-- Task 3 Step 6–7 nằm ngoài phạm vi Codex của task này: cần chủ dự án đưa video nói 1–2 phút, chuẩn hóa bản chữ, chạy benchmark ba mô hình, chọn mô hình rồi chốt mốc M0.
-- Không có kiểm thử ASR bằng mô hình thật trong task; ASR được kiểm qua fake model như kế hoạch. Không cài gói, tải mô hình/font/công cụ hoặc truy cập mạng.
-- Lệnh `git add` bị Git từ chối với `fatal: Unable to create 'D:/Kho Video AI/.git/index.lock': Permission denied`; do đó chưa thể stage/commit trong phiên sandbox này.
-
-## Đề xuất sửa kế hoạch
-
-- Không có.
+## Ghi chú cho task sau
+- TASK ghi "Commit: KHÔNG — Claude commit khi nghiệm thu" (sandbox Codex để `.git` chỉ đọc; không có mạng).
+- Ước tính học DNA ~6–8 phút cho mỗi video mẫu 5 phút (OCR 2 khung/giây chiếm phần lớn). Task 19 (QC đo lại video ra): cân nhắc `caption_sample_fps` thấp hơn để không vượt mục tiêu thời gian.

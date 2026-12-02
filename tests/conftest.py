@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import subprocess
 
 import pytest
@@ -25,3 +26,17 @@ def cfg_with_root(tmp_path):
         cfg.root = Path(root)
         return cfg
     return _cfg
+
+
+@pytest.fixture
+def vali_words():
+    from kvai.models import Word
+    path = Path(__file__).parent / "fixtures" / "vali.json"
+    return [Word.model_validate(row) for row in json.loads(path.read_text(encoding="utf-8"))]
+
+
+@pytest.fixture
+def vali_sentences(vali_words):
+    from kvai import text
+    from kvai.config import load_config
+    return text.flag_sentences(text.split_sentences(vali_words, 0.6), vali_words, load_config().params)

@@ -15,6 +15,6 @@ dependencies = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-# Thư mục tạm riêng trong dự án: thư mục tạm chung do sandbox Codex tạo thì tài khoản thường không mở được.
-addopts = "--basetemp=.pytest_tmp -p no:cacheprovider"
+# Thư mục tạm: conftest.py gốc tạo mới mỗi lần chạy, thuộc tài khoản đang chạy (Claude hoặc sandbox Codex).
+addopts = "-p no:cacheprovider"
 markers = ["slow: cần mô hình thật"]

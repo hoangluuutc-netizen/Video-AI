@@ -1,0 +1,41 @@
+import inspect
+
+import numpy as np
+
+from kvai import ffmpeg, media
+
+
+def test_normalize_vfr_keeps_av_sync(make_video, tmp_path):
+    src = make_video(seconds=6.0)
+    vfr = tmp_path / "vfr.mp4"
+    ffmpeg.run(["-i", str(src), "-vf", "setpts='if(mod(N,3),PTS,PTS+0.013/TB)'", "-fps_mode", "vfr", "-c:a", "copy", str(vfr)])
+    out = media.normalize(vfr, tmp_path / "n.mp4")
+    s = ffmpeg.probe(out)["streams"]
+    v = next(x for x in s if x["codec_type"] == "video")
+    a = next(x for x in s if x["codec_type"] == "audio")
+    assert v["r_frame_rate"] == v["avg_frame_rate"]
+    assert abs(float(v["duration"]) - float(a["duration"])) <= 1 / 30 + 1e-3
+
+
+def test_normalize_hdr_tagged_to_bt709(tmp_path):
+    hdr = tmp_path / "hdr.mp4"
+    ffmpeg.run(["-f", "lavfi", "-i", "testsrc2=s=640x360:d=1", "-pix_fmt", "yuv420p10le", "-c:v", "libx265",
+                "-color_primaries", "bt2020", "-color_trc", "arib-std-b67", "-colorspace", "bt2020nc", str(hdr)])
+    v = next(s for s in ffmpeg.probe(media.normalize(hdr, tmp_path / "n.mp4"))["streams"] if s["codec_type"] == "video")
+    assert v["color_transfer"] == "bt709" and v["pix_fmt"] == "yuv420p"
+
+
+def test_is_hdr():
+    assert media.is_hdr({"streams": [{"codec_type": "video", "color_transfer": "arib-std-b67"}]})
+    assert media.is_hdr({"streams": [{"codec_type": "video", "color_transfer": "smpte2084"}]})
+    assert not media.is_hdr({"streams": [{"codec_type": "video", "color_transfer": "bt709"}]})
+
+
+def test_iter_frames_is_generator(make_video):
+    it = media.iter_frames(make_video(seconds=2.0), fps=5, max_side=320)
+    assert inspect.isgenerator(it) and next(it)[1].shape[0] == 320
+
+
+def test_frames_at(make_video):
+    frames = media.frames_at(make_video(seconds=2), [0.2, 1.0], max_side=100)
+    assert len(frames) == 2 and frames[0].shape[0] <= 100

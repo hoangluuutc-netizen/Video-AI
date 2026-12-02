@@ -1,4 +1,8 @@
 from pathlib import Path
+import subprocess
+from typing import Iterator
+
+import numpy as np
 
 from kvai import ffmpeg
 
@@ -9,3 +13,99 @@ def extract_audio(src: Path, dst: Path, sr: int = 48000, mono: bool = False) -> 
     args = ["-i", str(src), "-vn", "-ar", str(sr), "-ac", "1" if mono else "2", "-c:a", "pcm_s16le", str(dst)]
     ffmpeg.run(args)
     return dst
+
+
+def is_hdr(probe: dict) -> bool:
+    return any(s.get("codec_type") == "video" and s.get("color_transfer") in {"smpte2084", "arib-std-b67"}
+               for s in probe.get("streams", []))
+
+
+def _video_stream(info: dict) -> dict:
+    try:
+        return next(s for s in info["streams"] if s.get("codec_type") == "video")
+    except (KeyError, StopIteration) as exc:
+        raise ValueError("Không tìm thấy luồng video") from exc
+
+
+def _fps(stream: dict) -> float:
+    from fractions import Fraction
+    for key in ("avg_frame_rate", "r_frame_rate"):
+        try:
+            value = float(Fraction(stream[key]))
+            if value > 0:
+                return value
+        except (KeyError, ValueError, ZeroDivisionError):
+            pass
+    return 30.0
+
+
+def normalize(src: Path, dst: Path, max_fps: int = 30) -> Path:
+    """Transcode a source to constant-frame-rate SDR BT.709 with AAC audio."""
+    dst = Path(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    info = ffmpeg.probe(src)
+    stream = _video_stream(info)
+    fps = max(1, min(round(_fps(stream)), max_fps))
+    filters = []
+    if is_hdr(info):
+        filters.extend(["zscale=t=linear:npl=100", "format=gbrpf32le", "zscale=p=bt709",
+                        "tonemap=hable:desat=0", "zscale=t=bt709:m=bt709:r=tv"])
+    filters.append(f"fps={fps}")
+    filters.append("format=yuv420p")
+    ffmpeg.run(["-i", str(src), "-vf", ",".join(filters), "-fps_mode", "cfr", "-c:v", "libx264", "-crf", "16",
+                "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709",
+                "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+                "-c:a", "aac", "-ar", "48000", "-b:a", "192k", "-movflags", "+faststart", str(dst)])
+    return dst
+
+
+def _scaled_size(width: int, height: int, max_side: int) -> tuple[int, int]:
+    scale = min(1.0, max_side / max(width, height))
+    return max(2, round(width * scale / 2) * 2), max(2, round(height * scale / 2) * 2)
+
+
+def iter_frames(src: Path, fps: float, max_side: int) -> Iterator[tuple[float, np.ndarray]]:
+    info = ffmpeg.probe(src)
+    stream = _video_stream(info)
+    width, height = _scaled_size(int(stream["width"]), int(stream["height"]), max_side)
+    args = ["ffmpeg", "-v", "error", "-i", str(src), "-vf", f"fps={fps},scale={width}:{height}",
+            "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+    proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    index = 0
+    frame_bytes = width * height * 3
+    try:
+        assert proc.stdout is not None
+        while True:
+            data = proc.stdout.read(frame_bytes)
+            if len(data) != frame_bytes:
+                break
+            yield index / fps, np.frombuffer(data, dtype=np.uint8).reshape(height, width, 3).copy()
+            index += 1
+        stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
+        if proc.wait() != 0:
+            raise ffmpeg.FfmpegError(stderr)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        if proc.stdout:
+            proc.stdout.close()
+        if proc.stderr:
+            proc.stderr.close()
+
+
+def frames_at(src: Path, times: list[float], max_side: int) -> list[np.ndarray]:
+    info = ffmpeg.probe(src)
+    stream = _video_stream(info)
+    width, height = _scaled_size(int(stream["width"]), int(stream["height"]), max_side)
+    result = []
+    for t in times:
+        args = ["ffmpeg", "-v", "error", "-ss", str(max(0, t)), "-i", str(src), "-frames:v", "1",
+                "-vf", f"scale={width}:{height}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+        run = subprocess.run(args, capture_output=True)
+        if run.returncode:
+            raise ffmpeg.FfmpegError(run.stderr.decode("utf-8", errors="replace"))
+        if len(run.stdout) != width * height * 3:
+            raise ValueError(f"Không lấy được khung hình tại {t:.3f}s")
+        result.append(np.frombuffer(run.stdout, dtype=np.uint8).reshape(height, width, 3).copy())
+    return result
