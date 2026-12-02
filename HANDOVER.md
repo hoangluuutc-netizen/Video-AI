@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Claude (không có thợ đang ghi)
-- **Mã task:** KVAI-M2C (`D:/AI/_DIEU_PHOI/TASK_KVAI-M2C.md`) — Task 24–25 (kho cảnh phụ + ảnh tĩnh; prep/resolve có cảnh phụ). M2B đã nghiệm thu.
-- **Nhánh:** `main`
+- **Agent:** Codex — KVAI-M2D
+- **Mã task:** KVAI-M2D (`D:/AI/_DIEU_PHOI/TASK_KVAI-M2D.md`) — Task 17 gốc + Task 26 (màu, âm thanh, lắp timeline, cảnh phụ + nhãn). M2C đã nghiệm thu; ASR đã chặn ảo giác (`2cfa44a`).
+- **Nhánh:** `task/KVAI-M2D`
 - **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
 - **Chủ dự án đã đưa:** video giọng `bench/Video mẫu.mp4` (73 s); kho cảnh `kho-canh/vi-nu-den/` (1 clip 4K 40 s ví da nữ đen + 4 ảnh). Đang thử ASR: EraX hỏng (ảo giác đa ngôn ngữ), large-v3-turbo bịa câu 'subscribe' ở cuối — đang thử tùy chọn chống ảo giác.
 
