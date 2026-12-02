@@ -1,0 +1,9 @@
+{
+  "style":"s","version":1,"built_at":"2026-12-01T00:00:00Z","n_refs":1,"measure_version":"1",
+  "shot_len":{"mo_dau":{"p25":1.0,"median":1.5,"p75":2.0},"than":{"p25":1.5,"median":3.0,"p75":4.5},"ket":{"p25":1.2,"median":2.0,"p75":3.0}},
+  "pause":{"p25":0.15,"median":0.25,"p75":0.4},"speech_rate":null,"framing_levels":[0.2,0.28],
+  "eye_y":{"p25":0.3,"median":0.33,"p75":0.36},"cut_framing_change_ratio":{"p25":0.5,"median":0.6,"p75":0.7},"push_in_ratio":0.2,
+  "caption":{"y_center":{"p25":0.62,"median":0.66,"p75":0.7},"height":{"p25":0.035,"median":0.04,"p75":0.045},"words_per_chunk":{"p25":3,"median":4,"p75":5},"lines":2,"mode":"cum","main_color":"#FFFFFF","highlight_color":"#FFD400","uppercase":false,"font_file":"assets/fonts/BeVietnamPro-Bold.ttf","font_size":72,"outline_px":6,"outline_color":"#000000","shadow_px":2},
+  "color":{"yavg":{"p25":100,"median":110,"p75":120},"ylow":{"p25":14,"median":16,"p75":20},"yhigh":{"p25":225,"median":235,"p75":240},"satavg":{"p25":30,"median":36,"p75":42},"uavg":{"p25":124,"median":126,"p75":128},"vavg":{"p25":128,"median":131,"p75":134}},
+  "audio":{"lufs":-14,"true_peak_max":-1,"has_music":false,"music_offset_db":null},"has_title":false,"broll_ratio":0,"lut_file":null
+}

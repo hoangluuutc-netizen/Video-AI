@@ -1,0 +1,78 @@
+import argparse
+from pathlib import Path
+import sys
+
+from kvai import asr, bench, ffmpeg, fonts
+from kvai.config import load_config
+
+REQUIRED_FILTERS = ["ass", "lut3d", "eq", "colortemperature", "colorbalance", "crop", "scale", "ebur128", "loudnorm", "sidechaincompress", "afade", "atrim", "amix", "alimiter", "arnndn", "silencedetect", "blackdetect", "freezedetect", "signalstats", "zscale", "tonemap", "fps", "concat"]
+DEFAULT_MODELS = ["assets/models/asr/phowhisper-large-ct2", "assets/models/asr/erax-wow-turbo-v1.1-ct2", "assets/models/asr/large-v3-turbo"]
+
+
+def _doctor() -> int:
+    cfg = load_config()
+    issues = []
+    missing = ffmpeg.missing_filters(REQUIRED_FILTERS)
+    if missing:
+        issues.append("Thiếu filter FFmpeg: " + ", ".join(missing))
+    try:
+        encoder = ffmpeg.pick_encoder(cfg.render.get("encoder", "auto"))
+        print(f"Bộ mã hóa: {encoder}")
+    except ffmpeg.FfmpegError as exc:
+        issues.append(str(exc))
+    for label, rel in [("mô hình dò mặt", cfg.faces.get("model", "")), ("mô hình RNNoise", cfg.denoise.get("arnndn_model", "")), ("DeepFilterNet", cfg.denoise.get("deepfilter_exe", ""))]:
+        if not (cfg.root / rel).is_file():
+            issues.append(f"Thiếu {label}: {rel}")
+    if not fonts.candidates(cfg.root / "assets/fonts"):
+        issues.append("Không tìm thấy font hỗ trợ tiếng Việt trong assets/fonts")
+    for model in DEFAULT_MODELS:
+        if not (cfg.root / model).is_dir():
+            issues.append(f"Thiếu mô hình ASR: {model}")
+    if cfg.asr.get("model"):
+        model = Path(cfg.asr["model"])
+        if not model.is_absolute():
+            model = cfg.root / model
+        if not model.exists():
+            issues.append(f"Thiếu mô hình ASR đã chọn: {cfg.asr['model']}")
+    else:
+        print("Cảnh báo: chưa chọn mô hình nhận dạng giọng")
+    print("Kiểm tra hệ thống:")
+    if issues:
+        for issue in issues:
+            print(f"- {issue}")
+        return 1
+    print("Đủ filter, công cụ, mô hình và font tiếng Việt.")
+    return 0
+
+
+def _asr_bench(args) -> int:
+    cfg = load_config()
+    ref_path = Path(args.ref)
+    ref_text = ref_path.read_text(encoding="utf-8-sig") if ref_path.is_file() else args.ref
+    models = [item.strip() for item in args.models.split(",") if item.strip()] if args.models else [str(cfg.root / model) for model in DEFAULT_MODELS]
+    rows = bench.run_bench(Path(args.audio), ref_text, models, cfg)
+    print(f"{'Mô hình':52} {'WER':>8} {'RTF':>8}")
+    for row in rows:
+        print(f"{row['model']:52} {row['wer']:8.3f} {row['rtf']:8.3f}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="python -m kvai", description="Công cụ xử lý video Kho Video AI")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("doctor", help="Kiểm tra công cụ, mô hình và font")
+    bench_parser = commands.add_parser("asr-bench", help="So sánh độ chính xác và tốc độ các mô hình ASR")
+    bench_parser.add_argument("audio", help="Tệp âm thanh đầu vào")
+    bench_parser.add_argument("--ref", required=True, help="Tệp hoặc nội dung bản chữ chuẩn")
+    bench_parser.add_argument("--models", help="Danh sách đường dẫn/mã mô hình, phân cách bằng dấu phẩy")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "doctor":
+        return _doctor()
+    if args.command == "asr-bench":
+        return _asr_bench(args)
+    return 2

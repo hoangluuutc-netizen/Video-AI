@@ -1,0 +1,24 @@
+from dataclasses import dataclass
+from pathlib import Path
+import tomllib
+
+
+@dataclass
+class Config:
+    root: Path
+    asr: dict
+    denoise: dict
+    faces: dict
+    render: dict
+    params: dict
+
+
+def load_config(root: Path | None = None) -> Config:
+    project_root = Path(root) if root is not None else Path.cwd()
+    project_root = project_root.resolve()
+    config_path = project_root / "kvai.toml"
+    if not config_path.exists():
+        config_path = Path(__file__).resolve().parent.parent / "kvai.toml"
+    with config_path.open("rb") as stream:
+        data = tomllib.load(stream)
+    return Config(root=project_root, asr=data["asr"], denoise=data["denoise"], faces=data["faces"], render=data["render"], params=data["params"])
