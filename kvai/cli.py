@@ -5,6 +5,7 @@ from kvai import asr, bench, ffmpeg, fonts
 from kvai.dna import build as dna_build
 from kvai.config import load_config
 from kvai.measure.video import measure_video
+from kvai.prep.run import run as prep_run
 
 REQUIRED_FILTERS = ["ass", "lut3d", "eq", "colortemperature", "colorbalance", "crop", "scale", "ebur128", "loudnorm", "sidechaincompress", "afade", "atrim", "amix", "alimiter", "arnndn", "silencedetect", "blackdetect", "freezedetect", "signalstats", "zscale", "tonemap", "fps", "concat"]
 DEFAULT_MODELS = ["assets/models/asr/phowhisper-large-ct2", "assets/models/asr/erax-wow-turbo-v1.1-ct2", "assets/models/asr/large-v3-turbo"]
@@ -67,6 +68,13 @@ def _measure(args) -> int:
     return 0
 
 
+def _prep(args) -> int:
+    cfg = load_config()
+    result = prep_run(Path(args.video), args.style, cfg)
+    print(f"Đã chuẩn bị xong: {result.work}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m kvai", description="Công cụ xử lý video Kho Video AI")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -78,6 +86,9 @@ def build_parser() -> argparse.ArgumentParser:
     measure_parser = commands.add_parser("measure", help="Đo chỉ số hình ảnh, phụ đề, màu và âm thanh của video")
     measure_parser.add_argument("video", help="Video đầu vào")
     measure_parser.add_argument("-o", "--output", required=True, help="Tệp JSON đầu ra")
+    prep_parser = commands.add_parser("prep", help="Chuẩn bị video, bản chép lời và kế hoạch nháp")
+    prep_parser.add_argument("video", help="Video đầu vào")
+    prep_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
     dna_parser = commands.add_parser("build-dna", help="Học và quản lý DNA phong cách")
     dna_parser.add_argument("mau_dir", nargs="?", help="Thư mục chứa video mẫu")
     dna_parser.add_argument("--style", required=True, help="Tên phong cách")
@@ -96,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
         return _asr_bench(args)
     if args.command == "measure":
         return _measure(args)
+    if args.command == "prep":
+        return _prep(args)
     if args.command == "build-dna":
         cfg = load_config()
         if args.approve:

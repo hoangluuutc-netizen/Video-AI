@@ -1,8 +1,23 @@
 from pathlib import Path
 import json
 import subprocess
+from typing import NamedTuple
 
 import pytest
+
+
+class ResolveContext(NamedTuple):
+    sentences: list
+    words: list
+    dna: object
+    music_dir: Path
+
+    def word_id(self, text, lan=1):
+        from kvai.text import norm
+        first_sentence = next(sentence for sentence in self.sentences if sentence.id == 1)
+        matches = [word.id for word in self.words
+                   if word.id in first_sentence.word_ids and norm(word.text) == norm(text)]
+        return matches[lan - 1]
 
 
 @pytest.fixture
@@ -36,6 +51,11 @@ def vali_words():
 
 
 @pytest.fixture
+def words_fixture(vali_words):
+    return vali_words
+
+
+@pytest.fixture
 def vali_sentences(vali_words):
     from kvai import text
     from kvai.config import load_config
@@ -43,10 +63,22 @@ def vali_sentences(vali_words):
 
 
 @pytest.fixture
+def sentences_fixture(vali_sentences):
+    return vali_sentences
+
+
+@pytest.fixture
 def dna():
     from kvai.models import StyleDNA
     path = Path(__file__).parent / "fixtures" / "dna_min.json"
     return StyleDNA.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def ctx(vali_sentences, vali_words, dna, tmp_path):
+    music_dir = tmp_path / "music"
+    music_dir.mkdir()
+    return ResolveContext(vali_sentences, vali_words, dna, music_dir)
 
 
 @pytest.fixture

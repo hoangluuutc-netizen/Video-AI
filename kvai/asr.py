@@ -29,6 +29,8 @@ def load_vocab(path: Path) -> list[str]:
 
 
 def transcribe(wav: Path, model_id: str, vocab: list[str], cfg: Config) -> list[Word]:
+    if not str(model_id).strip():
+        raise ValueError("Chưa chọn mô hình nhận dạng giọng — chạy python -m kvai asr-bench rồi ghi [asr] model trong kvai.toml.")
     model = _load_model(str(model_id), cfg)
     segments, _ = model.transcribe(str(wav), language="vi", word_timestamps=True, vad_filter=True, initial_prompt=", ".join(vocab), beam_size=5)
     result = []
