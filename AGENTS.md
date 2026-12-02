@@ -12,10 +12,13 @@
 ## Cách làm
 - TDD đúng thứ tự Step của kế hoạch: viết test → chạy thấy FAIL → cài đặt → chạy thấy PASS.
 - **Giữ nguyên** tên hàm, tham số, kiểu trả về, tên trường trong kế hoạch — các task sau dựa vào. Kế hoạch sai/thiếu: làm theo cách hợp lý nhất, ghi vào `HANDOVER.md` mục "Đề xuất sửa kế hoạch". Không sửa tệp trong `docs/superpowers/`.
-- Mã: tên hàm/biến tiếng Anh như kế hoạch; thông báo cho người dùng tiếng Việt có dấu; mọi tệp UTF-8; đường dẫn bằng `pathlib`; gọi FFmpeg bằng danh sách tham số (không qua shell).
+- Mã: tên hàm/biến tiếng Anh như kế hoạch; thông báo cho người dùng tiếng Việt có dấu; đường dẫn bằng `pathlib`; gọi FFmpeg bằng danh sách tham số (không qua shell).
+- **Mọi tệp ghi bằng UTF-8** (công cụ sửa tệp, hoặc Python `write_text(..., encoding="utf-8")`). **Không** dùng `Set-Content`/`Out-File`/`>` của PowerShell 5.1 để ghi tệp có tiếng Việt — chúng ghi sai bảng mã, mất dấu (đã xảy ra với `HANDOVER.md` ở KVAI-M1B).
+- **Không lách test:** không nới ngưỡng/điều kiện chỉ để test qua. Test mâu thuẫn với kế hoạch → dừng chỗ đó, ghi rõ trong `HANDOVER.md`.
+- **Không commit** (sandbox để `.git` chỉ đọc) — Claude commit khi nghiệm thu.
 - Không đọc/không đụng: `mau/`, `dau-vao/`, `thanh-pham/`, `assets/models/`, `tools/`, `.venv/`, `.env`.
 
 ## Kiểm tra & bàn giao
 - Trước khi commit: `.venv\Scripts\python -m pytest -q -m "not slow"` đạt 100%. Không chạy test `slow` trừ khi TASK ghi rõ.
-- Commit trên nhánh `task/<mã>` khi TASK cho phép. Không push, không merge, không đổi nhánh.
+- Làm trên nhánh `task/<mã>` đã checkout sẵn. Không commit, không push, không merge, không đổi nhánh.
 - Xong hoặc phải dừng: cập nhật `HANDOVER.md` — đã làm, còn dở, tệp đã sửa, lệnh đã chạy + kết quả, rủi ro, đề xuất sửa kế hoạch.
