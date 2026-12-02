@@ -1,11 +1,11 @@
 # HANDOVER — Kho Video AI
 
-- **Ngày:** 2026-12-02
-- **Agent:** Claude (không có thợ đang ghi)
-- **Mã task:** KVAI-M3A (`D:/AI/_DIEU_PHOI/TASK_KVAI-M3A.md`) — sửa bộ chấm điểm khớp + Task 21 (golden, HUONG_DAN). Phần mã M2 xong; video thật đầu tiên đạt 8/8 kiểm (`6e8c202`).
-- **Nhánh:** `main`
-- **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
-- **Chủ dự án đã đưa:** video giọng `bench/Video mẫu.mp4` (73 s); kho cảnh `kho-canh/vi-nu-den/` (1 clip 4K 40 s ví da nữ đen + 4 ảnh). Đang thử ASR: EraX hỏng (ảo giác đa ngôn ngữ), large-v3-turbo bịa câu 'subscribe' ở cuối — đang thử tùy chọn chống ảo giác.
+- **Ngày:** 2026-12-03
+- **Agent:** Codex (KVAI-M3B, nhánh `task/KVAI-M3B`)
+- **Mã task:** KVAI-M3B (`D:/AI/_DIEU_PHOI/TASK_KVAI-M3B.md`) — `golden check` ổn định (lưu bản chép lời trong mẫu chuẩn) + thử làm nhận dạng giọng ổn định giữa các lần chạy. Xong M3B là chốt mốc M3.
+- **Nhánh:** `task/KVAI-M3B` (từ `main`)
+- **Trạng thái:** Hướng 3 (làm sạch video nói + chất hình TVC + cảnh phụ) đã thi công xong Task 1–29. 3 phong cách v1 đã duyệt; kho cảnh `vi-nu-den`; video thật `thanh-pham/video-mau/` đạt 8/8 kiểm, điểm khớp 92,9%, đã lưu mẫu chuẩn `dna/thuong-mai/v1/golden/`.
+- **Sổ tay:** Claude dùng `.claude/skills/auto-style-video-editor/SKILL.md`; chủ dự án dùng `docs/HUONG_DAN.md`. Sau mỗi lần sửa mã: `pytest -q -m "not slow"` + `python -m kvai golden check --style thuong-mai`.
 
 ## Đã nghiệm thu (tóm tắt — chi tiết ở `D:\AI\_DIEU_PHOI\LICH_SU_DUYET.md`)
 - **M0** (Task 1–3 phần mã): Claude sửa DeepFilterNet bị bỏ qua âm thầm (tệp tạm khác ổ), thử QSV khung quá nhỏ, `load_vocab` bỏ `#`.
@@ -30,6 +30,8 @@
 - **M2F** (Task 19 + 28, QC + `run`): đạt, không sửa. `pytest` **155 passed**. Phần mã M2 đủ; còn Task 29 (kho cảnh thật) + Task 20 (dựng video thật) do Claude làm.
 
 - **M3A** (bộ chấm điểm khớp + Task 21 golden + HUONG_DAN): đạt, không sửa. `pytest` **174 passed**.
+
+- **Chốt M3 (Claude):** `SKILL.md` hoàn chỉnh; khối DNA liệt kê mọi phong cách đã duyệt (`skillblock.update_all`) + test; dựng lại video thật 8/8 kiểm đạt, điểm khớp 92,9%; lưu golden `thuong-mai`. Sửa nhận dạng sót lời cuối (lấp lỗ giữa hai từ có tiếng nói + loại đoạn bịa; khóa đệm có `asr.VERSION`). `pytest` **180 passed**.
 
 ## Quyết định mới (02/12/2026)
 - Chủ dự án chốt 3 phong cách: `mau/toi-gian/` (A: 01 Dior xưởng, 03 Chanel ELLE, 04 LV, 11 Jennie), `mau/dien-anh/` (B: 05 Chanel N°5, 06 Dior J'adore), `mau/thuong-mai/` (C: 07 Coca-Cola, 08 Sunhouse, 09 Top10 gia dụng, 10 Enchanteur); `mau/_khong-dung/` (02 hướng dẫn quay unboxing).

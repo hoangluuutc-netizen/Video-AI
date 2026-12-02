@@ -45,3 +45,17 @@ def test_draft_runs_without_asr_model(tmp_path, make_video, monkeypatch, cfg_wit
     monkeypatch.setattr(asr, "transcribe", lambda *a, **k: (_ for _ in ()).throw(AssertionError("không được gọi ASR")))
     vdir = build.draft(refs, "s", cfg)
     assert (vdir / "draft" / "dna_measured.json").exists() and not (vdir / "draft" / "transcripts").exists()
+
+
+def test_skillblock_lists_all_approved_styles(tmp_path, dna):
+    # Có 3 phong cách; khối DNA trong SKILL.md trước chỉ ghi phong cách hoàn tất sau cùng.
+    from kvai.dna import skillblock
+    for style in ("toi-gian", "thuong-mai"):
+        v = tmp_path / "dna" / style / "v1"; v.mkdir(parents=True)
+        (v / "style_dna.json").write_text(dna.model_copy(update={"style": style}).model_dump_json(), encoding="utf-8")
+        (tmp_path / "dna" / style / "current.txt").write_text("v1", encoding="utf-8")
+    (tmp_path / "dna" / "nhap" / "v1").mkdir(parents=True)            # chưa duyệt → không liệt kê
+    p = tmp_path / "SKILL.md"; p.write_text("a\n<!-- DNA:BAT-DAU -->\ncu\n<!-- DNA:KET-THUC -->\nb\n", encoding="utf-8")
+    skillblock.update_all(p, tmp_path); first = p.read_text(encoding="utf-8"); skillblock.update_all(p, tmp_path)
+    assert p.read_text(encoding="utf-8") == first
+    assert "`toi-gian` v1" in first and "`thuong-mai` v1" in first and "nhap" not in first and "cu\n" not in first

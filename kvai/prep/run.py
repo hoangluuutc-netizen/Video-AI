@@ -85,7 +85,9 @@ def run(raw: Path, style: str, cfg: Config, san_pham: str | None = None) -> Prep
 
     vocab = asr.load_vocab(cfg.root / "assets" / "tu-dien.txt")
     model_id = str(cfg.asr.get("model", "")).strip()
-    asr_fp = cache.fingerprint([voice], {"model": model_id, "vocab": vocab})
+    # asr.VERSION + compute_type: đổi thuật toán/tùy chọn nhận dạng thì bản chép lời cũ không còn được dùng lại.
+    asr_fp = cache.fingerprint([voice], {"model": model_id, "vocab": vocab, "asr": asr.VERSION,
+                                         "compute_type": cfg.asr.get("compute_type")})
     if not transcript.is_file() or not cache.is_fresh(work, "asr", asr_fp):
         words = asr.transcribe(voice16k, model_id, vocab, cfg)
         _write_json(transcript, [word.model_dump(mode="json") for word in words])

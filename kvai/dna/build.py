@@ -105,8 +105,7 @@ def finalize(style: str, cfg, version: int | None = None) -> StyleDNA:
     report_path = draft_dir.parent / "report.md"
     if warning:
         report_path.write_text(report_path.read_text(encoding="utf-8") + warning, encoding="utf-8")
-    skill_path = Path(cfg.root) / ".claude" / "skills" / "auto-style-video-editor" / "SKILL.md"
-    if skill_path.exists(): skillblock.update(skill_path, result)
+    skillblock.refresh(cfg.root)   # khối DNA trong SKILL.md chỉ liệt kê phong cách ĐÃ DUYỆT
     return result
 
 
@@ -115,6 +114,7 @@ def approve(style: str, version: int, root: Path) -> None:
     if not (version_dir / "style_dna.json").is_file():
         raise FileNotFoundError(f"Chưa hoàn tất DNA {style} v{version}")
     (version_dir.parent / "current.txt").write_text(f"v{version}\n", encoding="utf-8")
+    skillblock.refresh(root)
 
 
 def current(style: str, root: Path) -> Path:

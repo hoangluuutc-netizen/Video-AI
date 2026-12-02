@@ -25,6 +25,7 @@ assets/music/
 tools/
 bench/
 **/golden/source*
+**/golden/work/
 **/draft/work/
 *.mp4
 *.mov
