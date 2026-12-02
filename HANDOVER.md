@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
 - **Ngày:** 2026-12-02
-- **Agent:** Codex — KVAI-M2C
+- **Agent:** Claude (không có thợ đang ghi)
 - **Mã task:** KVAI-M2C (`D:/AI/_DIEU_PHOI/TASK_KVAI-M2C.md`) — Task 24–25 (kho cảnh phụ + ảnh tĩnh; prep/resolve có cảnh phụ). M2B đã nghiệm thu.
-- **Nhánh:** `task/KVAI-M2C`
+- **Nhánh:** `main`
 - **Trạng thái:** Đổi sang **hướng 3** (làm sạch video nói + chất hình TVC + cảnh phụ). Thiết kế bổ sung `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md` và kế hoạch bổ sung `docs/superpowers/plans/2026-12-02-huong-3-ket-hop.md` đã commit. Task 1–10, 12–13 đã nghiệm thu.
 - **Chủ dự án đã đưa:** video giọng `bench/Video mẫu.mp4` (73 s); kho cảnh `kho-canh/vi-nu-den/` (1 clip 4K 40 s ví da nữ đen + 4 ảnh). Đang thử ASR: EraX hỏng (ảo giác đa ngôn ngữ), large-v3-turbo bịa câu 'subscribe' ở cuối — đang thử tùy chọn chống ảo giác.
 
@@ -19,6 +19,8 @@
 - **Task 11 (học DNA 3 phong cách, Claude làm):** đo xong 10 TVC trong 25 phút (trước 51). Claude sửa thêm: màu nhấn phụ đề phải đậm màu và khác chữ chính (trước ra trắng-gần-trắng → nhấn vô hình); `captions_base.ass` ghi **tên họ font** thay vì đường dẫn (libass trước đó âm thầm thay font) + cờ Bold đúng; viền nhãn tỉ lệ theo cỡ chữ. Font: A Montserrat Bold / nhấn `#E6C88F`; B Inter Bold / `#D4AF37`; C Be Vietnam Pro ExtraBold / `#FFD400`. `pytest` **95 passed**. **Chủ dự án đã duyệt cả 3 (v1, `dna/<phong-cach>/current.txt`). Mốc M1 đã chốt.**
 
 - **M2B** (Task 14–16): đạt; Claude sửa `kept_spans`: khoảng nghỉ dài rút về đúng `pause_target` (trước còn ~0,45 s do cộng đệm ra ngoài + trừ đệm 2 lần) + 2 test hồi quy. Ghi chú cho Task 17: `push_in` cần kích thước nguồn để kẹp vùng phóng (đề xuất của Codex). `pytest` **113 passed**.
+
+- **M2C** (Task 24–25 + ảnh tĩnh làm cảnh phụ): đạt, không sửa. Luật nhãn kiểm theo **toàn câu chứa neo** (đúng ý thiết kế). `pytest` **125 passed**.
 
 ## Quyết định mới (02/12/2026)
 - Chủ dự án chốt 3 phong cách: `mau/toi-gian/` (A: 01 Dior xưởng, 03 Chanel ELLE, 04 LV, 11 Jennie), `mau/dien-anh/` (B: 05 Chanel N°5, 06 Dior J'adore), `mau/thuong-mai/` (C: 07 Coca-Cola, 08 Sunhouse, 09 Top10 gia dụng, 10 Enchanteur); `mau/_khong-dung/` (02 hướng dẫn quay unboxing).
@@ -80,3 +82,22 @@
   - `git diff --check` → sạch trước khi cập nhật mục bàn giao này.
 - **Rủi ro/giới hạn:** `git status` cho thấy `kho-canh/vi-nu-den/` untracked, xuất hiện sau trạng thái sạch lúc bắt đầu. Đây là dữ liệu hình/video ngoài phạm vi; không đọc nội dung, sửa hay xóa. Vì thế tiêu chí chỉ có tệp được phép trong status chưa đạt. Không chạy test `slow`.
 - **Đề xuất sửa kế hoạch:** Task 15 ghi tiêu thụ mẫu mặt đã làm mượt nhưng chưa nêu interface dựng crop theo từng đoạn; `push_in(seg, face)` thiếu kích thước nguồn để tính/kiểm biên crop tuyệt đối, còn `emphasis_split` không nhận danh sách mức khung để chọn chính xác mức sát kế tiếp. Nên làm rõ ở Task 17 cách truyền kích thước nguồn, mẫu mặt và mức khung vào các helper này.
+
+
+### Bàn giao của thợ — KVAI-M2C (Task 24–25)
+
+- **Trạng thái:** Hoàn tất Task 24 và Task 25 trên nhánh `task/KVAI-M2C`; không commit/push/đổi nhánh. Không quét, đọc hay sửa dữ liệu thật trong `kho-canh/`.
+- **Đã làm:**
+  - Task 24: thêm `BrollScene.kind` mặc định `video`; tạo `kvai.broll.catalog` để quét clip `.mp4/.mov` và ảnh `.jpg/.jpeg/.png/.webp`, chuẩn hóa clip tối đa 1920 px và bỏ âm, chia cảnh dài, tạo ảnh soát cao 240 px, dựng ảnh thành video 4 giây có áp dụng EXIF, tạo bản nháp chỉ chứa cảnh mới, kiểm tra và gộp danh mục, đọc tóm tắt.
+  - Task 25: prep nhận `san_pham`, ghi `canh_phu.md` theo danh mục đã duyệt và xóa bản tóm tắt cũ nếu không có catalog; resolve xử lý `canh_phu`, yêu cầu kho cảnh, cảnh hợp lệ/chất lượng dùng được, neo không bị xóa, cảnh không lặp và nhãn có tối đa 5 từ; thêm các lệnh CLI `kho-canh quet|duyet|xem` và `prep --san-pham`.
+  - TDD: test catalog ban đầu FAIL vì chưa có `kvai.broll`; test prep/resolve mới FAIL vì thiếu tham số `san_pham`/`catalog`; sau cài đặt các bộ test đều PASS.
+- **Tệp đã sửa/tạo:** `kvai/models.py`, `kvai/broll/__init__.py`, `kvai/broll/catalog.py`, `kvai/prep/run.py`, `kvai/plan/resolve.py`, `kvai/cli.py`, `tests/conftest.py`, `tests/test_broll_catalog.py`, `tests/test_prep.py`, `tests/test_resolve.py`, `HANDOVER.md`.
+- **Lệnh và kết quả:**
+  - `.venv\Scripts\python -m pytest -q tests\test_broll_catalog.py` → **6 passed**.
+  - `.venv\Scripts\python -m pytest -q tests\test_prep.py tests\test_resolve.py` → **17 passed**.
+  - `.venv\Scripts\python -m kvai kho-canh --help` → chạy thành công, hiện `quet`, `duyet`, `xem`.
+  - `.venv\Scripts\python -m kvai prep --help` → chạy thành công, hiện `--san-pham`.
+  - `.venv\Scripts\python -m pytest -q -m "not slow"` → **125 passed in 191.00s**.
+  - `git diff --check` → sạch. `git status --short --branch` → nhánh `task/KVAI-M2C`, chỉ các tệp được TASK cho phép đang sửa/tạo.
+- **Rủi ro/giới hạn:** Chỉ dùng media tổng hợp trong thư mục tạm; chưa quét kho cảnh thật theo đúng phạm vi (Task 29 do Claude/chủ dự án thực hiện). Mỗi test quét clip tổng hợp mất khoảng 50–60 giây.
+- **Đề xuất sửa kế hoạch:** Test mẫu yêu cầu neo `tu="bốn bánh xe"` nhưng nhãn `"bốn bánh xe xoay"`, trong khi câu mô tả luật “mọi từ phải có trong câu neo”. Để giữ test bắt buộc, implementation kiểm tra từ nhãn có trong toàn bộ câu chứa neo. Nên làm rõ luật là kiểm tra theo toàn câu hay chính xác cụm từ neo.

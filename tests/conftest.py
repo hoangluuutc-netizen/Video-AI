@@ -2,6 +2,7 @@ from pathlib import Path
 import json
 import subprocess
 from typing import NamedTuple
+from types import SimpleNamespace
 
 import pytest
 
@@ -229,3 +230,53 @@ def measured_draft(tmp_path, dna):
     (draft / "dna_measured.json").write_text(dna.model_dump_json(indent=2), encoding="utf-8")
     (draft / "claude_overrides.json").write_text('{"font_file":"assets/fonts/BeVietnamPro-Bold.ttf"}', encoding="utf-8")
     return draft
+
+
+@pytest.fixture
+def cat():
+    from kvai.models import BrollCatalog, BrollScene
+    return BrollCatalog(san_pham="vali-a", scenes=[
+        BrollScene(id="banh-xe-01", file="kho-canh/vali-a/.work/banh-xe.mp4", bat_dau=0,
+                   ket_thuc=4, fingerprint="f1", mo_ta="bánh xe xoay", the=["banh-xe"]),
+        BrollScene(id="mo-01", file="kho-canh/vali-a/.work/mo.mp4", bat_dau=0,
+                   ket_thuc=4, fingerprint="f2", mo_ta="chi tiết bị mờ", the=["chi-tiet"], chat_luong="mo"),
+    ])
+
+
+@pytest.fixture
+def prep_project_with_catalog(tmp_path, cfg_with_root, words_fixture, monkeypatch, cat):
+    from kvai import asr, denoise, media
+    from kvai.measure import color, faces
+    from kvai.models import ColorStats
+
+    raw = tmp_path / "input.mp4"
+    raw.write_bytes(b"video")
+    cfg = cfg_with_root(tmp_path)
+    cfg.asr["model"] = "fixture-model"
+    catalog_dir = tmp_path / "kho-canh" / "vali-a"
+    catalog_dir.mkdir(parents=True)
+    (catalog_dir / "danh-muc.json").write_text(cat.model_dump_json(indent=2), encoding="utf-8")
+
+    def touch(src, dst, *args, **kwargs):
+        Path(dst).parent.mkdir(parents=True, exist_ok=True)
+        Path(dst).write_bytes(b"audio")
+        return Path(dst)
+
+    def normalize(src, dst, **kwargs):
+        Path(dst).parent.mkdir(parents=True, exist_ok=True)
+        Path(dst).write_bytes(b"video")
+        return Path(dst)
+
+    monkeypatch.setattr(media, "normalize", normalize)
+    monkeypatch.setattr(media, "extract_audio", touch)
+    monkeypatch.setattr(denoise, "denoise", touch)
+    monkeypatch.setattr(asr, "transcribe", lambda *a, **k: words_fixture)
+    monkeypatch.setattr(faces, "track", lambda *a: [])
+    monkeypatch.setattr(faces, "smooth", lambda samples: samples)
+    monkeypatch.setattr(media.ffmpeg, "probe", lambda path: {
+        "format": {"duration": "15"},
+        "streams": [{"codec_type": "video", "width": 1080, "height": 1920, "avg_frame_rate": "30/1"}],
+    })
+    monkeypatch.setattr(color, "signalstats", lambda *a: ColorStats(
+        yavg=1, ylow=1, yhigh=1, satavg=1, uavg=1, vavg=1))
+    return SimpleNamespace(raw=raw, cfg=cfg)

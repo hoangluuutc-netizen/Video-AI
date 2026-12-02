@@ -29,6 +29,7 @@ class PrepResult:
     width: int
     height: int
     duration: float
+    san_pham: str | None = None
 
 
 def slug(name: str) -> str:
@@ -58,7 +59,7 @@ def _cached(work: Path, stage: str, paths: list[Path], params: dict, output: Pat
     cache.mark(work, stage, fp)
 
 
-def run(raw: Path, style: str, cfg: Config) -> PrepResult:
+def run(raw: Path, style: str, cfg: Config, san_pham: str | None = None) -> PrepResult:
     raw = Path(raw).resolve()
     if not raw.is_file():
         raise FileNotFoundError(f"Không tìm thấy video đầu vào: {raw}")
@@ -117,6 +118,20 @@ def run(raw: Path, style: str, cfg: Config) -> PrepResult:
     draft_plan = draft.make(sentences, words, cfg.params).model_copy(update={"style": style})
     (work / "edit_plan.draft.json").write_text(
         draft_plan.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    brief_path = work / "canh_phu.md"
+    if san_pham:
+        from kvai.broll import catalog
+        broll_catalog = catalog.load(san_pham, cfg)
+        if broll_catalog is not None:
+            brief_path.write_text(
+                f"# Kho cảnh phụ — {san_pham}\n\n"
+                "Chèn khi người nói nhắc tính năng; ≤ 40%, cách ≥ 3 s, không trước 2 s; "
+                "nhãn ≤ 5 từ lấy từ câu neo\n\n"
+                f"{catalog.brief(broll_catalog)}\n", encoding="utf-8")
+        else:
+            brief_path.unlink(missing_ok=True)
+    else:
+        brief_path.unlink(missing_ok=True)
     return PrepResult(work=work, source=source, voice_wav=voice, words=words, sentences=sentences,
                       faces=face_samples, raw_color=raw_color, fps=fps, width=int(video["width"]),
-                      height=int(video["height"]), duration=duration)
+                      height=int(video["height"]), duration=duration, san_pham=san_pham)

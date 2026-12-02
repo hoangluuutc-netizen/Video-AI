@@ -2,6 +2,7 @@ import argparse
 from pathlib import Path
 
 from kvai import asr, bench, ffmpeg, fonts
+from kvai.broll import catalog as broll_catalog
 from kvai.dna import build as dna_build
 from kvai.config import load_config
 from kvai.measure.video import measure_video
@@ -70,8 +71,26 @@ def _measure(args) -> int:
 
 def _prep(args) -> int:
     cfg = load_config()
-    result = prep_run(Path(args.video), args.style, cfg)
+    result = prep_run(Path(args.video), args.style, cfg, san_pham=args.san_pham)
     print(f"Đã chuẩn bị xong: {result.work}")
+    return 0
+
+
+def _broll(args) -> int:
+    cfg = load_config()
+    if args.broll_action == "quet":
+        path = broll_catalog.scan(args.san_pham, cfg)
+        print(f"Đã quét xong, bản nháp: {path}")
+        return 0
+    if args.broll_action == "duyet":
+        cat = broll_catalog.merge(args.san_pham, cfg)
+        print(f"Đã gộp {len(cat.scenes)} cảnh vào danh mục {args.san_pham}.")
+        return 0
+    cat = broll_catalog.load(args.san_pham, cfg)
+    if cat is None:
+        print(f"Chưa có danh mục cảnh cho {args.san_pham}.")
+        return 1
+    print(broll_catalog.brief(cat))
     return 0
 
 
@@ -89,6 +108,14 @@ def build_parser() -> argparse.ArgumentParser:
     prep_parser = commands.add_parser("prep", help="Chuẩn bị video, bản chép lời và kế hoạch nháp")
     prep_parser.add_argument("video", help="Video đầu vào")
     prep_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
+    prep_parser.add_argument("--san-pham", help="Mã sản phẩm để dùng kho cảnh phụ")
+    broll_parser = commands.add_parser("kho-canh", help="Quét, duyệt hoặc xem kho cảnh phụ")
+    broll_commands = broll_parser.add_subparsers(dest="broll_action", required=True)
+    for action, help_text in (("quet", "Quét video và ảnh tạo bản nháp danh mục"),
+                              ("duyet", "Kiểm tra và gộp bản nháp vào danh mục"),
+                              ("xem", "Đọc tóm tắt danh mục cảnh")):
+        action_parser = broll_commands.add_parser(action, help=help_text)
+        action_parser.add_argument("san_pham", help="Mã sản phẩm")
     dna_parser = commands.add_parser("build-dna", help="Học và quản lý DNA phong cách")
     dna_parser.add_argument("mau_dir", nargs="?", help="Thư mục chứa video mẫu")
     dna_parser.add_argument("--style", required=True, help="Tên phong cách")
@@ -109,6 +136,8 @@ def main(argv: list[str] | None = None) -> int:
         return _measure(args)
     if args.command == "prep":
         return _prep(args)
+    if args.command == "kho-canh":
+        return _broll(args)
     if args.command == "build-dna":
         cfg = load_config()
         if args.approve:

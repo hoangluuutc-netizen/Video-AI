@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-from kvai.models import EditPlan, ResolvedPlan, Sentence, StyleDNA, Word
+from kvai.models import BrollCatalog, EditPlan, ResolvedBroll, ResolvedPlan, Sentence, StyleDNA, Word
 from kvai.text import norm
 
 
@@ -43,7 +43,7 @@ def _anchor_error(section: str, cau: int, tu: str | None) -> str:
 
 
 def resolve(plan: EditPlan, sentences: list[Sentence], words: list[Word], dna: StyleDNA,
-            music_dir: Path) -> ResolvedPlan:
+            music_dir: Path, catalog: BrollCatalog | None = None) -> ResolvedPlan:
     sentence_map = {sentence.id: sentence for sentence in sentences}
     words_by_id = {word.id: word for word in words}
     errors: list[str] = []
@@ -52,6 +52,7 @@ def resolve(plan: EditPlan, sentences: list[Sentence], words: list[Word], dna: S
     keywords: set[int] = set()
     emphasis: list[int] = []
     warnings: list[str] = []
+    resolved_broll: list[ResolvedBroll] = []
 
     def selected(section, anchor):
         if anchor.cau not in sentence_map:
@@ -111,6 +112,42 @@ def resolve(plan: EditPlan, sentences: list[Sentence], words: list[Word], dna: S
         else:
             emphasis.extend(ids)
 
+    used_scenes: set[str] = set()
+    if plan.canh_phu and catalog is None:
+        errors.append("canh_phu không có kho cảnh cho sản phẩm")
+    elif catalog is not None:
+        scene_by_id = {scene.id: scene for scene in catalog.scenes}
+        for pick in plan.canh_phu:
+            section = "canh_phu"
+            if not pick.tu:
+                errors.append(f"canh_phu C{pick.cau} bắt buộc phải có tu")
+                continue
+            ids = selected(section, pick)
+            if ids is None:
+                continue
+            if removed.intersection(ids):
+                errors.append(f"canh_phu C{pick.cau} rơi vào phần bị bỏ")
+                continue
+            scene = scene_by_id.get(pick.canh)
+            if scene is None:
+                errors.append(f"canh_phu C{pick.cau} không tìm thấy cảnh {pick.canh} trong danh mục")
+                continue
+            if scene.chat_luong == "mo":
+                errors.append(f"canh_phu C{pick.cau} cảnh {pick.canh} có chất lượng mờ")
+                continue
+            if scene.id in used_scenes:
+                errors.append(f"canh_phu C{pick.cau} cảnh {pick.canh} không được dùng hai lần")
+                continue
+            used_scenes.add(scene.id)
+            label = pick.nhan
+            if label:
+                sentence_words = {token for token in norm(sentence_map[pick.cau].text).split()}
+                label_words = norm(label).split()
+                if len(label_words) > 5 or any(token not in sentence_words for token in label_words):
+                    errors.append(f"canh_phu C{pick.cau} nhãn phải tối đa 5 từ có trong câu neo")
+                    continue
+            resolved_broll.append(ResolvedBroll(word_ids=ids, scene=scene, label=label))
+
     if plan.tieu_de is not None and not dna.has_title:
         errors.append("tieu_de không được phép vì DNA không có tiêu đề")
 
@@ -133,4 +170,4 @@ def resolve(plan: EditPlan, sentences: list[Sentence], words: list[Word], dna: S
         raise PlanError(errors)
     return ResolvedPlan(removed=removed, fixes=fixes, keywords=keywords, emphasis=emphasis,
                         title=plan.tieu_de, music=str(music) if music is not None else None,
-                        number_warnings=warnings)
+                        number_warnings=warnings, broll=resolved_broll)

@@ -203,6 +203,7 @@ class BrollScene(BaseModel):
     chu_the_x: float = 0.5
     chat_luong: Literal["tot", "rung", "mo"] = "tot"
     color: ColorStats | None = None
+    kind: Literal["video", "anh"] = "video"
 
 
 class BrollCatalog(BaseModel):

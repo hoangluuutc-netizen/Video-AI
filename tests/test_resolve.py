@@ -1,6 +1,6 @@
 import pytest
 
-from kvai.models import Anchor, CaptionFix, EditPlan, Removal
+from kvai.models import Anchor, BrollPick, CaptionFix, EditPlan, Removal
 from kvai.plan.resolve import PlanError, resolve
 
 
@@ -32,3 +32,43 @@ def test_title_forbidden_without_dna(ctx):
 def test_overlapping_removals_rejected(ctx):
     with pytest.raises(PlanError, match="chồng"):
         resolve(EditPlan(style="s", bo=[Removal(cau=1, ly_do="lap"), Removal(cau=1, tu="vali", ly_do="vap")]), *ctx)
+
+
+def test_broll_pick_resolves(ctx, cat):
+    plan = EditPlan(style="s", canh_phu=[BrollPick(cau=3, tu="bốn bánh xe", canh="banh-xe-01",
+                                                      nhan="bốn bánh xe xoay")])
+    result = resolve(plan, *ctx, catalog=cat)
+    assert result.broll[0].scene.id == "banh-xe-01" and result.broll[0].label == "bốn bánh xe xoay"
+    assert result.broll[0].word_ids == [26, 27, 28]
+
+
+def test_label_with_new_words_rejected(ctx, cat):
+    plan = EditPlan(style="s", canh_phu=[BrollPick(cau=3, tu="bốn bánh xe", canh="banh-xe-01",
+                                                      nhan="bánh xe siêu bền")])
+    with pytest.raises(PlanError, match="nhãn"):
+        resolve(plan, *ctx, catalog=cat)
+
+
+def test_unknown_scene_and_no_catalog(ctx, cat):
+    unknown = EditPlan(style="s", canh_phu=[BrollPick(cau=3, tu="bốn bánh xe", canh="khong-co-01")])
+    with pytest.raises(PlanError, match="khong-co-01"):
+        resolve(unknown, *ctx, catalog=cat)
+    known = EditPlan(style="s", canh_phu=[BrollPick(cau=3, tu="bốn bánh xe", canh="banh-xe-01")])
+    with pytest.raises(PlanError, match="không có kho cảnh"):
+        resolve(known, *ctx, catalog=None)
+
+
+def test_blurry_scene_duplicate_and_removed_anchor_rejected(ctx, cat):
+    blurry = EditPlan(style="s", canh_phu=[BrollPick(cau=3, tu="bốn bánh xe", canh="mo-01")])
+    with pytest.raises(PlanError, match="mờ"):
+        resolve(blurry, *ctx, catalog=cat)
+    duplicate = EditPlan(style="s", canh_phu=[
+        BrollPick(cau=3, tu="bốn bánh xe", canh="banh-xe-01"),
+        BrollPick(cau=3, tu="bánh xe xoay", canh="banh-xe-01"),
+    ])
+    with pytest.raises(PlanError, match="hai lần"):
+        resolve(duplicate, *ctx, catalog=cat)
+    removed = EditPlan(style="s", bo=[Removal(cau=3, tu="bốn bánh xe", ly_do="khac")],
+                       canh_phu=[BrollPick(cau=3, tu="bốn bánh xe", canh="banh-xe-01")])
+    with pytest.raises(PlanError, match="bị bỏ"):
+        resolve(removed, *ctx, catalog=cat)

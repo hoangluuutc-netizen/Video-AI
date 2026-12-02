@@ -73,3 +73,19 @@ def test_prep_cache_skips_asr_on_second_run(monkeypatch, tmp_path, cfg_with_root
     prep.run(raw, "s", cfg)
     prep.run(raw, "s", cfg)
     assert calls["asr"] == 1
+
+
+def test_prep_writes_broll_brief(prep_project_with_catalog):
+    result = prep.run(prep_project_with_catalog.raw, "s", prep_project_with_catalog.cfg, san_pham="vali-a")
+    md = (result.work / "canh_phu.md").read_text(encoding="utf-8")
+    assert md.startswith("# Kho cảnh phụ — vali-a") and "banh-xe-01 [" in md
+    assert "≤ 40%" in md and "nhãn ≤ 5 từ" in md
+
+
+def test_prep_without_or_missing_catalog_does_not_write_brief(prep_project_with_catalog):
+    cfg = prep_project_with_catalog.cfg
+    result = prep.run(prep_project_with_catalog.raw, "s", cfg)
+    assert not (result.work / "canh_phu.md").exists()
+    result.work.joinpath("canh_phu.md").unlink(missing_ok=True)
+    result2 = prep.run(prep_project_with_catalog.raw, "s", cfg, san_pham="missing")
+    assert not (result2.work / "canh_phu.md").exists()
