@@ -180,7 +180,7 @@ def qc(slug: str, style: str, cfg: Config) -> int:
     prep = PrepResult(work=work, source=source, voice_wav=work / "voice.wav", words=words, sentences=sentences,
                       faces=faces, raw_color=color,
                       fps=float(Fraction(video.get("avg_frame_rate", "30/1"))),
-                      width=int(video["width"]), height=int(video["height"]),
+                      width=media.display_size(video)[0], height=media.display_size(video)[1],
                       duration=float(info.get("format", {}).get("duration", 0)), san_pham=san_pham)
     tl = Timeline.model_validate_json((work / "timeline.json").read_text(encoding="utf-8"))
     resolved = ResolvedPlan.model_validate_json((work / "resolved_plan.json").read_text(encoding="utf-8"))

@@ -58,3 +58,28 @@ def test_normalize_max_side(make_video, tmp_path):
     out = media.normalize(make_video(seconds=1.0, size="1920x1080"), tmp_path / "n.mp4", max_side=1280)
     v = next(s for s in ffmpeg.probe(out)["streams"] if s["codec_type"] == "video")
     assert (int(v["width"]), int(v["height"])) == (1280, 720)
+
+
+def _rotated_clip(tmp_path):
+    # Video điện thoại kiểu iPhone: khung lưu ngang 320x180 + cờ xoay 90° → hiển thị dọc 180x320.
+    flat = tmp_path / "flat.mp4"; rot = tmp_path / "rot.mp4"
+    ffmpeg.run(["-f", "lavfi", "-i", "testsrc2=s=320x180:d=1", "-pix_fmt", "yuv420p", str(flat)])
+    ffmpeg.run(["-display_rotation", "90", "-i", str(flat), "-c", "copy", str(rot)])
+    return rot
+
+
+def test_display_size_swaps_for_rotation(tmp_path):
+    v = next(s for s in ffmpeg.probe(_rotated_clip(tmp_path))["streams"] if s["codec_type"] == "video")
+    assert media.display_size(v) == (180, 320)
+
+
+def test_normalize_max_side_keeps_portrait_of_rotated_clip(tmp_path):
+    out = media.normalize(_rotated_clip(tmp_path), tmp_path / "n.mp4", max_side=160)
+    v = next(s for s in ffmpeg.probe(out)["streams"] if s["codec_type"] == "video")
+    assert (int(v["width"]), int(v["height"])) == (90, 160)
+
+
+def test_frames_of_rotated_clip_are_portrait(tmp_path):
+    rot = _rotated_clip(tmp_path)
+    assert next(media.iter_frames(rot, fps=2, max_side=160))[1].shape[:2] == (160, 90)
+    assert media.frames_at(rot, [0.5], 160)[0].shape[:2] == (160, 90)

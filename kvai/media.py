@@ -28,6 +28,25 @@ def _video_stream(info: dict) -> dict:
         raise ValueError("Không tìm thấy luồng video") from exc
 
 
+def display_size(stream: dict) -> tuple[int, int]:
+    """Kích thước HIỂN THỊ (sau khi xoay) của luồng video.
+
+    Video điện thoại thường lưu khung ngang kèm cờ xoay ±90° (ví dụ MOV iPhone 3840x2160, rotation=-90).
+    FFmpeg tự xoay khi giải mã, nên mọi phép tính kích thước phải dùng kích thước sau xoay — nếu không
+    hình dọc bị ép vào khung ngang (méo).
+    """
+    width, height = int(stream["width"]), int(stream["height"])
+    rotation = 0.0
+    for item in stream.get("side_data_list") or []:
+        if "rotation" in item:
+            rotation = float(item["rotation"])
+    if not rotation and (stream.get("tags") or {}).get("rotate"):
+        rotation = float(stream["tags"]["rotate"])
+    if int(round(abs(rotation))) % 180 == 90:
+        width, height = height, width
+    return width, height
+
+
 def _fps(stream: dict) -> float:
     from fractions import Fraction
     for key in ("avg_frame_rate", "r_frame_rate"):
@@ -53,7 +72,7 @@ def normalize(src: Path, dst: Path, max_fps: int = 30, max_side: int | None = No
                         "tonemap=hable:desat=0", "zscale=t=bt709:m=bt709:r=tv"])
     filters.append(f"fps={fps}")
     if max_side is not None:
-        width, height = _scaled_size(int(stream["width"]), int(stream["height"]), max_side)
+        width, height = _scaled_size(*display_size(stream), max_side)
         filters.append(f"scale={width}:{height}")
     filters.append("format=yuv420p")
     args = ["-i", str(src), "-vf", ",".join(filters), "-fps_mode", "cfr", "-c:v", "libx264"]
@@ -73,7 +92,7 @@ def cropdetect(src: Path, duration: float) -> Rect | None:
     """Sample ten points with FFmpeg cropdetect and return a meaningful inner frame."""
     info = ffmpeg.probe(src)
     stream = _video_stream(info)
-    width, height = int(stream["width"]), int(stream["height"])
+    width, height = display_size(stream)
     if duration <= 0:
         return None
     result = ffmpeg.run(["-i", str(src), "-vf", f"fps=10/{duration},cropdetect=limit=24:round=2",
@@ -106,8 +125,9 @@ def _scaled_size(width: int, height: int, max_side: int) -> tuple[int, int]:
 def iter_frames(src: Path, fps: float, max_side: int, crop: Rect | None = None) -> Iterator[tuple[float, np.ndarray]]:
     info = ffmpeg.probe(src)
     stream = _video_stream(info)
-    source_w = crop.w if crop else int(stream["width"])
-    source_h = crop.h if crop else int(stream["height"])
+    disp_w, disp_h = display_size(stream)
+    source_w = crop.w if crop else disp_w
+    source_h = crop.h if crop else disp_h
     width, height = _scaled_size(source_w, source_h, max_side)
     filters = ([f"crop={crop.w}:{crop.h}:{crop.x}:{crop.y}"] if crop else []) + [f"fps={fps}", f"scale={width}:{height}"]
     args = ["ffmpeg", "-v", "error", "-i", str(src), "-vf", ",".join(filters),
@@ -139,8 +159,9 @@ def iter_frames(src: Path, fps: float, max_side: int, crop: Rect | None = None) 
 def frames_at(src: Path, times: list[float], max_side: int, crop: Rect | None = None) -> list[np.ndarray]:
     info = ffmpeg.probe(src)
     stream = _video_stream(info)
-    source_w = crop.w if crop else int(stream["width"])
-    source_h = crop.h if crop else int(stream["height"])
+    disp_w, disp_h = display_size(stream)
+    source_w = crop.w if crop else disp_w
+    source_h = crop.h if crop else disp_h
     width, height = _scaled_size(source_w, source_h, max_side)
     result = []
     for t in times:

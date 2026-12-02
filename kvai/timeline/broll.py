@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from kvai import media
+
 import statistics
 from pathlib import Path
 
@@ -25,7 +27,7 @@ def crop_for_scene(w: int, h: int, chu_the_x: float) -> Rect:
 def _scene_size(file: Path) -> tuple[int, int]:
     info = ffmpeg.probe(file)
     stream = next(s for s in info.get("streams", []) if s.get("codec_type") == "video")
-    return int(stream["width"]), int(stream["height"])
+    return media.display_size(stream)
 
 
 def place(resolved: ResolvedPlan, segments: list[Segment], words: list[Word], sentences: list[Sentence],

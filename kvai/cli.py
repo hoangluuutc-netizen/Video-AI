@@ -1,7 +1,7 @@
 import argparse
 from pathlib import Path
 
-from kvai import asr, bench, ffmpeg, fonts
+from kvai import asr, bench, ffmpeg, fonts, media
 from kvai.broll import catalog as broll_catalog
 from kvai.dna import build as dna_build
 from kvai.config import load_config
@@ -117,7 +117,7 @@ def _timeline(args) -> int:
     from fractions import Fraction
     prep = PrepResult(work=work, source=source, voice_wav=work / "voice.wav", words=words, sentences=sentences,
                       faces=faces, raw_color=raw_color, fps=float(Fraction(video.get("avg_frame_rate", "30/1"))),
-                      width=int(video["width"]), height=int(video["height"]),
+                      width=media.display_size(video)[0], height=media.display_size(video)[1],
                       duration=float(info.get("format", {}).get("duration", 0)), san_pham=args.san_pham)
     dna = load_dna(args.style, cfg.root)
     plan_path = work / "edit_plan.json"

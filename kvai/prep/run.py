@@ -133,5 +133,5 @@ def run(raw: Path, style: str, cfg: Config, san_pham: str | None = None) -> Prep
     else:
         brief_path.unlink(missing_ok=True)
     return PrepResult(work=work, source=source, voice_wav=voice, words=words, sentences=sentences,
-                      faces=face_samples, raw_color=raw_color, fps=fps, width=int(video["width"]),
-                      height=int(video["height"]), duration=duration, san_pham=san_pham)
+                      faces=face_samples, raw_color=raw_color, fps=fps, width=media.display_size(video)[0],
+                      height=media.display_size(video)[1], duration=duration, san_pham=san_pham)

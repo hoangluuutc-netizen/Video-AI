@@ -65,7 +65,7 @@ def _measure(src: Path, cfg, words: list[Word] | None, face_samples, work: Path,
     color_stats = color.signalstats(normalized_src, 0, duration, crop=letterbox)
     first_sentence = sentence_list[0].end - sentence_list[0].start if sentence_list else None
     caption_from_zero = bool(detected and detected[0][1])
-    return VideoMetrics(duration=duration, fps=fps, width=int(stream["width"]), height=int(stream["height"]), shots=shot_list,
+    return VideoMetrics(duration=duration, fps=fps, width=media.display_size(stream)[0], height=media.display_size(stream)[1], shots=shot_list,
                         pauses=pauses, speech_rate=rate, cut_framing_change_ratio=framing_ratio, caption=cap,
                         color=color_stats, audio=audio_stats, broll_ratio=broll_ratio,
                         hook=HookStats(first_sentence_s=first_sentence, caption_from_zero=caption_from_zero, has_title=has_title),
