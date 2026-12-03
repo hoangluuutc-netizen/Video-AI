@@ -169,3 +169,25 @@
 - **Kết quả ngoài repo:** Không ghi được `D:\AI\_DIEU_PHOI\ket-qua-codex\KVAI-M3B\TRA_LOI.md`; phép thử ghi tệp trả `PermissionError [Errno 13]`. Bảng đo, lệnh và giới hạn đã được ghi tại mục bàn giao này.
 - **Trạng thái Git:** Chỉ có 6 tệp sửa trong phạm vi và thư mục `dna/thuong-mai/v1/golden/` chưa được theo dõi từ đầu lượt; không sửa `edit_plan.json` hay tệp ngoài phạm vi.
 - **Rủi ro/đề xuất:** Cần xử lý quyền đọc FFmpeg trên `thanh-pham/video-mau/work/voice.wav`, sau đó chạy `run --continue`, `golden save`, và hai `golden check` liên tiếp. Cần cấp quyền ghi thư mục kết quả điều phối để tạo `TRA_LOI.md`. Không sửa kế hoạch.
+
+
+### Bàn giao của thợ — KVAI-M4A
+
+- **Trạng thái:** Hoàn tất phạm vi dựng video thật cho `toi-gian` và `dien-anh` trên nhánh `task/KVAI-M4A`; không sửa mã, không commit/push/đổi nhánh. Đã tiếp tục từ đúng điểm `LÀM TIẾP`: không chạy lại prep hoặc ghi lại kế hoạch `toi-gian`.
+- **Đã làm:** Tiếp tục render `toi-gian`, lưu và kiểm golden; chạy prep `dien-anh`, đọc các tệp prep được phép, viết `edit_plan.json`, render, lưu và kiểm golden. Không mở/xem video. Không chạy test vì task chỉ yêu cầu dựng dữ liệu, không sửa mã.
+
+| Phong cách | Lệnh dựng tiếp | Điểm khớp | Chỉ số lệch | Cảnh báo số | Mục `bo / sua_chu / tu_khoa / nhan / canh_phu` | Thời gian gần đúng |
+|---|---|---:|---|---|---|---|
+| `toi-gian` | `run ... --continue` mã 0; 8/8 kiểm bắt buộc đạt; video 70.900 s | 84,6% | `pause` 0.000 (dải 0.112–0.438); `shot_len_than` 26.500 (dải 1.050–4.950) | C2: đổi “một trăm phần trăm” thành `100%` | 0 / 5 / 1 / 0 / 1 | `--continue` ~5 phút; `golden save` ~4 giây; `golden check` ~4 phút |
+| `dien-anh` | `run ... --continue` mã 0; 8/8 kiểm bắt buộc đạt; video 71.833 s | 84,6% | `color_yavg` 116.855 (dải 60.198–68.394); `cut_framing_change_ratio` 0.429 (dải 0.470–0.730) | C2: đổi “một trăm phần trăm” thành `100%` | 0 / 5 / 5 / 3 / 2 | prep `run` ~4 phút; `--continue` ~5 phút; `golden save` ~4 giây; `golden check` ~5 phút |
+
+- **Tệp đã tạo/sửa:** Tạo `thanh-pham/video-mau-dien-anh/work/edit_plan.json`; `golden save` tạo `dna/toi-gian/v1/golden/` và `dna/dien-anh/v1/golden/`; cập nhật `HANDOVER.md`. Hai video đầu ra nằm tại `thanh-pham/video-mau-toi-gian/video-mau-toi-gian__toi-gian.mp4` và `thanh-pham/video-mau-dien-anh/video-mau-dien-anh__dien-anh.mp4`.
+- **Lệnh và kết quả:**
+  - `.venv\Scripts\python.exe -m kvai run "dau-vao/video-mau-toi-gian.mp4" --style toi-gian --san-pham vi-nu-den --continue` → mã 0, 8/8 đạt.
+  - `.venv\Scripts\python.exe -m kvai golden save video-mau-toi-gian --style toi-gian` → mã 0; `golden check --style toi-gian` → mã 0, “Mẫu chuẩn đạt”.
+  - `.venv\Scripts\python.exe -m kvai run "dau-vao/video-mau-dien-anh.mp4" --style dien-anh --san-pham vi-nu-den` → mã 0, prep xong.
+  - `.venv\Scripts\python.exe -m kvai run "dau-vao/video-mau-dien-anh.mp4" --style dien-anh --san-pham vi-nu-den --continue` → mã 0, 8/8 đạt.
+  - `.venv\Scripts\python.exe -m kvai golden save video-mau-dien-anh --style dien-anh` → mã 0; `golden check --style dien-anh` → mã 0, “Mẫu chuẩn đạt”. Trước mỗi golden check đã xác nhận không có `golden/work/` cần xóa.
+  - `git diff --check` → sạch trước khi cập nhật bàn giao. `git status --short --branch` sau khi tạo golden: nhánh `task/KVAI-M4A`, chỉ có hai thư mục golden mới; `HANDOVER.md` là tệp đã theo dõi và được cập nhật trong mục này. Không chạy pytest vì không sửa mã.
+- **Rủi ro/giới hạn:** Golden check cho cả hai phong cách đạt, nhưng điểm khớp tổng thể là 84,6% và các chỉ số lệch đã liệt kê ở bảng; QC vẫn đạt toàn bộ kiểm bắt buộc. Mỗi báo cáo có một cảnh báo đổi chữ thành số tại C2, cần người duyệt nghe lại. Theo yêu cầu task, không xem `qc_sheet.png` hay video.
+- **Đề xuất sửa kế hoạch:** Không có.

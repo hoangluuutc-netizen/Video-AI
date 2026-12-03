@@ -1,0 +1,15 @@
+{
+  "pause": 0.13666666666666671,
+  "color_yavg": 116.85472900232018,
+  "color_satavg": 11.330055661252901,
+  "color_uavg": 122.48257262180975,
+  "color_vavg": 134.41945986078886,
+  "lufs": -14.4,
+  "shot_len_than": 3.059999999999995,
+  "shot_len_ket": 2.0283332499999958,
+  "cut_framing_change_ratio": 0.42857142857142855,
+  "caption_y_center": 0.6598958333333333,
+  "caption_height": 0.041666666666666664,
+  "caption_words_per_chunk": 4.0,
+  "broll_shot_len": 1.9833335000000005
+}

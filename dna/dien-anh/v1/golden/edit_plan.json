@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "style": "dien-anh",
+  "bo": [],
+  "sua_chu": [
+    {"cau": 1, "tu": "tết noel", "thanh": "Tết Noel"},
+    {"cau": 2, "tu": "một trăm phần trăm", "thanh": "100%"},
+    {"cau": 2, "tu": "vịnh bắc bộ", "thanh": "Vịnh Bắc Bộ"},
+    {"cau": 2, "tu": "bảo và", "thanh": "bảo là"},
+    {"cau": 3, "tu": "giá hàng", "thanh": "giỏ hàng"}
+  ],
+  "tu_khoa": [
+    {"cau": 1, "tu": "độc bản"},
+    {"cau": 2, "tu": "da thật"},
+    {"cau": 2, "tu": "tinh tế"},
+    {"cau": 2, "tu": "siêu phẩm"},
+    {"cau": 3, "tu": "giá trị"}
+  ],
+  "nhan": [
+    {"cau": 1, "tu": "độc bản"},
+    {"cau": 2, "tu": "da thật"},
+    {"cau": 3, "tu": "giá trị"}
+  ],
+  "tieu_de": null,
+  "nhac": null,
+  "canh_phu": [
+    {"cau": 2, "tu": "da thật", "canh": "vi-nu-den-06", "nhan": "da thật"},
+    {"cau": 3, "tu": "đồ da", "canh": "vi-nu-den-07", "nhan": null}
+  ]
+}
