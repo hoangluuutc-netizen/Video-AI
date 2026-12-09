@@ -19,6 +19,7 @@ Các mô hình Video AI thuần túy thường làm biến dạng logo, chữ tr
 - `studio/`: Ứng dụng **Remotion (React + TypeScript)** hỗ trợ xem trước, phụ đề `word-highlight` từng từ kiểu TikTok, và render video đa tỷ lệ (`9:16 | 1:1 | 16:9`).
 - `scripts/`: Bộ công cụ CLI & Server (`dashboard-server.mjs`, `run-optimal-pipeline.mjs`, `batch-from-csv.mjs`, `verify-integrity.mjs`).
 - `docs/`: Tài liệu tổng hợp công cụ/repo AI video, quy trình chống sai lệch và nhật ký dự án (`docs/NHAT_KY.md`).
+- `dung-video/`: Mô-đun **Python + FFmpeg** dựng video người nói trước máy theo "DNA phong cách" (làm sạch, phụ đề, màu, chèn cảnh sản phẩm) — xem `dung-video/docs/HUONG_DAN.md`.
 - `.agents/skills/`: Bộ **6 Agent Skills** chuyên biệt (`ecommerce-video-director`, `product-consistency-qc`, `rea-video`, `kol-persona-architect`, `kol-visual-consistency`, `kol-voice-lipsync`).
 
 ## 3. Khởi chạy nhanh

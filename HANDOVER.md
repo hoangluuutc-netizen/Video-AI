@@ -6,6 +6,11 @@
 - **Nhánh:** `main`
 - **Trạng thái:** Vòng 1–5 đã gộp + đẩy (mới nhất P10 footage quay thật rõ nét). Chu trình tối ưu đóng.
 
+## Mô-đun `dung-video/` (gộp 09/12/2026)
+
+- Kho Video AI (skill dựng video người nói theo DNA phong cách, Python + FFmpeg) nay ở `dung-video/`; trạng thái riêng ở `dung-video/HANDOVER.md`, `dung-video/docs/HIEN_TRANG.md`. Việc kế: KVAI-M4E (`D:\AI\_DIEU_PHOI\TASK_KVAI-M4E.md`, chưa giao).
+- Repo có remote: chưa đẩy phần gộp — chờ chủ dự án duyệt.
+
 ## Chu trình tối ưu — đọc ở đâu
 
 - Đề xuất & kết quả: `docs/toi-uu/VONG_1.md`, `docs/toi-uu/VONG_2.md` · chỉ số: `docs/toi-uu/CHI_SO.md` (đo: `node scripts/do-chi-so.mjs`) · sổ quyết định: `docs/toi-uu/SO_QUYET_DINH.md`.

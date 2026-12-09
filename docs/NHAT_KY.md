@@ -482,3 +482,8 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 ## 2026-12-01 — Claude: Vòng 5 chu trình tối ưu — xong, chu trình đóng
 - P10 gắn clip tự quay với sản phẩm trên Dashboard; FFmpeg + Remotion dùng clip đã gắn rõ nét toàn khung, video mẫu vẫn mờ (`4399d9c`). Codex cài đặt, Claude thiết kế + nghiệm thu bằng khung hình dựng trên bản sao.
 - Kiểm định cuối: unit 203/203, e2e 19/19, validate + smoke + typecheck đạt, dữ liệu thật không đổi. Tổng 5 vòng: 10 việc gộp; ứng viên còn lại ở `docs/toi-uu/SO_QUYET_DINH.md` D5-3.
+
+## 2026-12-09 — Claude: gộp dự án Kho Video AI vào `dung-video/`
+- Chủ dự án yêu cầu kiểm tra khả năng kết hợp và gộp `D:\Kho Video AI` vào dự án này. Đánh giá: hợp mục tiêu ("quay thật, AI làm biên tập/hậu kỳ"); stack khác (Python + FFmpeg) nên đặt thành mô-đun độc lập `dung-video/`, không trộn với Node/Remotion.
+- `git subtree add --prefix=dung-video` giữ nguyên lịch sử 50+ commit; dời (không chép) video, mô hình, `.venv` (~9 GB, cùng ổ D). Sửa MediaPipe không mở được đường dẫn có dấu ("tạo") → nạp mô hình bằng bộ đệm; CTranslate2, FFmpeg/libass, Pillow đã thử đạt với đường dẫn có dấu.
+- Kiểm tại chỗ mới: `kvai doctor` đạt; pytest + `golden check` (xem `dung-video/docs/NHAT_KY.md`). Kiểm của dự án mẹ không bị ảnh hưởng (e2e chỉ chép `assets/`, `campaigns/`).

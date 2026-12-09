@@ -5,7 +5,7 @@ description: "Dựng/làm sạch video người nói trước máy theo phong c�
 
 # Dựng video theo DNA phong cách
 
-Mọi lệnh chạy tại `D:\Kho Video AI`: `.venv\Scripts\python -m kvai <lệnh>`. Máy chỉ chạy CPU (không CUDA).
+Mọi lệnh chạy tại `D:\AI\tạo video AI\dung-video` (mô-đun trong dự án tạo video AI): `.venv\Scripts\python -m kvai <lệnh>`. Máy chỉ chạy CPU (không CUDA).
 **Phạm vi: chỉ làm sạch.** Giữ nguyên nội dung và thứ tự lời nói; không rút gọn ý, không sắp lại, không thêm lời.
 Claude chỉ làm khâu **quyết định** (viết `edit_plan.json`); đo, cắt, dựng, kiểm do mã làm.
 

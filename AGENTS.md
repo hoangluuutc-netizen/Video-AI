@@ -13,7 +13,12 @@ Xem hướng dẫn chuẩn tại [GEMINI.md](GEMINI.md) và kiến trúc hệ th
 Mọi thay đổi đều phải giữ nguyên dữ liệu sản phẩm gốc, vượt qua kiểm tra `node scripts/validate-assets.mjs` và cập nhật `docs/NHAT_KY.md`.
 
 
-## Quy trình điều phối chung
+## Mô-đun `dung-video/` — dựng video người nói theo DNA phong cách (gộp 09/12/2026)
+- Skill `auto-style-video-editor`: làm sạch video người nói trước máy (cắt lặng, câu vấp/lặp, zoom che vết cắt), phụ đề tiếng Việt, màu/âm thanh, chèn cảnh quay sản phẩm — theo "DNA phong cách" học một lần từ video mẫu (`toi-gian`, `dien-anh`, `thuong-mai`). Đúng định hướng "quay thật, AI làm biên tập/hậu kỳ".
+- Stack riêng: Python 3.12 (`dung-video/.venv`, gói `kvai`) + FFmpeg; chạy CPU. Không dùng Node/Remotion.
+- Làm việc trong `dung-video/` thì đọc `dung-video/CLAUDE.md` + `dung-video/HANDOVER.md`; luật riêng ở đó thắng trong thư mục ấy. Kiểm tra: `cd dung-video` → `.venv\Scripts\python -m pytest -q -m "not slow"`.
+- Video/mô hình lớn (`mau/`, `bench/`, `dau-vao/`, `thanh-pham/`, `assets/models/`, `tools/`, `.venv/`) không vào git (`dung-video/.gitignore`).
+
 
 - Quy trình chung cho mọi dự án (phân cấp S/M/L, điểm dừng, nhãn trạng thái, báo cáo): đọc thêm `D:\AI\CLAUDE.md`. Khi mâu thuẫn, luật riêng của dự án này thắng.
 - Đọc tệp này, HANDOVER.md và task được giao trước khi làm.

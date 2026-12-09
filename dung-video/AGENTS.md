@@ -6,6 +6,7 @@
 3. Thiết kế `docs/superpowers/specs/…-design.md` chỉ đọc khi cần làm rõ một điểm.
 
 ## Môi trường
+- Thư mục làm việc: `D:\AI\tạo video AI\dung-video` (mô-đun trong repo `tạo video AI`). Chỉ sửa trong thư mục này; không đụng phần Node/Remotion của dự án mẹ.
 - Python: `.venv\Scripts\python` (đã cài sẵn mọi gói). FFmpeg trên PATH.
 - **Sandbox không có mạng:** không `pip install`, không tải mô hình/font/công cụ. Thiếu gói hoặc tệp → dừng, ghi rõ vào `HANDOVER.md`.
 

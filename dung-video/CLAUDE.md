@@ -1,4 +1,6 @@
-# CLAUDE.md — Kho Video AI
+# CLAUDE.md — dung-video (Kho Video AI)
+
+> Mô-đun của dự án **tạo video AI** (`D:\AI\tạo video AI`). Gộp 09/12/2026 từ `D:\Kho Video AI`, giữ nguyên lịch sử git (subtree). **Mọi lệnh chạy trong thư mục `dung-video\`.** Luật dự án mẹ (`../AGENTS.md`) áp dụng chung; trong thư mục này luật riêng dưới đây thắng.
 
 ## Thẻ dự án
 - Mục tiêu: skill `auto-style-video-editor` — học "DNA phong cách" từ 5–10 video mẫu một lần, rồi tự làm sạch & dựng video người nói trước máy (9:16) theo DNA đó, không cần xem lại video mẫu.
@@ -13,4 +15,4 @@
 - Quy trình chung (phân cấp S/M/L, điểm dừng, nhãn trạng thái, báo cáo): `D:\AI\CLAUDE.md`; chọn thợ: `D:\AI\_DIEU_PHOI\ROUTING.md`. Khi mâu thuẫn, luật riêng của dự án này thắng.
 - Thợ (Codex/Antigravity) đọc `AGENTS.md`, `HANDOVER.md` và TASK được giao trước khi làm.
 - Chỉ một agent ghi vào repo tại một thời điểm; mỗi việc một nhánh `task/<mã>`; chỉ Claude tạo nhánh và gộp.
-- Commit theo mốc (M0–M3) sau khi test đạt 100%, kèm ghi `docs/NHAT_KY.md`. Dự án chưa có remote: không push.
+- Commit theo mốc (M0–M3) sau khi test đạt 100%, kèm ghi `docs/NHAT_KY.md`. Repo chung có remote GitHub (`origin`): **không push khi chủ dự án chưa duyệt**.

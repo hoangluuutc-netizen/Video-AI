@@ -1,5 +1,7 @@
 # Hiện trạng — Kho Video AI
 
+> **Vị trí mới (09/12/2026):** `D:\AI\tạo video AI\dung-video` — mô-đun của dự án tạo video AI (repo chung, có remote GitHub; không push khi chưa duyệt). `D:\Kho Video AI` chỉ còn bản cũ, không dùng.
+
 - **Giai đoạn:** sau mốc M3 — M4 (dựng thật cả 3 phong cách): M4A–M4C xong (09/12/2026); kế tiếp KVAI-M4E (trình bày chữ trong cảnh phụ, mặt `dien-anh` sáng hơn).
 - **Đã chốt:** thiết kế gốc `docs/superpowers/specs/2026-12-01-auto-style-video-editor-design.md` + hướng 3 `docs/superpowers/specs/2026-12-02-huong-3-ket-hop-design.md`; kế hoạch Task 1–21 + 22–29 đã thi công xong.
 - **Phong cách đã duyệt (v1):** `toi-gian` (A), `dien-anh` (B), `thuong-mai` (C) — `dna/<phong-cach>/current.txt`.

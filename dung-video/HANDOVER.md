@@ -1,5 +1,7 @@
 # HANDOVER — Kho Video AI
 
+> **Vị trí mới (09/12/2026):** `D:\AI\tạo video AI\dung-video` — mô-đun của dự án tạo video AI (repo chung, có remote GitHub; không push khi chưa duyệt). `D:\Kho Video AI` chỉ còn bản cũ, không dùng.
+
 - **Ngày:** 2026-12-09
 - **Agent:** Claude (không có thợ đang ghi)
 - **Mã task:** KVAI-M4C đã nghiệm thu (sửa nhịp `toi-gian`, ảnh soát, màu `dien-anh`; golden 3 phong cách lưu lại). Việc kế: KVAI-M4E (`D:/AI/_DIEU_PHOI/TASK_KVAI-M4E.md`, chưa giao) — sàn sáng mặt `dien-anh` 100, phụ đề/nhãn không đè sản phẩm trong cảnh phụ.
