@@ -10,8 +10,11 @@ def track(src, cfg) -> list[FaceSample]:
     import mediapipe as mp
     from mediapipe.tasks.python import BaseOptions, vision
     model = cfg.faces.get("model", "")
+    path = __import__("pathlib").Path(model)
+    path = path if path.is_absolute() else cfg.root / path
+    # MediaPipe không mở được đường dẫn có dấu tiếng Việt trên Windows → nạp mô hình bằng bộ đệm.
     detector = vision.FaceDetector.create_from_options(vision.FaceDetectorOptions(
-        base_options=BaseOptions(model_asset_path=str(cfg.root / model) if not __import__("pathlib").Path(model).is_absolute() else model),
+        base_options=BaseOptions(model_asset_buffer=path.read_bytes()),
         running_mode=vision.RunningMode.IMAGE))
     samples = []
     try:
