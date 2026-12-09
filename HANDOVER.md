@@ -1,9 +1,9 @@
 # HANDOVER — Kho Video AI
 
-- **Ngày:** 2026-12-03
-- **Agent:** Codex (KVAI-M4C, nhánh `task/KVAI-M4C`)
-- **Mã task:** KVAI-M4C (`D:/AI/_DIEU_PHOI/TASK_KVAI-M4C.md`) — sửa nhịp `toi-gian` (cú máy 26,5 s), ảnh soát lặp khung, màu `dien-anh` quá sáng; dựng lại + golden. M4A đã gộp (`5ad6ef6`).
-- **Nhánh:** `task/KVAI-M4C` (từ `main`)
+- **Ngày:** 2026-12-09
+- **Agent:** Claude (không có thợ đang ghi)
+- **Mã task:** KVAI-M4C đã nghiệm thu (sửa nhịp `toi-gian`, ảnh soát, màu `dien-anh`; golden 3 phong cách lưu lại). Việc kế: KVAI-M4E (`D:/AI/_DIEU_PHOI/TASK_KVAI-M4E.md`, chưa giao) — sàn sáng mặt `dien-anh` 100, phụ đề/nhãn không đè sản phẩm trong cảnh phụ.
+- **Nhánh:** `main`
 - **Trạng thái:** Hướng 3 (làm sạch video nói + chất hình TVC + cảnh phụ) đã thi công xong Task 1–29. 3 phong cách v1 đã duyệt; kho cảnh `vi-nu-den`; video thật `thanh-pham/video-mau/` đạt 8/8 kiểm, điểm khớp 92,9%, đã lưu mẫu chuẩn `dna/thuong-mai/v1/golden/`.
 - **Sổ tay:** Claude dùng `.claude/skills/auto-style-video-editor/SKILL.md`; chủ dự án dùng `docs/HUONG_DAN.md`. Sau mỗi lần sửa mã: `pytest -q -m "not slow"` + `python -m kvai golden check --style thuong-mai`.
 
@@ -34,6 +34,10 @@
 - **Chốt M3 (Claude):** `SKILL.md` hoàn chỉnh; khối DNA liệt kê mọi phong cách đã duyệt (`skillblock.update_all`) + test; dựng lại video thật 8/8 kiểm đạt, điểm khớp 92,9%; lưu golden `thuong-mai`. Sửa nhận dạng sót lời cuối (lấp lỗ giữa hai từ có tiếng nói + loại đoạn bịa; khóa đệm có `asr.VERSION`). `pytest` **180 passed**.
 
 - **M3B** (Codex, golden lưu/dùng lại bản chép lời): đạt, không sửa. Claude chạy phần thật (sandbox Codex không ghi đè được tệp trong `thanh-pham/`): video 8/8, `golden check` 2/2 lần đạt. `pytest` **181 passed**. **Chốt mốc M3.**
+
+- **M4A** (dựng `toi-gian` + `dien-anh`, golden mỗi phong cách): đạt (`5ad6ef6`). **M4B** (soát chỉ đọc): phát hiện cú máy `toi-gian` 26,5 s, ảnh soát lặp khung, `dien-anh` quá sáng.
+- **M4C** (Codex, Claude nghiệm thu 09/12): `cuts._boundaries` dùng khoảng từ khi ranh giới câu quá xa; điểm cắt chỉ ở khung nằm giữa hai từ; `qc_sheet` 12 mốc trải đều; màu nới `color_brightness`/`color_contrast` + sàn `color_yavg_floor` 95 / `color_face_floor` 90 (đo trong hộp mặt). Điểm khớp: `toi-gian` 92,9%, `dien-anh` 92,9%, `thuong-mai` **100%** (đổi khung 0,35 → 0,67 vào dải). Claude lưu lại golden `thuong-mai` (chỉ số nhịp đổi có chủ đích). `pytest` **186 passed**. Còn: `pause` `toi-gian` = 0 (nguồn không có khoảng lặng giữa câu — chấp nhận). **M4D** (Antigravity soát ảnh): mặt `dien-anh` hơi tối; phụ đề/nhãn đè ví trong cảnh phụ → KVAI-M4E.
+- **Lưu ý quyền:** tệp do Codex tạo trong `dna/*/v1/golden/work/` Claude không xóa được (ACL sandbox) → `golden check` lỗi `PermissionError`. Cách xử lý: dời thư mục `work` sang `.pytest_tmp/khoa-codex/` rồi chạy lại (quản trị viên xóa sau).
 
 ## Quyết định mới (02/12/2026)
 - Chủ dự án chốt 3 phong cách: `mau/toi-gian/` (A: 01 Dior xưởng, 03 Chanel ELLE, 04 LV, 11 Jennie), `mau/dien-anh/` (B: 05 Chanel N°5, 06 Dior J'adore), `mau/thuong-mai/` (C: 07 Coca-Cola, 08 Sunhouse, 09 Top10 gia dụng, 10 Enchanteur); `mau/_khong-dung/` (02 hướng dẫn quay unboxing).
@@ -191,3 +195,35 @@
   - `git diff --check` → sạch trước khi cập nhật bàn giao. `git status --short --branch` sau khi tạo golden: nhánh `task/KVAI-M4A`, chỉ có hai thư mục golden mới; `HANDOVER.md` là tệp đã theo dõi và được cập nhật trong mục này. Không chạy pytest vì không sửa mã.
 - **Rủi ro/giới hạn:** Golden check cho cả hai phong cách đạt, nhưng điểm khớp tổng thể là 84,6% và các chỉ số lệch đã liệt kê ở bảng; QC vẫn đạt toàn bộ kiểm bắt buộc. Mỗi báo cáo có một cảnh báo đổi chữ thành số tại C2, cần người duyệt nghe lại. Theo yêu cầu task, không xem `qc_sheet.png` hay video.
 - **Đề xuất sửa kế hoạch:** Không có.
+
+### Bàn giao của thợ — KVAI-M4C
+
+- **Trạng thái:** Đã triển khai và dựng lại `toi-gian`, `dien-anh` trên nhánh `task/KVAI-M4C`; không commit/push/đổi nhánh. Hai phong cách đạt QC bắt buộc 8/8 và golden check mã 0. Golden `thuong-mai` không được lưu lại; check cuối QC đạt nhưng ba chỉ số khác mẫu đã duyệt để Claude quyết định.
+- **Nguyên nhân gốc:**
+  - `cuts._boundaries()` trả về ngay khi có ranh giới câu, không xét khoảng từ. Với `toi-gian`, ranh giới tại khoảng 30,14 s và 60,00 s làm `split_long()` chọn cú máy 29,74 s; QC ghi `shot_len_than=26,5 s`. Nay ưu tiên ranh giới câu gần, nhưng dùng khoảng từ an toàn khi ranh giới câu quá xa. Chọn section theo thời gian đầu ra để áp dụng nhịp mở/thân/kết đúng vị trí.
+  - `_qc()` lấy mốc ảnh bằng phép lặp modulo trên mối cắt. Ít mối cắt làm 12 ô lặp khung; nhiều mối cắt khiến 12 mốc đầu chỉ phủ nửa video. Nay lấy 12 mốc trải đều toàn video và lấy đều mối cắt khi có hơn 12.
+  - Màu `dien-anh` bị kẹp `color_brightness` ở −0,08 trong khi Y nguồn là 140,0 và DNA nhắm 64,3, khiến đầu ra cũ đạt Y=116,855. Đã nới dải sáng/tương phản và thêm sàn Y toàn khung 95 cùng sàn luma mặt 90; luma mặt đo trong hộp từ `faces.json`.
+  - Cắt cú máy ở điểm giữa từ hoặc từ nhấn có thể nằm giữa khung. FFmpeg làm tròn khung riêng từng đoạn, gây lệch thời lượng hoặc cắt từ. Nay điểm cắt chỉ chọn khung nằm giữa hai từ; điểm nhấn không có khung an toàn thì bỏ qua.
+- **Kết quả trước/sau:**
+
+  | Phong cách | Điểm khớp | `shot_len_than` | `pause` | `color_yavg` | Chỉ số khác |
+  |---|---:|---:|---:|---:|---|
+  | `toi-gian` | 84,6% → 92,9% | 26,500 → 3,350 s | 0,000 → 0,000 s | 125,009 → 124,393 | Đoạn mở 2,100 s; 20 đoạn; duration 70,900 s |
+  | `dien-anh` | 84,6% → 92,9% | 3,060 → 3,100 s | 0,137 → 0,137 s | 116,855 → 99,656 | `cut_framing_change_ratio` 0,429 → 0,722; duration 71,833 s |
+
+  Luma mặt `dien-anh` đo trên 12 khung có mặt được nhận diện: đầu vào **123,66**, đầu ra **91,88** (trung vị); đạt sàn cấu hình 90. `color_yavg` nằm ngoài dải DNA cũ có chủ đích để đạt mục tiêu ~90–100 và giữ mặt đủ sáng.
+- **Còn dở / giới hạn:** `pause` của `toi-gian` vẫn 0,000. Khoảng giữa câu sau dựng là **[0,000; 0,000; 0,273] s**, trung vị bằng 0; transcript có hai ranh giới câu liền nhau và không có khoảng lặng nguồn để giữ. Muốn đạt `pause>0` cần quyết định thêm khoảng lặng đầu ra hoặc đổi phép chấm; cả hai vượt phạm vi tệp được phép (không sửa `kvai/models.py`, `kvai/qc/score.py` hay render audio). Không làm giả số đo.
+- **Golden:** `golden save` và `golden check` của `toi-gian` và `dien-anh` đều mã 0, “Mẫu chuẩn đạt”. `golden check --style thuong-mai` dựng QC 8/8 nhưng so khớp golden báo ba chỉ số lệch: `shot_len_mo_dau` 1,29 → 2,10 s (Δ0,81); `shot_len_than` 1,64 → 2,26 s (Δ0,62); `cut_framing_change_ratio` 0,35 → 0,666667 (Δ0,316667). Đây là thay đổi có chủ đích do chia cú máy/đổi khung an toàn; **không lưu lại golden `thuong-mai`** để Claude quyết định.
+- **Ảnh soát:** Đã chạy `kvai qc` tạo lại sheet và xem ảnh. Mỗi sheet có 12 mốc khác nhau phủ toàn video (`toi-gian` 1,81–67,23 s; `dien-anh` 1,81–68,78 s), với mối cắt lấy mẫu đều. Mặt trong sheet `dien-anh` vẫn rõ.
+- **Tệp mã/cấu hình/test đã sửa:** `kvai/timeline/cuts.py`, `kvai/timeline/build.py`, `kvai/timeline/color.py`, `kvai/pipeline.py`, `kvai.toml`, `tests/test_timeline_build.py`, `tests/test_pipeline.py`.
+- **Đầu ra được phép đã cập nhật:** video, `work/timeline.json`, `work/score.json`, `work/qc_report.md`, `work/qc_sheet.png` của hai video; golden riêng của `toi-gian` và `dien-anh`. Không cập nhật golden `thuong-mai`.
+- **Lệnh và kết quả:**
+  - TDD: test cú máy dài, mốc sheet và căn khung ban đầu FAIL; sau sửa các test đạt. `.venv\Scripts\python -m pytest -q -m "not slow"` → **186 passed in 504.72s**.
+  - `.venv\Scripts\python -m kvai run "dau-vao/video-mau-toi-gian.mp4" --style toi-gian --san-pham vi-nu-den --continue` → QC **8/8**, duration 70,900 s khớp timeline, từ nguyên vẹn.
+  - `.venv\Scripts\python -m kvai run "dau-vao/video-mau-dien-anh.mp4" --style dien-anh --san-pham vi-nu-den --continue` → QC **8/8**, duration 71,833 s khớp timeline, từ nguyên vẹn.
+  - `golden save video-mau-toi-gian --style toi-gian`; `golden check --style toi-gian` → **mã 0**.
+  - `golden save video-mau-dien-anh --style dien-anh`; `golden check --style dien-anh` → **mã 0**.
+  - `golden check --style thuong-mai` → QC **8/8**, so khớp golden báo ba chỉ số lệch ở trên; không lưu lại.
+  - `kvai qc video-mau-toi-gian --style toi-gian` và `kvai qc video-mau-dien-anh --style dien-anh` → tạo sheet; xác nhận 12 mốc không lặp.
+  - `git diff --check` → sạch. `git status --short --branch` → nhánh `task/KVAI-M4C`, thay đổi chỉ trong mã/test/cấu hình và golden được phép. Không commit/push.
+- **Đề xuất sửa kế hoạch:** Claude xem xét ba chênh lệch golden `thuong-mai`. Nên làm rõ cách xử lý yêu cầu `pause>0` khi âm thanh nguồn không có khoảng nghỉ và truyền FPS vào `split_long()` để chọn điểm cắt nguyên khung trong khoảng giữa hai từ.

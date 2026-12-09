@@ -44,8 +44,11 @@ fixed_text_s = 3.0
 max_upscale = 1.35
 min_shot_floor_s = 0.6
 caption_face_margin_px = 24
-color_brightness = [-0.08, 0.08]
-color_contrast = [0.85, 1.15]
+# Mở rộng chỉnh sáng/tương phản cho DNA tối; giữ Y toàn khung ≥95 và vùng mặt ≥90 luma.
+color_brightness = [-0.20, 0.08]
+color_contrast = [0.75, 1.15]
+color_yavg_floor = 95.0
+color_face_floor = 90.0
 color_saturation = [0.85, 1.25]
 color_balance = [-0.08, 0.08]
 score_tolerance_frac = 0.15

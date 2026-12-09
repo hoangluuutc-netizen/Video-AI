@@ -3,6 +3,9 @@ from __future__ import annotations
 import statistics
 from pathlib import Path
 
+import numpy as np
+
+from kvai import media
 from kvai.broll import catalog as broll_catalog
 from kvai.models import FaceSample, Rect, Timeline
 from kvai.timeline import audio, broll, captions, cuts, framing, color
@@ -38,6 +41,28 @@ def _face_in_output(face, crop: Rect, src_w: int, src_h: int) -> Rect | None:
                 h=max(1, round(h * src_h * 1920 / crop.h)))
 
 
+def _face_luma(prep) -> float | None:
+    """Measure representative source luma inside detected face boxes."""
+    samples = [sample for sample in prep.faces if sample.box is not None]
+    if not samples:
+        return None
+    count = min(12, len(samples))
+    selected = [samples[round(i * (len(samples) - 1) / max(1, count - 1))] for i in range(count)]
+    frames = media.frames_at(prep.source, [sample.t for sample in selected], 360)
+    values = []
+    for sample, frame in zip(selected, frames):
+        x, y, w, h = sample.box
+        left = max(0, min(frame.shape[1] - 1, round(x * frame.shape[1])))
+        top = max(0, min(frame.shape[0] - 1, round(y * frame.shape[0])))
+        right = max(left + 1, min(frame.shape[1], round((x + w) * frame.shape[1])))
+        bottom = max(top + 1, min(frame.shape[0], round((y + h) * frame.shape[0])))
+        roi = frame[top:bottom, left:right]
+        if roi.size:
+            bgr = roi.astype(np.float32)
+            values.append(float(np.mean(0.114 * bgr[:, :, 0] + 0.587 * bgr[:, :, 1] + 0.299 * bgr[:, :, 2])))
+    return float(statistics.median(values)) if values else None
+
+
 def build_timeline(prep, resolved, dna, cfg, catalog=None) -> Timeline:
     params = cfg.params
     nhip = cfg.nhip_noi or {}
@@ -48,7 +73,7 @@ def build_timeline(prep, resolved, dna, cfg, catalog=None) -> Timeline:
                             float(params.get("pad_before_s", .06)), float(params.get("pad_after_s", .08)))
     spans = cuts.quantize(spans, fps)
     spans = [item[0] for item in cuts.split_long(spans, prep.words, prep.sentences, dna,
-                                                  sum(end-start for start, end in spans))]
+                                                  sum(end-start for start, end in spans), fps=fps)]
     spans = cuts.enforce_min(spans, float(params.get("min_shot_floor_s", .6)))
     raw_segments = []
     last_face = None
@@ -69,10 +94,22 @@ def build_timeline(prep, resolved, dna, cfg, catalog=None) -> Timeline:
         segment_faces.append(face)
     push_flags = framing.choose_push_in(segments, dna.push_in_ratio)
     emphasized = {word.id: word.start for word in prep.words if word.id in resolved.emphasis}
-    split_segments = framing.emphasis_split(segments, list(emphasized.values()),
+    safe_emphasis = []
+    for timestamp in emphasized.values():
+        pair = cuts._boundary_words(timestamp, prep.words)
+        point = (cuts._frame_safe_point(pair[0].end, pair[1].start, timestamp, fps)
+                 if pair is not None else None)
+        if point is not None:
+            safe_emphasis.append(point)
+    split_segments = framing.emphasis_split(segments, safe_emphasis,
                                             float(params.get("min_shot_floor_s", .6)))
+    # Every rendered segment gets an integral frame count; align new word cuts
+    # so independent FFmpeg rounding cannot accumulate duration drift.
+    segments = [segment.model_copy(update={
+        "src_start": round(segment.src_start * fps) / fps,
+        "src_end": round(segment.src_end * fps) / fps,
+    }) for segment in split_segments]
     # Reframe split pieces with the same source crop; mark emphasis halves for a bounded push-in.
-    segments = split_segments
     for i, segment in enumerate(segments):
         should_push = (i < len(push_flags) and push_flags[i]) or any(
             segment.src_start == t for t in emphasized.values())
@@ -104,7 +141,8 @@ def build_timeline(prep, resolved, dna, cfg, catalog=None) -> Timeline:
         source = str(prep.source.resolve().relative_to(cfg.root.resolve()))
     except ValueError:
         source = str(prep.source.resolve())
+    face_yavg = _face_luma(prep) if params.get("color_face_floor") is not None else None
     return Timeline(fps=fps, source=source, segments=segments, captions=caption_events, title=title,
-                    color=color.params(prep.raw_color, dna.color, params), lut_file=dna.lut_file,
+                    color=color.params(prep.raw_color, dna.color, params, face_yavg=face_yavg), lut_file=dna.lut_file,
                     audio=audio_plan, caption_style=dna.caption, broll=[item[0] for item in overlays],
                     labels=labels, text_style=text_style)

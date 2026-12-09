@@ -107,6 +107,35 @@ def _caption_heights(out: Path, tl: Timeline, duration: float) -> list[float]:
     return heights
 
 
+def _qc_sheet_times(duration: float, cuts_out: list[float], fps: int, count: int = 12) -> list[float]:
+    if duration <= 0 or count <= 0:
+        return []
+    last = max(0.0, duration - 1 / max(1, fps))
+    times = [last * (index + 0.5) / count for index in range(count)]
+    protected: list[float] = []
+    anchors = sorted(cuts_out)
+    if len(anchors) > count:
+        if count == 1:
+            anchors = [anchors[len(anchors) // 2]]
+        else:
+            anchors = [anchors[round(index * (len(anchors) - 1) / (count - 1))]
+                       for index in range(count)]
+    for cut in anchors:
+        point = min(last, max(0.0, float(cut)))
+        if any(abs(point - old) <= 1 / max(1, fps) for old in protected):
+            continue
+        if len(protected) >= count:
+            break
+        replace = min((index for index, value in enumerate(times)
+                       if not any(abs(value - old) <= 1e-9 for old in protected)),
+                      key=lambda index: abs(times[index] - point), default=None)
+        if replace is None:
+            break
+        times[replace] = point
+        protected.append(point)
+    return sorted(times)
+
+
 def _isolated_config(cfg: Config, style: str, work_root: Path,
                      san_pham: str | None = None) -> Config:
     root = Path(work_root)
@@ -193,9 +222,7 @@ def _qc(out: Path, tl: Timeline, prep, resolved: ResolvedPlan, dna, cfg: Config,
     for segment in tl.segments[:-1]:
         cursor += segment.src_end - segment.src_start
         cuts_out.append(max(0.0, cursor - 1 / max(1, tl.fps)))
-    base_times = cuts_out or [duration / 2]
-    times = [min(max(0.0, base_times[i % len(base_times)]), max(0.0, duration - 1 / max(1, tl.fps)))
-             for i in range(12)]
+    times = _qc_sheet_times(duration, cuts_out, tl.fps)
     frames = media.frames_at(out, times, 480)
     sheet = contact_sheet(frames, [f"{t:.2f}s" for t in times], cols=4, thumb=(270, 480))
     sheet_path = prep.work / "qc_sheet.png"

@@ -65,38 +65,84 @@ def _section(t: float, duration_out: float) -> str:
     return "than"
 
 
-def _boundaries(start: float, end: float, words: list[Word], sentences: list[Sentence]) -> list[tuple[float, bool]]:
+def _frame_safe_point(left: float, right: float, desired: float, fps: int) -> float | None:
+    low = math.ceil(left * fps - 1e-9)
+    high = math.floor(right * fps + 1e-9)
+    if low > high:
+        return None
+    frame = min(high, max(low, round(desired * fps)))
+    return frame / fps
+
+
+def _boundary_words(t: float, words: list[Word]):
+    left = [word for word in words if word.end <= t + 1e-9]
+    right = [word for word in words if word.start >= t - 1e-9]
+    if not left or not right:
+        return None
+    before = max(left, key=lambda word: (word.end, word.id))
+    after = min(right, key=lambda word: (word.start, word.id))
+    return (before, after) if before.end <= after.start else None
+
+
+def _boundaries(start: float, end: float, words: list[Word], sentences: list[Sentence],
+                fps: int | None = None) -> list[tuple[float, bool]]:
     sentence_starts = sorted({s.start for s in sentences if start + 1e-6 < s.start < end - 1e-6})
-    if sentence_starts:
-        return [(point, True) for point in sentence_starts]
-    ordered = sorted((w for w in words if start < w.start < end), key=lambda w: w.start)
+    ordered = sorted((w for w in words if start < w.start < end), key=lambda w: (w.start, w.id))
     candidates: list[tuple[float, float]] = []
     for left, right in zip(ordered, ordered[1:]):
-        candidates.append(((left.end + right.start) / 2, max(0.0, right.start - left.end)))
-    return [(point, False) for point, _ in sorted(candidates, key=lambda item: (-item[1], item[0]))]
+        desired = (left.end + right.start) / 2
+        point = (_frame_safe_point(left.end, right.start, desired, fps) if fps else desired)
+        if point is not None:
+            candidates.append((point, max(0.0, right.start - left.end)))
+    if fps:
+        safe_sentences = []
+        for sentence_start in sentence_starts:
+            pair = _boundary_words(sentence_start, words)
+            if pair is None:
+                continue
+            point = _frame_safe_point(pair[0].end, pair[1].start, sentence_start, fps)
+            if point is not None:
+                safe_sentences.append(point)
+        sentence_starts = safe_sentences
+    # Sentence boundaries are preferred when they are near the target, but a
+    # sparse sentence list must not force a shot to run for an entire sentence.
+    return ([(point, True) for point in sentence_starts] +
+            [(point, False) for point, _ in sorted(candidates, key=lambda item: (-item[1], item[0]))])
 
 
 def split_long(spans: list[Span], words: list[Word], sentences: list[Sentence],
-               dna: StyleDNA, duration_out: float) -> list[tuple[Span, bool]]:
+               dna: StyleDNA, duration_out: float, fps: int | None = None) -> list[tuple[Span, bool]]:
     result: list[tuple[Span, bool]] = []
+    output_offset = 0.0
     for span_start, span_end in spans:
         cursor = span_start
         first = True
-        while span_end - cursor > dna.shot_len[_section((cursor + span_end) / 2, duration_out)].p75:
-            section = _section((cursor + span_end) / 2, duration_out)
+        while True:
+            output_cursor = output_offset + cursor - span_start
+            section = _section(output_cursor, duration_out)
+            if span_end - cursor <= dna.shot_len[section].p75:
+                break
             target = dna.shot_len[section].median
-            candidates = [point for point, _ in _boundaries(cursor, span_end, words, sentences)
-                         if point > cursor + 1e-6 and point < span_end - 1e-6]
+            boundaries = [(point, is_sentence) for point, is_sentence in
+                          _boundaries(cursor, span_end, words, sentences, fps)
+                          if point > cursor + 1e-6 and point < span_end - 1e-6]
+            candidates = [point for point, _ in boundaries]
             if not candidates:
                 break
-            viable = [point for point in candidates if point - cursor <= target * 1.5]
-            point = min(viable or candidates, key=lambda p: (abs((p - cursor) - target), p))
+            viable = [(point, is_sentence) for point, is_sentence in boundaries
+                      if point - cursor <= target * 1.5]
+            preferred = [point for point, is_sentence in boundaries
+                         if is_sentence and point - cursor <= max(
+                             dna.shot_len[section].p75, dna.shot_len["than"].p75)]
+            options = preferred or [point for point, _ in viable]
+            point = min(options or candidates, key=lambda p: (abs((p - cursor) - target), p))
             # Sentence boundaries are explicitly marked as content-safe reframing points.
             sentence_boundary = any(abs(point - sentence.start) <= 1e-6 for sentence in sentences)
             result.append(((cursor, point), False if first else sentence_boundary))
             cursor = point
             first = False
         result.append(((cursor, span_end), False if first else True))
+        output_offset += span_end - span_start
     return result
 
 
