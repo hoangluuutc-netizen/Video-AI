@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "style": "thuong-mai",
+  "bo": [],
+  "sua_chu": [
+    {"cau": 1, "tu": "tết noel", "thanh": "Tết Noel"},
+    {"cau": 2, "tu": "một trăm phần trăm", "thanh": "100%"},
+    {"cau": 2, "tu": "vịnh bắc bộ", "thanh": "vịnh Bắc Bộ"},
+    {"cau": 2, "tu": "bảo và", "thanh": "bảo là"},
+    {"cau": 3, "tu": "giá hàng", "thanh": "giỏ hàng"}
+  ],
+  "tu_khoa": [
+    {"cau": 1, "tu": "siêu phẩm"},
+    {"cau": 1, "tu": "lễ tình nhân"},
+    {"cau": 1, "tu": "độc bản"},
+    {"cau": 2, "tu": "thời trang"},
+    {"cau": 2, "tu": "da bò"},
+    {"cau": 2, "tu": "một trăm phần trăm"},
+    {"cau": 2, "tu": "tinh tế"},
+    {"cau": 2, "tu": "siêu phẩm"},
+    {"cau": 3, "tu": "giá hàng"}
+  ],
+  "nhan": [
+    {"cau": 1, "tu": "siêu phẩm"},
+    {"cau": 1, "tu": "một chiếc ví"},
+    {"cau": 2, "tu": "thời trang"},
+    {"cau": 2, "tu": "siêu phẩm"},
+    {"cau": 3, "tu": "bấm vào"}
+  ],
+  "tieu_de": null,
+  "nhac": null,
+  "canh_phu": [
+    {"cau": 1, "tu": "làm quà cho ngày lễ tình nhân", "canh": "vi-da-hoa-hong-va-hop-qua-anh", "nhan": "quà ngày lễ tình nhân"},
+    {"cau": 1, "tu": "độc bản duy nhất", "canh": "vi-nu-den-01", "nhan": "độc bản duy nhất"},
+    {"cau": 1, "tu": "mẫu ví đơn giản", "canh": "vi-da-nu-1-anh", "nhan": null},
+    {"cau": 2, "tu": "da thật da bò", "canh": "vi-nu-den-06", "nhan": "da thật da bò"},
+    {"cau": 2, "tu": "tinh tế", "canh": "vi-nu-den-07", "nhan": "đường may tinh tế"},
+    {"cau": 2, "tu": "mẫu ví này", "canh": "vi-nu-den-03", "nhan": null},
+    {"cau": 2, "tu": "tay khách hàng", "canh": "vi-nu-den-04", "nhan": null},
+    {"cau": 3, "tu": "thích đồ da", "canh": "vi-nu-den-05", "nhan": null}
+  ]
+}

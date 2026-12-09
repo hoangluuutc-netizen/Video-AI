@@ -1,0 +1,91 @@
+[asr]
+# Chủ dự án chọn PhoWhisper (02/12/2026): WER 2,2% trên giọng chủ dự án (turbo 4,8%, EraX hỏng).
+model = "assets/models/asr/phowhisper-large-ct2"
+compute_type = "int8"
+# 4 luồng (8 luồng đo chậm hơn trên CPU lai P/E). Ghim nhân (cpu_affinity, mặt nạ hex) đo A/B KHÔNG nhanh hơn
+# (không ghim 58–77 s, ghim 86–97 s cho 73 s âm thanh) → để rỗng = không ghim.
+cpu_threads = 4
+cpu_affinity = ""
+
+[denoise]
+engine = "deepfilter"
+deepfilter_exe = "tools/deep-filter.exe"
+arnndn_model = "assets/models/rnnoise/std.rnnn"
+atten_lim_db = 40
+
+[faces]
+model = "assets/models/blaze_face_short_range.tflite"
+
+[render]
+encoder = "auto"
+max_fps = 30
+sfx = false
+sfx_gain_db = -10
+
+[params]
+sentence_gap_s = 0.6
+near_dup_window = 3
+near_dup_ratio = 0.6
+prefix_min_tokens = 2
+prefix_frac = 0.5
+filler_words = ["ờ", "ơ", "ừm", "ờm", "ừ", "hmm", "ầy"]
+filler_isolation_s = 0.15
+low_prob = 0.45
+pad_before_s = 0.06
+pad_after_s = 0.08
+fade_ms = 12
+scene_adaptive_threshold = 2.0
+face_jump_rel = 0.12
+merge_cut_s = 0.2
+push_in_rel = 0.08
+face_sample_fps = 5
+caption_sample_fps = 2
+fixed_text_s = 3.0
+max_upscale = 1.35
+min_shot_floor_s = 0.6
+caption_face_margin_px = 24
+# Mở rộng chỉnh sáng/tương phản cho DNA tối; giữ Y toàn khung ≥95 và vùng mặt ≥90 luma.
+color_brightness = [-0.20, 0.08]
+color_contrast = [0.75, 1.15]
+color_yavg_floor = 95.0
+color_face_floor = 90.0
+color_saturation = [0.85, 1.25]
+color_balance = [-0.08, 0.08]
+score_tolerance_frac = 0.15
+score_warn_below = 0.70
+music_floor_dbfs = -55
+graphic_text_s = 1.0
+graphic_text_max_s = 8.0
+graphic_text_max_h = 0.15
+letterbox_min_frac = 0.04
+text_box_far = [0.6, 1.2]
+text_box_std_max = 25
+text_box_contrast_min = 60
+broll_min_scene_s = 0.8
+broll_max_scene_s = 8.0
+broll_split_s = 6.0
+
+[nhip_noi]
+pause = [0.15, 0.25, 0.40]
+shot_len_mo_dau = [1.2, 1.8, 2.5]
+shot_len_than = [1.5, 3.0, 4.5]
+shot_len_ket = [1.5, 3.0, 4.5]
+framing_levels = [0.22, 0.26]
+eye_y = [0.31, 0.33, 0.35]
+cut_framing_change_ratio = [0.5, 0.6, 0.7]
+push_in_ratio = 0.2
+caption_y_center = [0.64, 0.66, 0.68]
+caption_height = [0.037, 0.04, 0.043]
+words_per_chunk = [3, 4, 5]
+caption_lines = 2
+caption_mode = "cum"
+caption_main_color = "#FFFFFF"
+caption_highlight_color = "#FFD400"
+caption_font_file = "assets/fonts/BeVietnamPro-ExtraBold.ttf"
+lufs = -14.0
+music_offset_db = -20.0
+broll_max_ratio = 0.4
+broll_min_gap_s = 3.0
+broll_start_after_s = 2.0
+broll_push_in = 0.05
+broll_default_len_s = 2.0

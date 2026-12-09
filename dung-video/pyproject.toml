@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kvai"
+version = "0.1.0"
+description = "Công cụ xử lý video nói trước máy"
+requires-python = ">=3.12"
+dependencies = [
+  "faster-whisper", "ctranslate2", "mediapipe", "opencv-contrib-python",
+  "scenedetect", "rapidocr", "onnxruntime", "numpy", "pillow", "pydantic>=2",
+  "fonttools", "scikit-learn", "jiwer", "pytest", "huggingface_hub", "av==16.1.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+# Thư mục tạm: conftest.py gốc tạo mới mỗi lần chạy, thuộc tài khoản đang chạy (Claude hoặc sandbox Codex).
+addopts = "-p no:cacheprovider"
+markers = ["slow: cần mô hình thật"]

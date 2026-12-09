@@ -1,0 +1,54 @@
+# Bí mật
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*credentials*
+*secret*
+
+# Môi trường & sinh tự động
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.pytest_tmp/
+*.egg-info/
+.cache/
+
+# Video, âm thanh, mô hình, công cụ tải về (lớn, không đưa vào git)
+mau/
+dau-vao/
+thanh-pham/
+assets/models/
+assets/music/
+tools/
+bench/
+**/golden/source*
+**/golden/work/
+**/draft/work/
+*.mp4
+*.mov
+*.wav
+*.mp3
+
+# Điều phối thợ
+.dieuphoi/
+
+# Hệ điều hành & trình soạn thảo
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
+
+# DNA: ảnh lưới & bảng font tạo lại được, nặng (~21 MB)
+dna/**/draft/sheets/
+dna/**/draft/fonts.png
+
+# Kho cảnh: ảnh/video sản phẩm của chủ dự án không vào git (chỉ danh-muc.json vào git)
+kho-canh/**/*.jpg
+kho-canh/**/*.jpeg
+kho-canh/**/*.png
+kho-canh/**/*.heic
+kho-canh/**/*.webp
+kho-canh/**/.work/
