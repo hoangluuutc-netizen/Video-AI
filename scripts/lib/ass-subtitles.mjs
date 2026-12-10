@@ -1,6 +1,12 @@
 import fs from 'node:fs';
 import { TIKTOK_REELS_9x16 } from './safe-zone.mjs';
 
+export function assFontsDirOption(platform = process.platform, env = process.env) {
+  if (platform !== 'win32') return '';
+  const winDir = String(env.WINDIR || 'C:\\Windows').replace(/\\/g, '/').replace(/:/g, '\\\\:');
+  return `:fontsdir='${winDir}/Fonts'`;
+}
+
 function fmtAssTime(sec) {
   const totalCs = Math.max(0, Math.round(sec * 100));
   const h = Math.floor(totalCs / 360000);

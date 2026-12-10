@@ -229,3 +229,10 @@
   - `kvai qc video-mau-toi-gian --style toi-gian` và `kvai qc video-mau-dien-anh --style dien-anh` → tạo sheet; xác nhận 12 mốc không lặp.
   - `git diff --check` → sạch. `git status --short --branch` → nhánh `task/KVAI-M4C`, thay đổi chỉ trong mã/test/cấu hình và golden được phép. Không commit/push.
 - **Đề xuất sửa kế hoạch:** Claude xem xét ba chênh lệch golden `thuong-mai`. Nên làm rõ cách xử lý yêu cầu `pause>0` khi âm thanh nguồn không có khoảng nghỉ và truyền FPS vào `split_long()` để chọn điểm cắt nguyên khung trong khoảng giữa hai từ.
+### Bàn giao của thợ — GD1A-TU-DONG (10/12/2026)
+
+- **Trạng thái:** Đã triển khai A–D và test trên `task/GD1A-TU-DONG`; không commit/push. Lượt chạy thật chưa thực hiện được.
+- **Đã thêm:** `kvai/tu_dong.py`, `kvai/goi_dang.py`, lệnh `tu-dong`/`goi-dang`, mẫu `mau-dang/`, cấu hình `[tu_dong]`, hỗ trợ VideoToolbox + fontsdir theo nền tảng, API/thẻ Dashboard và e2e L. Gói đăng sinh video-9x16, SRT, hai ảnh bìa, hai caption và phiếu kiểm.
+- **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` **199 passed**; `npm.cmd test` **205/205**; `npx.cmd playwright test -g "L —" --reporter=line` **1 passed**; validate-assets, smoke-test, studio typecheck và `git diff --check` mã 0. Validator/smoke còn cảnh báo thiếu PNG tách nền ở hai sản phẩm đã có từ trước.
+- **Chạy thật:** Chưa bắt đầu, 0 giây, chưa có trạng thái/gói đăng. Tạo `.pytest_tmp/tu-dong-that` bị Windows trả `Access denied`, nên không thể đặt hard link đúng đường dẫn yêu cầu. Video nguồn được băm trước/sau, cùng SHA256 `2503D20DBFE478EE3827B41680EFBF95F335EDE0FD98D0E1A505FE5AA038A6F1`; không tạo link và không sửa video.
+- **Rủi ro:** Cần cho phép ghi vào thư mục temp chỉ định và chạy lại để xác nhận hình/âm thanh, cover, SRT và nội dung gói trên video thật.

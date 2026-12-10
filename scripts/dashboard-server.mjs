@@ -326,6 +326,47 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, loadWorkspaceState());
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/tu-dong/viec') {
+    const base = path.join(ROOT, 'dung-video', 'thanh-pham');
+    const file = path.join(base, '_tu-dong', 'so-viec.json');
+    if (!fs.existsSync(file)) return sendJson(res, 200, { viec: [], loi: null });
+    let data;
+    try {
+      data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!Array.isArray(data.viec)) throw new Error('invalid');
+    } catch {
+      return sendJson(res, 200, { viec: [], loi: 'Sổ việc hỏng' });
+    }
+    const allowed = ['id', 'nguon', 'san_pham', 'phong_cach', 'slug', 'trang_thai', 'canh_bao', 'thong_diep', 'tao_luc', 'giay'];
+    const viec = data.viec.slice().sort((a, b) => String(b.tao_luc || '').localeCompare(String(a.tao_luc || ''))).slice(0, 20).map((item) => {
+      const row = Object.fromEntries(allowed.map((key) => [key, item[key] ?? (key === 'canh_bao' ? [] : null)]));
+      const slug = typeof item.slug === 'string' && safeSlug(item.slug) === item.slug && /^[a-z0-9-]+$/.test(item.slug) ? item.slug : '';
+      const pack = slug ? path.resolve(base, slug, 'goi-dang') : '';
+      const expected = path.resolve(base) + path.sep;
+      const safe = Boolean(pack && pack.startsWith(expected) && fs.existsSync(pack) && fs.statSync(pack).isDirectory());
+      row.co_goi = safe;
+      row.thu_muc_goi = safe ? pack : null;
+      return row;
+    });
+    return sendJson(res, 200, { viec, loi: null });
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/tu-dong/tep') {
+    const slug = url.searchParams.get('slug') || '';
+    const name = url.searchParams.get('ten') || '';
+    const allow = new Set(['anh-bia.png', 'caption-tiktok.txt', 'caption-facebook.txt', 'phu-de.srt', 'kiem-tra.md']);
+    if (!slug || safeSlug(slug) !== slug || !/^[a-z0-9-]+$/.test(slug) || !allow.has(name)) {
+      return sendJson(res, 400, { ok: false, output: 'Yêu cầu không hợp lệ' });
+    }
+    const base = path.resolve(ROOT, 'dung-video', 'thanh-pham', slug, 'goi-dang');
+    const target = path.resolve(base, name);
+    if (!target.startsWith(base + path.sep)) return sendJson(res, 400, { ok: false, output: 'Yêu cầu không hợp lệ' });
+    if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return sendJson(res, 404, { ok: false, output: 'Chưa có tệp' });
+    const type = name === 'anh-bia.png' ? 'image/png' : name === 'kiem-tra.md' ? 'text/markdown; charset=utf-8' : 'text/plain; charset=utf-8';
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': fs.statSync(target).size, 'Cache-Control': 'no-store' });
+    return fs.createReadStream(target).pipe(res);
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/footage/tag') {
     try {
       const { clipId, productId } = await readBody(req);

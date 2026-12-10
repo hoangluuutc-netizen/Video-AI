@@ -3136,6 +3136,67 @@ async function openSelectedAssetPath(kind) {
   }
 }
 
+let tuDongPoll = null;
+const TU_DONG_STATUS = { cho: 'Chờ', 'dang-chuan-bi': 'Đang chép lời', 'dang-dung': 'Đang dựng', xong: 'Xong — chờ bạn duyệt', 'can-xem': 'Cần xem lại', loi: 'Lỗi' };
+
+async function tuDongText(slug, name) {
+  const response = await fetch(`/api/tu-dong/tep?slug=${encodeURIComponent(slug)}&ten=${encodeURIComponent(name)}`);
+  if (!response.ok) throw new Error('Chưa tải được tệp.');
+  return response.text();
+}
+
+async function loadTuDong() {
+  const summary = document.querySelector('[data-testid="tu-dong-summary"]');
+  const list = document.getElementById('tu-dong-list');
+  if (!summary || !list) return;
+  try {
+    const response = await fetch('/api/tu-dong/viec');
+    if (!response.ok) throw new Error('offline');
+    const data = await response.json();
+    const rows = Array.isArray(data.viec) ? data.viec : [];
+    if (!rows.length) summary.textContent = '📥 Video tự động — chưa có video';
+    else {
+      const active = rows.filter((x) => ['cho', 'dang-chuan-bi', 'dang-dung'].includes(x.trang_thai)).length;
+      const done = rows.filter((x) => x.trang_thai === 'xong').length;
+      const review = rows.filter((x) => x.trang_thai === 'can-xem').length;
+      summary.textContent = `📥 Video tự động — ${[active && `${active} đang dựng`, done && `${done} xong`, review && `${review} cần xem`].filter(Boolean).join(' · ')}`;
+    }
+    list.innerHTML = rows.length ? rows.map((item) => {
+      const id = escapeHtml(item.id || '');
+      const slug = escapeHtml(item.slug || '');
+      const warnings = Array.isArray(item.canh_bao) ? item.canh_bao.map((x) => `<li>${escapeHtml(x)}</li>`).join('') : '';
+      const thumb = item.co_goi ? `<img class="tu-dong-cover" alt="Ảnh bìa" src="/api/tu-dong/tep?slug=${encodeURIComponent(item.slug || '')}&ten=anh-bia.png">` : '';
+      const links = item.co_goi ? `<div class="tu-dong-actions"><button type="button" data-copy="caption-tiktok.txt" data-slug="${slug}">Sao chép caption TikTok</button><button type="button" data-copy="caption-facebook.txt" data-slug="${slug}">Sao chép caption Facebook</button><a target="_blank" rel="noopener" href="/api/tu-dong/tep?slug=${encodeURIComponent(item.slug || '')}&ten=kiem-tra.md">Phiếu kiểm</a></div><div>Thư mục: ${escapeHtml(item.thu_muc_goi || '')}</div>` : '';
+      return `<article class="tu-dong-row" data-testid="tu-dong-viec-${id}">${thumb}<div class="tu-dong-content"><strong>${escapeHtml(item.nguon || '')}</strong><span class="tu-dong-status">${escapeHtml(TU_DONG_STATUS[item.trang_thai] || 'Không rõ trạng thái')}</span>${item.thong_diep ? `<p>${escapeHtml(item.thong_diep)}</p>` : ''}${warnings ? `<ul>${warnings}</ul>` : ''}<small>${escapeHtml(item.tao_luc || '')}${Number.isFinite(Number(item.giay)) ? ` · ${escapeHtml(item.giay)} giây` : ''}</small>${links}<pre class="tu-dong-fallback" hidden></pre></div></article>`;
+    }).join('') : `<p class="tu-dong-empty">${data.loi ? escapeHtml(data.loi) : 'Thả video vào dung-video/dau-vao/tu-dong/ (thư mục con = mã sản phẩm trong kho cảnh), rồi chạy dung-video/chay-tu-dong.bat.'}</p>`;
+    list.querySelectorAll('[data-copy]').forEach((button) => button.addEventListener('click', async () => {
+      const row = button.closest('.tu-dong-content');
+      const fallback = row?.querySelector('.tu-dong-fallback');
+      try {
+        const text = await tuDongText(button.dataset.slug, button.dataset.copy);
+        await navigator.clipboard.writeText(text);
+        button.textContent = 'Đã sao chép';
+      } catch {
+        try { fallback.textContent = await tuDongText(button.dataset.slug, button.dataset.copy); } catch { fallback.textContent = 'Không tải được caption.'; }
+        fallback.hidden = false;
+      }
+    }));
+    const busy = rows.some((x) => ['cho', 'dang-chuan-bi', 'dang-dung'].includes(x.trang_thai));
+    if (tuDongPoll) clearInterval(tuDongPoll);
+    tuDongPoll = busy ? setInterval(() => { if (document.visibilityState === 'visible') loadTuDong(); }, 5000) : null;
+  } catch {
+    summary.textContent = '📥 Video tự động — máy chủ chưa chạy';
+    list.innerHTML = '';
+    if (tuDongPoll) clearInterval(tuDongPoll);
+    tuDongPoll = null;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadTuDong();
+  document.getElementById('tu-dong-panel')?.addEventListener('toggle', (event) => { if (event.target.open) loadTuDong(); });
+});
+
 window.addEventListener('DOMContentLoaded', () => {
   // Mỗi bước khởi tạo chạy độc lập: một bước phụ lỗi không được chặn initDashboard (đã xảy ra thật ở d2ceeb5)
   const steps = { setupCommandBar, setupCostControls, initDashboard, loadBatchStatus, loadSystemReadiness, setupFlowStudioModules };

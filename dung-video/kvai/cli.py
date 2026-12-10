@@ -200,6 +200,16 @@ def build_parser() -> argparse.ArgumentParser:
     golden_save_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
     golden_check_parser = golden_commands.add_parser("check", help="Dựng lại và so với mẫu chuẩn")
     golden_check_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
+    auto_parser = commands.add_parser("tu-dong", help="Theo dõi thư mục đầu vào và dựng video tự động")
+    auto_parser.add_argument("--mot-lan", action="store_true", help="Quét và xử lý một lượt rồi thoát")
+    auto_parser.add_argument("--thu-muc", type=Path, help="Thư mục đầu vào")
+    auto_parser.add_argument("--work-root", type=Path, help="Gốc đầu ra biệt lập")
+    auto_parser.add_argument("--style", help="Phong cách DNA")
+    post_parser = commands.add_parser("goi-dang", help="Tạo gói đăng bài cho video đã dựng")
+    post_parser.add_argument("slug", help="Mã video đã dựng")
+    post_parser.add_argument("--style", required=True, help="Phong cách DNA")
+    post_parser.add_argument("--san-pham", help="Mã sản phẩm trong kho cảnh")
+    post_parser.add_argument("--work-root", type=Path, help="Gốc đầu ra biệt lập")
     return parser
 
 
@@ -255,4 +265,12 @@ def main(argv: list[str] | None = None) -> int:
             print("Mẫu chuẩn đạt.")
             return 0
         return 5
+    if args.command == "tu-dong":
+        from kvai.tu_dong import watch
+        return watch(load_config(), args.mot_lan, args.thu_muc, args.work_root, args.style)
+    if args.command == "goi-dang":
+        from kvai.goi_dang import create
+        cfg = load_config()
+        print(create(args.slug, args.style, args.san_pham, args.work_root, cfg))
+        return 0
     return 2

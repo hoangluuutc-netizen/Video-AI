@@ -4,35 +4,36 @@ const encoderCache = new Map();
 const filterCache = new Map();
 
 export const QSV_ARGS = ['-c:v', 'h264_qsv', '-global_quality', '22', '-pix_fmt', 'nv12'];
+export const VIDEOTOOLBOX_ARGS = ['-c:v', 'h264_videotoolbox', '-b:v', '10M', '-maxrate', '14M', '-bufsize', '20M', '-pix_fmt', 'yuv420p'];
 export const X264_ARGS = ['-c:v', 'libx264', '-crf', '18', '-preset', 'veryfast', '-pix_fmt', 'yuv420p'];
 
-export function detectVideoEncoder({ ffmpeg = 'ffmpeg', prefer = process.env.VIDEO_ENCODER } = {}) {
+export function detectVideoEncoder({ ffmpeg = 'ffmpeg', prefer = process.env.VIDEO_ENCODER, platform = process.platform, probeEncoder = null } = {}) {
   const pref = String(prefer || '').trim().toLowerCase();
   if (pref === 'libx264') {
     return { name: 'libx264', args: [...X264_ARGS] };
   }
 
-  const cacheKey = `${ffmpeg}:${pref || 'auto'}`;
-  if (encoderCache.has(cacheKey)) {
+  const cacheKey = `${ffmpeg}:${pref || 'auto'}:${platform}`;
+  if (!probeEncoder && encoderCache.has(cacheKey)) {
     const cached = encoderCache.get(cacheKey);
     return { name: cached.name, args: [...cached.args] };
   }
 
   let chosen = { name: 'libx264', args: [...X264_ARGS] };
-  try {
-    const res = spawnSync(
-      ffmpeg,
-      ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=128x128:d=0.1', '-frames:v', '1', '-c:v', 'h264_qsv', '-f', 'null', '-'],
-      { encoding: 'utf8', timeout: 8000 }
-    );
-    if (res.status === 0) {
-      chosen = { name: 'h264_qsv', args: [...QSV_ARGS] };
-    }
-  } catch {
-    chosen = { name: 'libx264', args: [...X264_ARGS] };
+  const candidates = platform === 'darwin'
+    ? [['h264_videotoolbox', VIDEOTOOLBOX_ARGS], ['h264_qsv', QSV_ARGS]]
+    : [['h264_qsv', QSV_ARGS]];
+  for (const [name, args] of candidates) {
+    try {
+      const supported = probeEncoder ? probeEncoder(name) : spawnSync(ffmpeg, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=128x128:d=0.1', '-frames:v', '1', '-c:v', name, '-f', 'null', '-'], { encoding: 'utf8', timeout: 8000 }).status === 0;
+      if (supported) {
+        chosen = { name, args: [...args] };
+        break;
+      }
+    } catch {}
   }
 
-  encoderCache.set(cacheKey, chosen);
+  if (!probeEncoder) encoderCache.set(cacheKey, chosen);
   return { name: chosen.name, args: [...chosen.args] };
 }
 

@@ -1,0 +1,7 @@
+[chan]
+# Khẳng định tuyệt đối cần chứng nhận hoặc kết quả xếp hạng hợp lệ.
+cum = ["tốt nhất", "số 1", "số một", "duy nhất", "rẻ nhất", "nhất thị trường", "hàng đầu", "vô địch", "100% không"]
+
+[canh_bao]
+# Các cụm cần kiểm tra giấy tờ/bằng chứng.
+cum = ["100%", "chính hãng", "cam kết", "bảo hành trọn đời", "chữa", "trị", "khỏi", "an toàn tuyệt đối", "không độc hại", "xuất khẩu", "da thật"]

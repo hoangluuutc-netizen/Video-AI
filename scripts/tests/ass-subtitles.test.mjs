@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { generateAssSubtitles, generateSceneAss, chunkWords, buildSrtFromWords } from '../lib/ass-subtitles.mjs';
+import { assFontsDirOption, generateAssSubtitles, generateSceneAss, chunkWords, buildSrtFromWords } from '../lib/ass-subtitles.mjs';
 
 const countDialogue = (s) => (s.match(/^Dialogue:/gm) || []).length;
 const tmpFile = (name) => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ass-')), name);
@@ -80,4 +80,9 @@ test('buildSrtFromWords đánh số và cộng offset cảnh', () => {
   const srt = buildSrtFromWords(scenes, wordsByScene);
   assert.match(srt, /^1\n00:00:00,200 --> /);
   assert.match(srt, /00:00:04,100 --> /);
+});
+
+test('ASS fontsdir keeps the existing Windows option and is empty elsewhere', () => {
+  assert.equal(assFontsDirOption('win32', { WINDIR: 'C:\\Windows' }), ":fontsdir='C\\\\:/Windows/Fonts'");
+  assert.equal(assFontsDirOption('darwin', {}), '');
 });

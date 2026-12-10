@@ -1,0 +1,12 @@
+[chung]
+hashtag = ["xuhuong", "review", "muasam"]
+
+[tiktok]
+mau = "{hook}\n{ten_san_pham}\n👉 Bấm giỏ hàng để xem chi tiết\n{hashtag}"
+so_hashtag = 5
+toi_da_ky_tu = 2200
+
+[facebook]
+mau = "{hook}\n\n{tom_tat}\n\n👉 Nhắn tin cho shop để được tư vấn\n{hashtag}"
+so_hashtag = 3
+toi_da_ky_tu = 2000
