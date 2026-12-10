@@ -1,7 +1,7 @@
 # HANDOVER — Tạo video AI
 
 - **Ngày:** 2026-12-01
-- **Agent:** Codex — task/GD1A-TU-DONG (thư mục tự động + gói đăng bài 9:16; TASK `D:AI_DIEU_PHOITASK_GD1A-TU-DONG.md`), giao 10/12/2026
+- **Agent:** Codex — task/GD1A-TU-DONG (thư mục tự động + gói đăng bài 9:16; TASK `D:\AI\_DIEU_PHOI\TASK_GD1A-TU-DONG.md`), giao 10/12/2026
 - **Mã task:** — (chu trình tối ưu 5 vòng đã đóng)
 - **Nhánh:** `main`
 - **Trạng thái:** Vòng 1–5 đã gộp + đẩy (mới nhất P10 footage quay thật rõ nét). Chu trình tối ưu đóng.
