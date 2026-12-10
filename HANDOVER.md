@@ -23,6 +23,7 @@
 
 ## Bước tiếp theo
 
+0. (10/12, nghiên cứu xong — CHỜ DUYỆT HƯỚNG, báo cáo `docs/nghien-cuu/Y_TUONG_EDITOR_AI.md`) Chủ dự án giao: nghiên cứu ý tưởng "phần mềm edit video chạy trên máy, có AI" (28 gói style, 90 template, ~200 khối HyperFrames, AI dựng bằng Claude, b-roll/nhạc/SFX tự động, hàng loạt từ Excel, clone style, tự lái thả video thô ~2 phút, thư mục tự động, cắt video dài, gõ chủ đề ra video, lịch đăng + tự đăng YouTube) TRƯỚC khi triển khai/tối ưu lại. Đã xong: kiểm hiện trạng 09/12 (unit 203/203, validate, smoke, typecheck đạt; e2e chạy nền → `%TEMP%/e2e-0912.log`). Đã có: đối chiếu tính năng, tra cứu (HyperFrames Apache 2.0; Remotion tốn phí từ 4 người; YouTube API bỏ khóa riêng tư từ 02/11/2026; TikTok chưa kiểm định chỉ đăng riêng tư; Luật AI 134/2025 + NĐ 142/2026 miễn nhãn khi chỉ chỉnh sửa kỹ thuật), lộ trình 5 giai đoạn. 10/12 chủ dự án chốt: TMĐT sàn + Facebook (landing, ads, trang), 1 người (Remotion miễn phí), TikTok + Facebook, Windows. Lộ trình bản 2 (mục 6) chờ duyệt GĐ 1a; khuyến nghị chưa mua Mac mini (mục 7). Chưa sửa mã.
 1. Chủ dự án: tải ảnh PNG nền trong suốt cho vòi sen; quay clip thật rồi bấm "📌 Đây là clip tôi tự quay" ở cảnh quay thật (Bước 4).
 
 ## P5 Remotion (01/12) — Codex làm, Claude nghiệm thu đạt
