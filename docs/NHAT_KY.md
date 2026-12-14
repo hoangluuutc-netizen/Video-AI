@@ -499,3 +499,7 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 ## 2026-12-14 — Codex: GD1A-TU-DONG, Vòng sửa 2 cuối
 - R2-1–R2-3: cắt cụm theo khoảng nghỉ, bỏ lời chào tiền tố và dùng cụm đó cho bìa/hook/tóm tắt; R2-4 cảnh báo edit plan chưa biên tập, khử cảnh báo trùng; R2-5 `watch(once=True)` trả mã 1 khi khóa bận.
 - Kiểm tra: pytest not slow **219 passed**; `npm.cmd test` **207/207**; `node scripts/validate-assets.mjs` hợp lệ (3 cảnh báo PNG tách nền có từ trước); `git diff --check` sạch. Thử trên JSON fixture thật đã lưu, không dựng video; không chạm CapCut/dữ liệu sản phẩm, không commit/push.
+
+## 2026-12-14 — Claude: nghiệm thu GD1A-TU-DONG, gộp main (chưa đẩy)
+- Chủ dự án: "Gộp, làm caption bằng Claude". Bộ đủ trên nhánh: unit 207/207, pytest 219/219 (not slow), e2e 20/20, validate + typecheck đạt; smoke-test hỏng ở `/api/ai-remake` do lỗi có sẵn (lệch tham số `aiRemake` khi cấu hình chọn Gemini, từ 16/11) — không liên quan GĐ 1a.
+- Chạy thật video 73 s: `xong` sau 819 s, đủ 7 tệp gói đăng, video gốc nguyên (băm). Chữ bìa/caption máy cắt còn vụng (mốc từ PhoWhisper liền nhau) → việc kế GD1A2: Claude viết chữ đăng bài.
