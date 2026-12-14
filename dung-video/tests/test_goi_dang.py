@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from kvai.goi_dang import (_checks, _cover_filter, _cover_text_filter, _hashtags, _hook, _map_output_time,
-                           _sentence_events,
+                           _sentence_events, _drop_greeting, cat_theo_khoang_nghi,
                            _number_spans, _render_caption, _srt_time, _summary,
                            chon_thoi_diem_bia, create)
 
@@ -91,6 +91,44 @@ def test_hook_and_summary_use_retained_sentences_and_caption_fixes():
     assert _summary(timeline, sentences, resolved) == "Dễ mang theo."
 
 
+def _words(text, gaps):
+    result, cursor = [], 0.0
+    for index, word in enumerate(text.split()):
+        result.append({"text": word, "start": cursor, "end": cursor + 0.1})
+        cursor += 0.1 + (gaps[index] if index < len(gaps) else 0)
+    return result
+
+
+def test_cut_by_pause_selects_largest_gap_and_later_gap_on_tie():
+    words = _words("mở đầu sản phẩm thật tốt", [0, 1, 0, 4, 0])
+    chunk, rest = cat_theo_khoang_nghi(words, 8, 16)
+    assert " ".join(word["text"] for word in chunk) == "mở đầu sản phẩm"
+    assert rest[0]["text"] == "thật"
+    tied = _words("đây là sản phẩm rất tốt", [0, 0, 2, 2, 0])
+    chunk, rest = cat_theo_khoang_nghi(tied, 8, 16)
+    assert " ".join(word["text"] for word in chunk) == "đây là sản phẩm"
+    assert rest[0]["text"] == "rất"
+
+
+def test_cut_by_pause_keeps_number_clusters_and_returns_short_text():
+    words = _words("giá chỉ 1 triệu 2 hôm nay", [0, 0, 0, 4, 0, 0])
+    chunk, rest = cat_theo_khoang_nghi(words, 8, 18)
+    assert " ".join(word["text"] for word in chunk) == "giá chỉ 1 triệu 2"
+    short = _words("câu quá ngắn", [0, 0, 0])
+    chunk, rest = cat_theo_khoang_nghi(short, 18, 42)
+    assert len(chunk) == 3 and not rest
+
+
+def test_drop_greeting_uses_longest_prefix_and_requires_three_words_left():
+    words = _words("Hôm nay tôi xin gửi đến quý vị và các bạn siêu phẩm ví da bò", [0] * 10)
+    retained = _drop_greeting(words, ["hôm nay tôi xin gửi", "hôm nay tôi xin gửi đến quý vị và các bạn"])
+    assert " ".join(word["text"] for word in retained).startswith("siêu phẩm")
+    almost = _words("xin chào các bạn ví", [0] * 4)
+    assert _drop_greeting(almost, ["xin chào các bạn"]) == almost
+    middle = _words("hôm nay xin chào các bạn", [0] * 4)
+    assert _drop_greeting(middle, ["xin chào các bạn"]) == middle
+
+
 def test_existing_real_fixture_generates_complete_hook_and_nonduplicated_summary():
     base = Path(__file__).resolve().parents[1] / ".pytest_tmp" / "tu-dong-that" / "goc" / "thanh-pham" / "video-mau-toi-gian" / "work"
     paths = [base / name for name in ("timeline.json", "sentences.json", "resolved_plan.json")]
@@ -98,12 +136,14 @@ def test_existing_real_fixture_generates_complete_hook_and_nonduplicated_summary
         import pytest
         pytest.skip("Chưa có dữ liệu vòng chạy thật trong .pytest_tmp")
     timeline, sentences, resolved = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
-    hook = _hook(timeline, 10000, sentences, resolved)
+    hook = _hook(timeline, 42, sentences, resolved)
     summary = _summary(timeline, sentences, resolved)
-    assert hook[:1].isupper()
-    assert hook.rstrip().endswith((".", "!", "?", "…"))
+    assert hook.startswith("Siêu phẩm")
+    assert len(hook) <= 42
+    caption_hook = _hook(timeline, 140, sentences, resolved, min_chars=50, prefer_title=False)
+    assert len(caption_hook) <= 140
     assert summary and len(summary) <= 300
-    assert hook not in summary
+    assert caption_hook.rstrip("…") not in summary
     sentence_with_value = next((row for row in sentences if "giá trị" in row.get("text", "").lower()), None)
     if sentence_with_value:
         whole_sentence = _sentence_events(timeline, sentence_with_value, resolved)
@@ -142,6 +182,8 @@ def test_create_builds_all_seven_files_and_checklist(tmp_path, monkeypatch):
                 "title": {"text": "Tốt nhất giá 100%"}}
     (work / "timeline.json").write_text(json.dumps(timeline), encoding="utf-8")
     (work / "source.mp4").write_bytes(b"source")
+    (work / "edit_plan.json").write_text('{"remove": []}', encoding="utf-8")
+    (work / "edit_plan.draft.json").write_text('{ "remove": [] }', encoding="utf-8")
     (work / "qc_report.md").write_text("| Âm thanh | ĐẠT | Bình thường |\n", encoding="utf-8")
     cfg = SimpleNamespace(root=tmp_path)
     import kvai.goi_dang as module
@@ -156,3 +198,8 @@ def test_create_builds_all_seven_files_and_checklist(tmp_path, monkeypatch):
     assert "2\n00:00:00,600" in srt and "3\n" not in srt
     assert "CHẶN" in (pack / "kiem-tra.md").read_text(encoding="utf-8")
     assert "100%" in (pack / "kiem-tra.md").read_text(encoding="utf-8")
+    checklist = (pack / "kiem-tra.md").read_text(encoding="utf-8")
+    automatic_warning = "Bản tự động: chưa qua biên tập (chưa bỏ câu vấp, chưa sửa chữ nhận sai)"
+    assert checklist.count(automatic_warning) == 1
+    create("clip", "thuong-mai", None, tmp_path, cfg, ["cảnh báo test", automatic_warning])
+    assert (pack / "kiem-tra.md").read_text(encoding="utf-8").count(automatic_warning) == 1

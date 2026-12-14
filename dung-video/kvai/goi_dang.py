@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+import unicodedata
 import tomllib
 from pathlib import Path
 
@@ -135,6 +136,139 @@ def _cut_text(text: str, limit: int) -> str:
     return text[:cut].rstrip(" ,;:-.")
 
 
+def cat_theo_khoang_nghi(words: list[dict], min_chars: int, max_chars: int) -> tuple[list[dict], list[dict]]:
+    """Cắt trước khoảng nghỉ dài nhất có hook đủ độ dài, không tách cụm giá."""
+    words = [dict(word) for word in words if str(word.get("text", "")).strip()]
+    if not words:
+        return [], []
+    candidates = []
+    for index in range(1, len(words) + 1):
+        text = " ".join(str(word["text"]) for word in words[:index]).strip()
+        if len(text) > max_chars:
+            break
+        if len(text) >= min_chars and index < len(words) and not _split_number_cluster(words, index):
+            gap = float(words[index].get("start", 0)) - float(words[index - 1].get("end", 0))
+            candidates.append((gap, index))
+    if candidates:
+        cut = max(candidates, key=lambda item: (item[0], item[1]))[1]
+        return words[:cut], words[cut:]
+    full_text = " ".join(str(word["text"]) for word in words).strip()
+    if len(full_text) <= min_chars:
+        return words, []
+    # Nếu hết cụm hợp lệ trước min, trả phần chữ đã có thay vì cắt giữa giá.
+    valid = [index for index in range(1, len(words) + 1)
+             if len(" ".join(str(word["text"]) for word in words[:index])) <= max_chars
+             and (index == len(words) or not _split_number_cluster(words, index))]
+    cut = valid[-1] if valid else len(words)
+    return words[:cut], words[cut:]
+
+
+def _split_number_cluster(words: list[dict], index: int) -> bool:
+    left = " ".join(str(word["text"]) for word in words[:index])
+    right = " ".join(str(word["text"]) for word in words[index:])
+    return any(start < len(left) < end for start, end in _number_spans(left + " " + right))
+
+
+def _word_key(value: str) -> str:
+    value = unicodedata.normalize("NFD", value.lower())
+    value = "".join(char for char in value if unicodedata.category(char) != "Mn")
+    return re.sub(r"[^\w]+", " ", value, flags=re.UNICODE).strip()
+
+
+def _drop_greeting(words: list[dict], prefixes: list[str]) -> list[dict]:
+    if not words:
+        return words
+    candidates = sorted((str(item).split() for item in prefixes), key=len, reverse=True)
+    keys = [_word_key(str(word.get("text", ""))) for word in words]
+    for prefix in candidates:
+        normalized = [_word_key(item) for item in prefix]
+        if keys[:len(normalized)] != normalized:
+            continue
+        remainder = words[len(normalized):]
+        if len(remainder) >= 3:
+            return remainder
+    return words
+
+
+def _sentence_words(timeline: dict, sentence: dict, resolved: dict | None = None) -> list[dict]:
+    ranges = _sentence_ranges(timeline, sentence)
+    timed = []
+    for event in timeline.get("captions", []):
+        at = float(event.get("start", 0))
+        if not any(start - 0.08 <= at < end for start, end in ranges):
+            continue
+        tokens = [token for line in event.get("lines", []) for token in line if token.get("text")]
+        if not tokens:
+            continue
+        start, end = float(event.get("start", 0)), float(event.get("end", 0))
+        duration = max(0.0, end - start)
+        for index, token in enumerate(tokens):
+            timed.append({"text": _plain(str(token["text"])),
+                          "start": start + duration * index / len(tokens),
+                          "end": start + duration * (index + 1) / len(tokens)})
+    ids = list(sentence.get("word_ids", []))
+    if not timed:
+        timed = [{"text": word, "start": float(sentence.get("start", 0)) + index,
+                  "end": float(sentence.get("start", 0)) + index + 0.5}
+                 for index, word in enumerate(str(sentence.get("text", "")).split())]
+    # Ánh xạ tokens theo thứ tự ID để áp dụng xóa/sửa chữ đã duyệt.
+    if ids and len(ids) == len(timed):
+        entries = [{"ids": [word_id], **word} for word_id, word in zip(ids, timed)]
+    else:
+        entries = [{"ids": ids[index:index + 1], **word} for index, word in enumerate(timed)]
+    plan = resolved or {}
+    removed = set(plan.get("removed", []))
+    fixes = [(list(word_ids), str(replacement)) for word_ids, replacement in plan.get("fixes", [])]
+    output = []
+    index = 0
+    while index < len(entries):
+        entry = entries[index]
+        if any(word_id in removed for word_id in entry["ids"]):
+            index += 1
+            continue
+        fix = next(((word_ids, text) for word_ids, text in fixes if entry["ids"] and entry["ids"][0] in word_ids), None)
+        if fix:
+            ids_to_replace, replacement = fix
+            grouped = []
+            while index < len(entries) and any(word_id in ids_to_replace for word_id in entries[index]["ids"]):
+                grouped.append(entries[index])
+                index += 1
+            if grouped:
+                text_words = replacement.split()
+                duration_start, duration_end = grouped[0]["start"], grouped[-1]["end"]
+                for part, text in enumerate(text_words):
+                    output.append({"text": text, "start": duration_start,
+                                   "end": duration_end})
+            continue
+        output.append({"text": entry["text"], "start": entry["start"], "end": entry["end"]})
+        index += 1
+    return output
+
+
+def _retained_words(timeline: dict, sentences: list[dict] | None, resolved: dict | None) -> list[dict]:
+    removed = set((resolved or {}).get("removed", []))
+    if sentences:
+        sentence = next((row for row in sentences if any(word_id not in removed for word_id in row.get("word_ids", []))), None)
+        if sentence:
+            return _sentence_words(timeline, sentence, resolved)
+    return [{"text": token, "start": at, "end": at} for at, caption in _events(timeline)
+            for token in caption.split()]
+
+
+def _chunks_text(words: list[dict], minimum: int, maximum: int, max_chunks: int = 1) -> tuple[str, bool]:
+    remaining = words
+    chunks = []
+    for _ in range(max_chunks):
+        chunk, rest = cat_theo_khoang_nghi(remaining, minimum, maximum)
+        if not chunk:
+            break
+        chunks.append(" ".join(word["text"] for word in chunk).strip())
+        remaining = rest
+        if not remaining:
+            break
+    return ". ".join(text[:1].upper() + text[1:] for text in chunks), bool(remaining)
+
+
 def _sentence_ranges(timeline: dict, sentence: dict) -> list[tuple[float, float]]:
     source_start, source_end = float(sentence.get("start", 0)), float(sentence.get("end", 0))
     output_ranges = []
@@ -173,30 +307,17 @@ def _sentence_events(timeline: dict, sentence: dict, resolved: dict | None = Non
 
 
 def _hook(timeline: dict, max_chars: int = 42, sentences: list[dict] | None = None,
-          resolved: dict | None = None) -> str:
+          resolved: dict | None = None, *, min_chars: int = 18,
+          greetings: list[str] | None = None, prefer_title: bool = True) -> str:
     title = timeline.get("title") or {}
-    text = ""
-    if sentences:
-        removed = set((resolved or {}).get("removed", []))
-        sentence = next((row for row in sentences if any(word_id not in removed for word_id in row.get("word_ids", []))), None)
-        if sentence:
-            text = _sentence_events(timeline, sentence, resolved) or _plain(sentence.get("text", ""))
-    if not text:
-        text = _plain(title.get("text", ""))
-    if not text:
-        parts, start = [], None
-        for at, caption in _events(timeline):
-            if start is None:
-                start = at
-            if at - start > 2.5:
-                break
-            parts.append(caption)
-            if re.search(r"[.!?…]", caption):
-                break
-        text = " ".join(parts)
-    text = re.sub(r"\s+", " ", text).strip()
-    text = text[:1].upper() + text[1:] if text else text
-    return _cut_text(text, max_chars)
+    if prefer_title and _plain(title.get("text", "")):
+        words = [{"text": word, "start": 0.0, "end": 0.0} for word in _plain(title["text"]).split()]
+    else:
+        words = _retained_words(timeline, sentences, resolved)
+        words = _drop_greeting(words, _default_greetings() if greetings is None else greetings)
+    chunk, _ = cat_theo_khoang_nghi(words, min_chars, max_chars)
+    text = " ".join(word["text"] for word in chunk).strip()
+    return text[:1].upper() + text[1:] if text else text
 
 
 def _cover_line(text: str, limit: int = 30) -> str:
@@ -214,23 +335,41 @@ def _cover_line(text: str, limit: int = 30) -> str:
 
 
 def _summary(timeline: dict, sentences: list[dict] | None = None, resolved: dict | None = None) -> str:
-    if sentences:
-        removed = set((resolved or {}).get("removed", []))
-        kept = [row for row in sentences if any(word_id not in removed for word_id in row.get("word_ids", []))]
-        if len(kept) > 1:
-            pieces = []
-            for sentence in kept[1:]:
-                text = _sentence_events(timeline, sentence, resolved) or _plain(sentence.get("text", ""))
-                if text:
-                    text = text[:1].upper() + text[1:]
-                    candidate = " ".join([*pieces, text])
-                    if len(candidate) > 300:
-                        continue
-                    pieces.append(text)
-                if len(pieces) >= 3:
-                    break
-            return " ".join(piece.rstrip() for piece in pieces)
-    return ""
+    if not sentences:
+        return ""
+    removed = set((resolved or {}).get("removed", []))
+    kept = [row for row in sentences if any(word_id not in removed for word_id in row.get("word_ids", []))]
+    if not kept:
+        return ""
+    first_words = _drop_greeting(_sentence_words(timeline, kept[0], resolved), _default_greetings())
+    # Skip the same first 50–140 character hook used for the caption.
+    _, remaining = cat_theo_khoang_nghi(first_words, 50, 140)
+    for sentence in kept[1:]:
+        remaining.extend(_sentence_words(timeline, sentence, resolved))
+    pieces, has_more = [], False
+    while remaining and len(pieces) < 3:
+        chunk, rest = cat_theo_khoang_nghi(remaining, 60, 140)
+        if not chunk:
+            break
+        piece = " ".join(word["text"] for word in chunk).strip()
+        candidate = ". ".join([*pieces, piece[:1].upper() + piece[1:]])
+        if len(candidate) > 300:
+            has_more = True
+            break
+        pieces.append(piece[:1].upper() + piece[1:])
+        remaining = rest
+    has_more = has_more or bool(remaining)
+    result = ". ".join(pieces)
+    if has_more and len(result) < 300:
+        result += "…"
+    return result
+
+
+def _default_greetings() -> list[str]:
+    path = Path(__file__).resolve().parent.parent / "mau-dang" / "caption.toml"
+    if path.is_file():
+        return tomllib.loads(path.read_text(encoding="utf-8")).get("hook", {}).get("bo_loi_chao", [])
+    return []
 
 
 def _hashtags(product: dict, common: list[str], count: int) -> str:
@@ -321,6 +460,15 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
     resolved_path = work / "resolved_plan.json"
     sentences = json.loads(sentences_path.read_text(encoding="utf-8")) if sentences_path.is_file() else []
     resolved = json.loads(resolved_path.read_text(encoding="utf-8")) if resolved_path.is_file() else {}
+    warnings = list(warnings or [])
+    plan_path, draft_path = work / "edit_plan.json", work / "edit_plan.draft.json"
+    if plan_path.is_file() and draft_path.is_file():
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        draft = json.loads(draft_path.read_text(encoding="utf-8"))
+        if plan == draft:
+            message = "Bản tự động: chưa qua biên tập (chưa bỏ câu vấp, chưa sửa chữ nhận sai)"
+            if message not in warnings:
+                warnings.append(message)
     source_video = folder / f"{slug}__{style}.mp4"
     if not source_video.is_file():
         raise FileNotFoundError(f"Không có video dựng: {source_video}")
@@ -368,7 +516,13 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
     caps = {}
     for platform in ("tiktok", "facebook"):
         options = template[platform]
-        values = {"hook": _hook(timeline, 10000, sentences, resolved), "tom_tat": _summary(timeline, sentences, resolved),
+        retained = _drop_greeting(_retained_words(timeline, sentences, resolved), _default_greetings())
+        hook_words, hook_rest = cat_theo_khoang_nghi(retained, 50, 140)
+        hook_text = " ".join(word["text"] for word in hook_words).strip()
+        hook_text = hook_text[:1].upper() + hook_text[1:] if hook_text else ""
+        if hook_rest:
+            hook_text += "…"
+        values = {"hook": hook_text, "tom_tat": _summary(timeline, sentences, resolved),
                   "ten_san_pham": str(product.get("ten", "")),
                   "hashtag": _hashtags(product, common, int(options.get("so_hashtag", 0)))}
         caps[platform] = _render_caption(options["mau"], values, int(options.get("toi_da_ky_tu", 2200)))

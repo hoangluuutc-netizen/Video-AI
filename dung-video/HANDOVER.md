@@ -245,6 +245,13 @@
 - **Chạy thật:** Chưa bắt đầu, 0 giây, chưa có trạng thái/gói đăng. Tạo `.pytest_tmp/tu-dong-that` bị Windows trả `Access denied`, nên không thể đặt hard link đúng đường dẫn yêu cầu. Video nguồn được băm trước/sau, cùng SHA256 `2503D20DBFE478EE3827B41680EFBF95F335EDE0FD98D0E1A505FE5AA038A6F1`; không tạo link và không sửa video.
 - **Rủi ro:** Cần cho phép ghi vào thư mục temp chỉ định và chạy lại để xác nhận hình/âm thanh, cover, SRT và nội dung gói trên video thật.
 
+### Bàn giao Codex — GD1A-TU-DONG, Vòng sửa 2 cuối (14/12/2026)
+
+- **Đã làm:** R2-1 cắt cụm theo khoảng nghỉ lớn nhất (hòa lấy điểm muộn, không cắt cụm giá); R2-2 bỏ lời chào đầu theo tiền tố dài nhất; R2-3 áp dụng cho chữ bìa/hook/tóm tắt; R2-4 tự cảnh báo edit plan còn là draft và không lặp cảnh báo; R2-5 khóa bận ở chế độ `once` in thông báo, trả 1.
+- **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` **219 passed**; `npm.cmd test` **207/207**; `node scripts/validate-assets.mjs` OK (3 cảnh báo PNG tách nền đã có); `git diff --check` sạch.
+- **Fixture thật có sẵn:** bìa `Siêu phẩm hot nhất mùa lễ năm nay một sản`; hook `Siêu phẩm hot nhất mùa lễ năm nay một sản phẩm bán tết noel làm quà cho ngày lễ tình nhân một chiếc ví thật sự phải nói là độc bản duy nhất?`; `tom_tat` `Trên thị trường chưa có mẫu mã nào được các nhà sản xuất khác đưa đến tay cho các bạn hôm nay tôi sẽ hướng dẫn các bạn sử dụng một mẫu ví. Đơn giản mục tiêu chính là. đó là thời trang và tiện dụng da thật da bò một trăm phần trăm các đường may phải nói là tinh tế đến từ những…`.
+- **Rủi ro:** chỉ chạy hàm nội dung trên JSON fixture, không dựng lại gói/video. Không sửa CapCut hoặc dữ liệu sản phẩm; không gọi mạng/API; không commit/push/merge.
+
 ### Tích hợp xuất bản nháp CapCut Pro cục bộ — 0 AI Credits (12/12/2026, Antigravity — chưa commit)
 
 - **Đã thêm:** Gói `kvai/capcut/` (`spec.py`, `policy.py`, `builder.py`, `from_timeline.py`), 3 lệnh CLI (`kvai capcut`, `kvai capcut-tu-spec`, `kvai capcut-status`) và test `tests/test_capcut_export.py`.

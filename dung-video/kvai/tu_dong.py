@@ -223,8 +223,12 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
 def watch(cfg: Config, once: bool = False, thu_muc: Path | None = None,
           work_root: Path | None = None, style: str | None = None) -> int:
     if once:
-        process_once(cfg, thu_muc, work_root, style)
-        return 0
+        try:
+            process_once(cfg, thu_muc, work_root, style)
+            return 0
+        except RuntimeError as exc:
+            print(str(exc))
+            return 1
     root = Path(work_root or cfg.root).resolve()
     lock = root / "thanh-pham" / "_tu-dong" / ".khoa"
     try:

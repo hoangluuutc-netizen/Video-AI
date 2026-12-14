@@ -495,3 +495,7 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
   - **Lá chắn Pro-Only (`policy.py`)**: tự động kiểm duyệt toàn bộ JSON trước khi ghi đĩa, khóa cứng mọi cờ AIGC/Credits/Smart Cutout/Cloud stock (`credits_required = 0`).
 - Nối luồng chiến dịch (`scripts/lib/capcut-spec.mjs`, `scripts/export-capcut.mjs`), thêm API `GET /api/capcut/status`, `POST /api/capcut/export` + hành động `export-capcut` trong `scripts/dashboard-server.mjs` và nút **"Xuất sang CapCut Pro"** trên `dashboard/index.html` + `dashboard/app.js`.
 - Kiểm thử đạt 100%: `pytest -q -m "not slow"` **215/215** (`tests/test_capcut_export.py` 4/4); `npm.cmd test` **207/207** (`scripts/tests/capcut-spec.test.mjs` 2/2); E2E L **1/1**; `validate-assets.mjs` + `smoke-test.mjs` đạt; không sửa dữ liệu sản phẩm gốc, chưa commit/push.
+
+## 2026-12-14 — Codex: GD1A-TU-DONG, Vòng sửa 2 cuối
+- R2-1–R2-3: cắt cụm theo khoảng nghỉ, bỏ lời chào tiền tố và dùng cụm đó cho bìa/hook/tóm tắt; R2-4 cảnh báo edit plan chưa biên tập, khử cảnh báo trùng; R2-5 `watch(once=True)` trả mã 1 khi khóa bận.
+- Kiểm tra: pytest not slow **219 passed**; `npm.cmd test` **207/207**; `node scripts/validate-assets.mjs` hợp lệ (3 cảnh báo PNG tách nền có từ trước); `git diff --check` sạch. Thử trên JSON fixture thật đã lưu, không dựng video; không chạm CapCut/dữ liệu sản phẩm, không commit/push.

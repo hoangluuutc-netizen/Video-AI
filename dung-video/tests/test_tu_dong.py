@@ -101,6 +101,18 @@ def test_watch_holds_one_lock_for_its_lifetime(tmp_path, monkeypatch):
     assert not lock.exists()
 
 
+def test_watch_once_reports_busy_lock_and_returns_one(tmp_path, capsys):
+    cfg = make_cfg(tmp_path / "project")
+    root = tmp_path / "work"
+    lock = root / "thanh-pham" / "_tu-dong" / ".khoa"
+    tu_dong._acquire(lock)
+    try:
+        assert tu_dong.watch(cfg, once=True, work_root=root) == 1
+        assert "đang chạy" in capsys.readouterr().out
+    finally:
+        lock.unlink(missing_ok=True)
+
+
 def test_resolved_jobs_are_removed_before_stability_wait(tmp_path, monkeypatch):
     cfg = make_cfg(tmp_path / "project"); inbox = tmp_path / "inbox"; inbox.mkdir()
     raw = inbox / "clip.mp4"; raw.write_bytes(b"already done")
