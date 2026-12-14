@@ -9,6 +9,13 @@
 - **Trạng thái:** Hướng 3 (làm sạch video nói + chất hình TVC + cảnh phụ) đã thi công xong Task 1–29. 3 phong cách v1 đã duyệt; kho cảnh `vi-nu-den`; video thật `thanh-pham/video-mau/` đạt 8/8 kiểm, điểm khớp 92,9%, đã lưu mẫu chuẩn `dna/thuong-mai/v1/golden/`.
 - **Sổ tay:** Claude dùng `.claude/skills/auto-style-video-editor/SKILL.md`; chủ dự án dùng `docs/HUONG_DAN.md`. Sau mỗi lần sửa mã: `pytest -q -m "not slow"` + `python -m kvai golden check --style thuong-mai`.
 
+## Bàn giao Codex — GD1A2-CAPTION-CLAUDE (14/12/2026)
+
+- **Trạng thái:** Đã viết trong phạm vi trên `task/GD1A2-CAPTION-CLAUDE`; không commit/push/merge, không đụng CapCut hay dữ liệu/video thật.
+- **Đã thêm:** `kvai/chu_dang.py` đọc TOML `extra=forbid`, kiểm độ dài/hashtag/số theo lời nói/cụm CHẶN; `goi_dang.create` từ chối trước khi ghi và áp dụng chữ hợp lệ; CLI suy style, lấy mã sản phẩm từ `pipeline.json`; Dashboard có `chu_claude`, nhãn/gợi ý; skill có Luồng 3.
+- **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` **247 passed**; `npm.cmd test` **207/207**; `npx.cmd playwright test -g "L —" --reporter=line` **1 passed**; `node scripts/validate-assets.mjs` OK (3 cảnh báo PNG tách nền đã có); `git diff --check` sạch.
+- **Rủi ro/tiếp nhận:** Không chạy `goi-dang` trên fixture video mẫu thuộc mục nghiệm thu Claude; Python test bao gồm chữ hợp lệ, lỗi số và xác nhận gói cũ giữ nguyên byte. Chờ Claude kiểm trên fixture mẫu rồi duyệt.
+
 ## Bàn giao Codex — GD1A-TU-DONG, Vòng sửa 1 (10/12/2026)
 
 - **Trạng thái:** Đã sửa các mục 1–14 trong TASK trên `task/GD1A-TU-DONG`; chưa commit/push/merge. Claude đã chạy thật trước vòng này; Codex không chạy lại pipeline/video.

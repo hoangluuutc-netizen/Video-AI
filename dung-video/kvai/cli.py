@@ -207,7 +207,7 @@ def build_parser() -> argparse.ArgumentParser:
     auto_parser.add_argument("--style", help="Phong cách DNA")
     post_parser = commands.add_parser("goi-dang", help="Tạo gói đăng bài cho video đã dựng")
     post_parser.add_argument("slug", help="Mã video đã dựng")
-    post_parser.add_argument("--style", required=True, help="Phong cách DNA")
+    post_parser.add_argument("--style", help="Phong cách DNA (bỏ trống để suy từ video đã dựng)")
     post_parser.add_argument("--san-pham", help="Mã sản phẩm trong kho cảnh")
     post_parser.add_argument("--work-root", type=Path, help="Gốc đầu ra biệt lập")
     capcut_parser = commands.add_parser("capcut", help="Xuất timeline đã dựng sang bản nháp CapCut Pro (0 AI Credits)")
@@ -284,9 +284,26 @@ def main(argv: list[str] | None = None) -> int:
         from kvai.tu_dong import watch
         return watch(load_config(), args.mot_lan, args.thu_muc, args.work_root, args.style)
     if args.command == "goi-dang":
+        from kvai.chu_dang import ChuDangError
         from kvai.goi_dang import create
         cfg = load_config()
-        print(create(args.slug, args.style, args.san_pham, args.work_root, cfg))
+        root = Path(args.work_root) if args.work_root else Path(cfg.root)
+        style = args.style
+        if not style:
+            folder = root / "thanh-pham" / args.slug
+            candidates = sorted(path for path in folder.glob(f"{args.slug}__*.mp4")
+                                if not path.stem.endswith("-preview"))
+            if len(candidates) != 1:
+                detail = "Không tìm thấy video đã dựng để suy ra --style." if not candidates else "Có nhiều video đã dựng; hãy chỉ rõ --style."
+                print(detail)
+                return 2
+            style = candidates[0].stem[len(args.slug) + 2:]
+        try:
+            print(create(args.slug, style, args.san_pham, args.work_root, cfg))
+        except ChuDangError as exc:
+            for error in exc.errors:
+                print(error)
+            return 2
         return 0
     if args.command == "capcut":
         import json as _json

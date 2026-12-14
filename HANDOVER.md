@@ -24,6 +24,7 @@
 ## Bước tiếp theo
 
 0. (14/12) **GĐ 1a ĐÃ GỘP `main`** (chưa đẩy): thư mục tự động `dung-video/dau-vao/tu-dong/<mã SP>/` + `chay-tu-dong.bat` → dựng 9:16 + gói đăng 7 tệp (`goi-dang/`: video, ảnh bìa có/không chữ, caption TikTok/Facebook, SRT, phiếu kiểm Luật QC + số/giá); thẻ "Video tự động" trên Dashboard; bộ mã hóa/phông không phụ thuộc Windows; kèm xuất bản nháp CapCut Pro (Antigravity 12/12) và SP ví da bò (chỉ tệp nhẹ). Chạy thật 73 s video: xong, 819 s (chuẩn bị 6,5 ph + dựng/kiểm 7,2 ph). Hạn chế đã biết: chữ bìa/hook/tóm tắt do máy cắt còn vụng (PhoWhisper trả mốc từ liền nhau, không có khoảng nghỉ) → việc kế GD1A2: Claude viết chữ đăng bài (`TASK_GD1A2-CAPTION-CLAUDE.md`). Tồn đọng: smoke-test hỏng ở `/api/ai-remake` khi `ai-config.json` chọn Gemini — lỗi lệch tham số `aiRemake` có từ 16/11 (chưa tốn phí); sửa thì phải cho smoke-test không gọi API trả phí.
+   - **GD1A2-CAPTION-CLAUDE (14/12):** ĐÃ VIẾT trên `task/GD1A2-CAPTION-CLAUDE`; chữ Claude có TOML + chốt số/CHẶN, CLI suy style/sản phẩm, Dashboard hiển thị trạng thái, skill thêm Luồng 3. Kiểm tra: pytest **247 passed**, `npm.cmd test` **207/207**, Playwright L **1/1**, `git diff --check` sạch. Validator tài sản OK, còn 3 cảnh báo PNG tách nền đã có. Chưa chạy gói trên fixture video mẫu mục nghiệm thu; gói lỗi được test giữ nguyên byte trên fixture nhỏ.
 1. Chủ dự án: tải ảnh PNG nền trong suốt cho vòi sen; quay clip thật rồi bấm "📌 Đây là clip tôi tự quay" ở cảnh quay thật (Bước 4).
 
 ## P5 Remotion (01/12) — Codex làm, Claude nghiệm thu đạt
