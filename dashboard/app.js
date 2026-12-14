@@ -2622,6 +2622,7 @@ async function triggerBackendAction(action, estSec = 5, extraBody = {}) {
     'run-veo3-cloud': 'Đang gọi Cloud Veo 3.1 / Gemini Omni 1.2 Flash sinh video điện ảnh...',
     'generate-voiceover': 'Đang sinh giọng đọc thuyết minh tiếng Việt & trộn âm thanh 48kHz...',
     'export-cutlist': 'Đang trích xuất bảng cắt CapCut (cutlist.md & cutlist.csv)...',
+    'export-capcut': '🎬 Đang xuất bản nháp trực tiếp sang CapCut Pro cục bộ (0 AI Credits)...',
     'render-ffmpeg': 'Đang dựng video MP4 1080×1920 (Bokeh Cinema + 100% Người & SP Thật + Giọng Việt)...',
     'sync-studio': 'Đang đồng bộ chiến dịch & âm thanh sang Remotion Studio...',
     'verify-integrity': 'Đang đo chỉ số SSIM khung hình & kiểm tra luồng âm thanh...',
@@ -3159,14 +3160,18 @@ async function loadTuDong() {
       const active = rows.filter((x) => ['cho', 'dang-chuan-bi', 'dang-dung'].includes(x.trang_thai)).length;
       const done = rows.filter((x) => x.trang_thai === 'xong').length;
       const review = rows.filter((x) => x.trang_thai === 'can-xem').length;
-      summary.textContent = `📥 Video tự động — ${[active && `${active} đang dựng`, done && `${done} xong`, review && `${review} cần xem`].filter(Boolean).join(' · ')}`;
+      const failed = rows.filter((x) => x.trang_thai === 'loi').length;
+      summary.textContent = `📥 Video tự động — ${[active && `${active} đang dựng`, done && `${done} xong`, review && `${review} cần xem`, failed && `${failed} lỗi`].filter(Boolean).join(' · ')}`;
     }
+    const renderedRows = JSON.stringify(rows);
+    if (list.dataset.renderedRows === renderedRows) return;
+    list.dataset.renderedRows = renderedRows;
     list.innerHTML = rows.length ? rows.map((item) => {
       const id = escapeHtml(item.id || '');
       const slug = escapeHtml(item.slug || '');
       const warnings = Array.isArray(item.canh_bao) ? item.canh_bao.map((x) => `<li>${escapeHtml(x)}</li>`).join('') : '';
       const thumb = item.co_goi ? `<img class="tu-dong-cover" alt="Ảnh bìa" src="/api/tu-dong/tep?slug=${encodeURIComponent(item.slug || '')}&ten=anh-bia.png">` : '';
-      const links = item.co_goi ? `<div class="tu-dong-actions"><button type="button" data-copy="caption-tiktok.txt" data-slug="${slug}">Sao chép caption TikTok</button><button type="button" data-copy="caption-facebook.txt" data-slug="${slug}">Sao chép caption Facebook</button><a target="_blank" rel="noopener" href="/api/tu-dong/tep?slug=${encodeURIComponent(item.slug || '')}&ten=kiem-tra.md">Phiếu kiểm</a></div><div>Thư mục: ${escapeHtml(item.thu_muc_goi || '')}</div>` : '';
+      const links = item.co_goi ? `<div class="tu-dong-actions"><button type="button" data-copy="caption-tiktok.txt" data-slug="${slug}">Sao chép caption TikTok</button><button type="button" data-copy="caption-facebook.txt" data-slug="${slug}">Sao chép caption Facebook</button><button type="button" data-capcut="${slug}">Xuất CapCut Pro</button><a target="_blank" rel="noopener" href="/api/tu-dong/tep?slug=${encodeURIComponent(item.slug || '')}&ten=kiem-tra.md">Phiếu kiểm</a></div><div>Thư mục: ${escapeHtml(item.thu_muc_goi || '')}</div>` : '';
       return `<article class="tu-dong-row" data-testid="tu-dong-viec-${id}">${thumb}<div class="tu-dong-content"><strong>${escapeHtml(item.nguon || '')}</strong><span class="tu-dong-status">${escapeHtml(TU_DONG_STATUS[item.trang_thai] || 'Không rõ trạng thái')}</span>${item.thong_diep ? `<p>${escapeHtml(item.thong_diep)}</p>` : ''}${warnings ? `<ul>${warnings}</ul>` : ''}<small>${escapeHtml(item.tao_luc || '')}${Number.isFinite(Number(item.giay)) ? ` · ${escapeHtml(item.giay)} giây` : ''}</small>${links}<pre class="tu-dong-fallback" hidden></pre></div></article>`;
     }).join('') : `<p class="tu-dong-empty">${data.loi ? escapeHtml(data.loi) : 'Thả video vào dung-video/dau-vao/tu-dong/ (thư mục con = mã sản phẩm trong kho cảnh), rồi chạy dung-video/chay-tu-dong.bat.'}</p>`;
     list.querySelectorAll('[data-copy]').forEach((button) => button.addEventListener('click', async () => {
@@ -3179,6 +3184,35 @@ async function loadTuDong() {
       } catch {
         try { fallback.textContent = await tuDongText(button.dataset.slug, button.dataset.copy); } catch { fallback.textContent = 'Không tải được caption.'; }
         fallback.hidden = false;
+      }
+    }));
+    list.querySelectorAll('[data-capcut]').forEach((button) => button.addEventListener('click', async () => {
+      const row = button.closest('.tu-dong-content');
+      const fallback = row?.querySelector('.tu-dong-fallback');
+      const orig = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Đang xuất CapCut...';
+      try {
+        const res = await fetch('/api/capcut/export', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'kvai', slug: button.dataset.capcut })
+        });
+        const payload = await res.json();
+        if (!res.ok || !payload.ok) throw new Error(payload.output || 'Xuất CapCut thất bại');
+        button.textContent = 'Đã xuất CapCut Pro';
+        if (fallback) {
+          fallback.textContent = payload.output || `Đã xuất: ${payload.draft_dir}`;
+          fallback.hidden = false;
+        }
+      } catch (err) {
+        button.textContent = orig;
+        if (fallback) {
+          fallback.textContent = `Lỗi xuất CapCut: ${err.message}`;
+          fallback.hidden = false;
+        }
+      } finally {
+        button.disabled = false;
       }
     }));
     const busy = rows.some((x) => ['cho', 'dang-chuan-bi', 'dang-dung'].includes(x.trang_thai));
