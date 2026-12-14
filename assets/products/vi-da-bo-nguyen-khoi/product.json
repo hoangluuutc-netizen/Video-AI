@@ -1,0 +1,33 @@
+{
+  "id": "vi-da-bo-nguyen-khoi",
+  "name": "Ví da bò nguyên khối không đường chỉ may",
+  "shortName": "Ví da bò nguyên khối",
+  "sku": "VDB-LL-01",
+  "category": "Ví da / Phụ kiện thời trang",
+  "price": "490.000đ",
+  "salePrice": "490.000đ",
+  "discountBadge": "THIẾT KẾ ĐỘC BẢN",
+  "highlights": [
+    "100% da bò thật nguyên tấm gấp liền khối, không 1 đường chỉ may",
+    "Không lo bung chỉ, càng dùng da càng bóng đẹp",
+    "Đựng đủ thẻ ngân hàng, căn cước & tiền mặt phẳng phiu, siêu gọn"
+  ],
+  "immutableFeatures": [
+    "Dark brown genuine cowhide leather vertical wallet with zero stitching anywhere (monolithic single-sheet folded construction)",
+    "Debossed circular wreath and crown logo reading L&L LUXURY & LIFESTYLE at the bottom right corner of the front cover",
+    "Interior features 2 asymmetrical card pockets secured by 4 round silver metal rivets and natural raw brown suede inner top edge",
+    "Exact vertical rectangular proportions and fold thickness matching reference images"
+  ],
+  "forbiddenChanges": [
+    "Do NOT add any stitching, threads, or seam lines anywhere on the wallet",
+    "Do NOT alter, remove, or misspell the debossed L&L LUXURY & LIFESTYLE logo",
+    "Do NOT change the dark brown leather color, 4 silver rivets, or pocket geometry",
+    "Do NOT show any human face — hands and wallet only"
+  ],
+  "referenceImages": {
+    "front": "assets/products/vi-da-bo-nguyen-khoi/front.jpg",
+    "openInside": "assets/products/vi-da-bo-nguyen-khoi/open-inside.jpg",
+    "angle": "assets/products/vi-da-bo-nguyen-khoi/angle-half-open.jpg",
+    "lifestyle": "assets/products/vi-da-bo-nguyen-khoi/lifestyle-cards.jpg"
+  }
+}

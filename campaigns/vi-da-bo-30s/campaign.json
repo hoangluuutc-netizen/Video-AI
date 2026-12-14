@@ -1,0 +1,121 @@
+{
+  "id": "vi-da-bo-30s",
+  "title": "Ví da bò nguyên khối không đường chỉ may — ASMR 32s (Phương án 1)",
+  "productId": "vi-da-bo-nguyen-khoi",
+  "characterId": "linh-dan",
+  "museStyle": "tvc-studio-luxury",
+  "mode": "hybrid-ai",
+  "replaceSampleWithOwnAssets": true,
+  "style": "cinematic",
+  "hook": "Ví da bò thật mà không có một đường chỉ?",
+  "cta": "Chỉ 490.000đ, bấm giỏ hàng rinh ngay nhé!",
+  "flowLock": {
+    "productDimensionsCm": {
+      "length": "11",
+      "width": "8.5",
+      "height": "1.5"
+    },
+    "mcHeightCm": 168,
+    "productPlacementMode": "mc_hold",
+    "characterGender": "Nữ",
+    "characterOutfitProfile": "Hands only (no face shown), clean minimalist sleeves",
+    "usePropAsOutfit": false,
+    "productGeometryProfile": "Dark brown genuine cowhide monolithic folded wallet with zero stitching, debossed L&L LUXURY & LIFESTYLE logo at bottom right, 4 silver rivets inside",
+    "spatialPlacementProfile": "Hands and wallet only in 9:16 vertical frame on warm dark wooden or stone surface; preserve exact 1:1 scale of wallet relative to hand",
+    "environmentBible": "Minimalist cinematic warm directional side lighting (45 degrees), dark walnut wood / travertine stone surface, shallow depth of field",
+    "propsBible": "Only the wallet, bank cards, banknotes, and optional coffee cup/keys in scene 4 — zero extra clutter"
+  },
+  "postProduction": {
+    "liveLut": "none",
+    "roomToneAmbienceEnabled": true,
+    "audioFingerprintShield": true,
+    "cleanMetadataHashTag": true
+  },
+  "platforms": [
+    "tiktok",
+    "shopee",
+    "facebook",
+    "web"
+  ],
+  "scenes": [
+    {
+      "id": "scene-1-hook",
+      "type": "ai-lifestyle",
+      "durationSec": 4,
+      "cameraPreset": "macro-product",
+      "subtitle": "Ví da bò thật mà không có một đường chỉ?",
+      "visualAction": "Extreme close-up macro shot (hands and wallet only, NO face): A hand gently taps twice on the exact dark brown cowhide wallet from the reference image (zero stitching, crisp debossed L&L LUXURY & LIFESTYLE logo at bottom right) under warm directional studio light on a dark wood surface, then slowly turns the wallet to show its seamless folded edge.",
+      "setting": "Minimalist dark walnut wood table, warm 45-degree directional side lighting",
+      "keyframeSrc": "media/keyframes/scene-1-hook.png",
+      "qcStatus": "approved",
+      "startKeyframeSrc": "media/keyframes/scene-1-hook-start.png",
+      "endKeyframeSrc": "media/keyframes/scene-1-hook-end.png",
+      "museStyle": "tvc-studio-luxury",
+      "audioSrc": "media/audio/scene-1-hook.wav"
+    },
+    {
+      "id": "scene-2-unbox",
+      "type": "real-product-closeup",
+      "durationSec": 6,
+      "cameraPreset": "macro-product",
+      "subtitle": "Đỉnh ở chỗ cả chiếc ví được gấp từ đúng một miếng da bò nguyên tấm.",
+      "visualAction": "Top-down close-up of the exact monolithic folded interior of the wallet (4 round silver rivets, natural raw suede edge, zero stitching) showing single-sheet leather construction.",
+      "setting": "Minimalist studio surface, soft warm side light",
+      "keyframeSrc": "media/keyframes/scene-2-unbox.png",
+      "qcStatus": "approved",
+      "startKeyframeSrc": "media/keyframes/scene-2-unbox-start.png",
+      "endKeyframeSrc": "media/keyframes/scene-2-unbox-end.png",
+      "museStyle": "tvc-studio-luxury",
+      "audioSrc": "media/audio/scene-2-unbox.wav"
+    },
+    {
+      "id": "scene-3-demo",
+      "type": "real-product-closeup",
+      "durationSec": 9,
+      "cameraPreset": "ugc-handheld",
+      "subtitle": "Tối giản nhưng cân tất: thẻ ngân hàng, căn cước, tiền mặt bỏ vào phẳng phiu, gọn nhẹ, đút túi không cộm.",
+      "visualAction": "45-degree cinematic close-up of the wallet holding bank cards and flat cash neatly inside the two rivet-fastened leather pockets on stone surface.",
+      "setting": "Travertine stone plinth with warm sunlight shadows",
+      "keyframeSrc": "media/keyframes/scene-3-demo.png",
+      "qcStatus": "approved",
+      "startKeyframeSrc": "media/keyframes/scene-3-demo-start.png",
+      "endKeyframeSrc": "media/keyframes/scene-3-demo-end.png",
+      "museStyle": "tvc-studio-luxury",
+      "audioSrc": "media/audio/scene-3-demo.wav"
+    },
+    {
+      "id": "scene-4-proof",
+      "type": "real-product-closeup",
+      "durationSec": 9,
+      "cameraPreset": "macro-product",
+      "subtitle": "Không chỉ may nên khỏi lo bung rách. Da thật càng dùng càng bóng, đi học hay đi làm cầm đều cực gu.",
+      "visualAction": "3D half-open angle revealing thick folded cowhide leather edges, rich natural grain, and zero stitching.",
+      "setting": "Clean minimalist studio surface with warm directional highlight",
+      "keyframeSrc": "media/keyframes/scene-4-proof.png",
+      "qcStatus": "approved",
+      "startKeyframeSrc": "media/keyframes/scene-4-proof-start.png",
+      "endKeyframeSrc": "media/keyframes/scene-4-proof-end.png",
+      "museStyle": "tvc-studio-luxury",
+      "audioSrc": "media/audio/scene-4-proof.wav"
+    },
+    {
+      "id": "scene-5-cta",
+      "type": "offer-cta",
+      "durationSec": 3,
+      "cameraPreset": "cta-hero",
+      "subtitle": "Chỉ 490.000đ, bấm giỏ hàng rinh ngay nhé!",
+      "visualAction": "Hero front shot of the exact cowhide wallet with L&L LUXURY & LIFESTYLE debossed logo, price tag 490.000đ and order button.",
+      "setting": "Clean studio hero shot",
+      "keyframeSrc": "media/keyframes/scene-5-cta.png",
+      "qcStatus": "approved",
+      "startKeyframeSrc": "media/keyframes/scene-5-cta-start.png",
+      "endKeyframeSrc": "media/keyframes/scene-5-cta-end.png",
+      "museStyle": "tvc-studio-luxury",
+      "audioSrc": "media/audio/scene-5-cta.wav"
+    }
+  ],
+  "voiceoverSrc": "media/audio/voiceover-full.mp3",
+  "subtitlesSrtSrc": "media/audio/subtitles.srt",
+  "subtitlesAssSrc": "media/audio/subtitles.ass",
+  "subtitlesWordsSrc": "media/audio/words.json"
+}
