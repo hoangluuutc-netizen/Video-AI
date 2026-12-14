@@ -62,7 +62,14 @@ Phong cách mẫu là TVC (không người nói): nhịp nói lấy từ `kvai.t
 1. Khi chủ dự án nhờ viết caption/chữ bìa cho video `<slug>`, chỉ đọc `thanh-pham/<slug>/work/transcript_for_claude.md`,
    `thanh-pham/<slug>/goi-dang/kiem-tra.md` và `mau-dang/san-pham.toml` nếu cần tên sản phẩm. Không mở video.
 2. Viết `thanh-pham/<slug>/work/chu_dang.toml`:
-   `version = 1`, `chu_bia`, `hook`, `tom_tat`, `ten_san_pham`, `hashtag` theo mẫu trong task GD1A2-CAPTION-CLAUDE.
+   ```toml
+   version = 1
+   chu_bia = "Ví da bò may tay cho mùa lễ"
+   hook = "Món quà Noel và Valentine bằng da bò thật, may tay tỉ mỉ"
+   tom_tat = "Da bò 100%, đường may thủ công. Gọn, nhiều ngăn thẻ."
+   ten_san_pham = "Ví da bò nữ"
+   hashtag = ["vidabo", "quatangnoel"]
+   ```
    Chỉ nói điều người nói đã nói; không thêm tính năng, chất liệu hay khuyến mãi. Chỉ dùng số/giá đã được đọc và giữ đúng giá trị.
    Không dùng cụm CHẶN trong `mau-dang/tu-quang-cao.toml`, kể cả khi người nói đã nói. Sửa lỗi nhận dạng theo ngữ cảnh
    (ví dụ “giá hàng” → “giỏ hàng”), chính tả và tên riêng. `chu_bia` ≤ 42 ký tự, gợi tò mò về lợi ích/đối tượng/dịp;

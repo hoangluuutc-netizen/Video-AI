@@ -16,6 +16,12 @@
 - **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` **247 passed**; `npm.cmd test` **207/207**; `npx.cmd playwright test -g "L —" --reporter=line` **1 passed**; `node scripts/validate-assets.mjs` OK (3 cảnh báo PNG tách nền đã có); `git diff --check` sạch.
 - **Rủi ro/tiếp nhận:** Không chạy `goi-dang` trên fixture video mẫu thuộc mục nghiệm thu Claude; Python test bao gồm chữ hợp lệ, lỗi số và xác nhận gói cũ giữ nguyên byte. Chờ Claude kiểm trên fixture mẫu rồi duyệt.
 
+### Vòng sửa 1 — Codex (14/12/2026)
+
+- Chốt số giờ kiểm mọi câu giữ lại sau `removed`/`fixes`, vẫn giữ hành vi hook/tóm tắt; số thường và tiền khớp theo giá trị, phần trăm chỉ khớp phần trăm; skill có mẫu TOML 6 dòng.
+- Kiểm tra: `.venv\Scripts\python -m pytest -q -m "not slow"` **251 passed**; `npm.cmd test` **207/207**.
+- Rủi ro: chưa chạy tạo gói trên fixture video mẫu; không commit/push/merge.
+
 ## Bàn giao Codex — GD1A-TU-DONG, Vòng sửa 1 (10/12/2026)
 
 - **Trạng thái:** Đã sửa các mục 1–14 trong TASK trên `task/GD1A-TU-DONG`; chưa commit/push/merge. Claude đã chạy thật trước vòng này; Codex không chạy lại pipeline/video.

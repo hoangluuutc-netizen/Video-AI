@@ -39,6 +39,21 @@ def test_kiem_chu_dang_accepts_equivalent_spoken_number_forms():
     assert kiem_chu_dang(copy, "Ví giá một trăm chín mươi chín nghìn, chất lượng một trăm phần trăm", _terms()) == []
 
 
+@pytest.mark.parametrize(("copy_number", "spoken_number"), [
+    ("199.000đ", "một trăm chín mươi chín nghìn"),
+    ("199.000", "199.000đ"),
+])
+def test_money_and_plain_numbers_match_by_value(copy_number, spoken_number):
+    copy = ChuDang(version=1, chu_bia=f"Ví giá {copy_number}")
+    assert kiem_chu_dang(copy, f"Ví giá {spoken_number}", _terms()) == []
+
+
+def test_percentage_does_not_match_plain_number_or_money():
+    copy = ChuDang(version=1, chu_bia="Giảm 50%")
+    assert any('Số "50%"' in error for error in kiem_chu_dang(copy, "Giảm 50 nghìn", _terms()))
+    assert any('Số "50%"' in error for error in kiem_chu_dang(copy, "Giảm 50", _terms()))
+
+
 def test_canh_bao_terms_do_not_block_copy():
     copy = ChuDang(version=1, chu_bia="Ví da thật", hook="", tom_tat="", hashtag=[])
     assert kiem_chu_dang(copy, "", _terms()) == []

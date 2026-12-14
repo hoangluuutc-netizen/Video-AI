@@ -256,6 +256,18 @@ def _retained_words(timeline: dict, sentences: list[dict] | None, resolved: dict
             for token in caption.split()]
 
 
+def _all_retained_words(timeline: dict, sentences: list[dict] | None, resolved: dict | None) -> list[dict]:
+    """Return retained words across all sentences, applying approved removals and fixes."""
+    removed = set((resolved or {}).get("removed", []))
+    if sentences:
+        kept = [row for row in sentences
+                if any(word_id not in removed for word_id in row.get("word_ids", []))]
+        if kept:
+            return [word for sentence in kept for word in _sentence_words(timeline, sentence, resolved)]
+    return [{"text": token, "start": at, "end": at} for at, caption in _events(timeline)
+            for token in caption.split()]
+
+
 def _chunks_text(words: list[dict], minimum: int, maximum: int, max_chunks: int = 1) -> tuple[str, bool]:
     remaining = words
     chunks = []
@@ -489,7 +501,7 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
     product = products.get(san_pham or "", {})
     common = template.get("chung", {}).get("hashtag", [])
     if chu_dang:
-        retained = _retained_words(timeline, sentences, resolved)
+        retained = _all_retained_words(timeline, sentences, resolved)
         spoken_text = " ".join(str(word.get("text", "")) for word in retained)
         terms_path = Path(__file__).resolve().parent.parent / "mau-dang" / "tu-quang-cao.toml"
         terms = tomllib.loads(terms_path.read_text(encoding="utf-8")) if terms_path.is_file() else {"chan": {"cum": []}}

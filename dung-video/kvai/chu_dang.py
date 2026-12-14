@@ -162,7 +162,11 @@ def kiem_chu_dang(chu: ChuDang, spoken_text: str, terms: dict) -> list[str]:
         for start, end in _number_spans(text):
             phrase = text[start:end]
             parsed = gia_tri_so(phrase)
-            if parsed is None or parsed not in spoken_values:
+            matches_spoken = parsed is not None and any(
+                value == parsed[0] and ((kind == "phan_tram") == (parsed[1] == "phan_tram"))
+                for value, kind in spoken_values
+            )
+            if not matches_spoken:
                 errors.append(f'Số "{phrase}" ({name}) không có trong lời nói — chỉ dùng số/giá người nói đã đọc.')
 
     all_fields = [*fields, ("hashtag", " ".join(chu.hashtag))]

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kvai.goi_dang import (_checks, _cover_filter, _cover_text_filter, _hashtags, _hook, _map_output_time,
+from kvai.goi_dang import (_all_retained_words, _checks, _cover_filter, _cover_text_filter, _hashtags, _hook, _map_output_time,
                            _sentence_events, _drop_greeting, cat_theo_khoang_nghi,
                            _number_spans, _render_caption, _srt_time, _summary,
                            chon_thoi_diem_bia, create)
@@ -91,6 +91,29 @@ def test_hook_and_summary_use_retained_sentences_and_caption_fixes():
     resolved = {"removed": [1, 2], "fixes": [[[3, 4], "Chất liệu mềm."]]}
     assert _hook(timeline, 100, sentences, resolved) == "Chất liệu mềm."
     assert _summary(timeline, sentences, resolved) == "Dễ mang theo."
+
+
+def test_all_retained_words_includes_later_sentences_and_excludes_removed_words():
+    timeline = {
+        "segments": [{"src_start": 0, "src_end": 4}],
+        "captions": [
+            {"start": 0.1, "end": 0.8, "lines": [[{"text": "Mở đầu."}]]},
+            {"start": 1.1, "end": 1.8, "lines": [[{"text": "Da"}, {"text": "bò"}, {"text": "một"}, {"text": "trăm"}, {"text": "phần"}, {"text": "trăm."}]]},
+            {"start": 2.1, "end": 2.8, "lines": [[{"text": "Giá"}, {"text": "999k."}]]},
+        ],
+    }
+    sentences = [
+        {"word_ids": [1], "start": 0, "end": 0.9, "text": "Mở đầu."},
+        {"word_ids": [2, 3, 4, 5, 8, 9], "start": 1, "end": 1.9, "text": "Da bò một trăm phần trăm."},
+        {"word_ids": [6, 7], "start": 2, "end": 2.9, "text": "Giá 999k."},
+    ]
+    from kvai.chu_dang import ChuDang, kiem_chu_dang
+    words = _all_retained_words(timeline, sentences, {"removed": [7], "fixes": []})
+    spoken = " ".join(word["text"] for word in words)
+    assert spoken == "Mở đầu. Da bò một trăm phần trăm. Giá"
+    assert kiem_chu_dang(ChuDang(version=1, chu_bia="100%"), spoken, {"chan": {"cum": []}}) == []
+    assert any('Số "999k"' in error for error in
+               kiem_chu_dang(ChuDang(version=1, chu_bia="Giá 999k"), spoken, {"chan": {"cum": []}}))
 
 
 def _words(text, gaps):
