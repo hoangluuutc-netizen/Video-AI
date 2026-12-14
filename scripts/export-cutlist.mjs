@@ -7,7 +7,7 @@ import { inferLiveLut, inferMuseStyle, readJson } from './lib/prompt-builder.mjs
 import { generateCampaignVoiceover } from './generate-voiceover.mjs';
 import { detectVideoEncoder, execFfmpegAsync, runWithConcurrency, hasFfmpegFilter } from './lib/ffmpeg-encoder.mjs';
 import { getApprovalState } from './lib/kol-consent.mjs';
-import { generateSceneAss } from './lib/ass-subtitles.mjs';
+import { assFontsDirOption, generateSceneAss } from './lib/ass-subtitles.mjs';
 import { formatPriceMentions, formatVnd } from './lib/vnd.mjs';
 import { pickProductDisplayImage } from './lib/product-image.mjs';
 import { TIKTOK_REELS_9x16, buildVerticalLayerFilters, computeVerticalLayout, fitVerticalSubtitle, getVerticalTextOverlayRects } from './lib/safe-zone.mjs';
@@ -82,7 +82,7 @@ function buildSceneOverlays(scene, idx, ctx, tmpDir, fontEsc) {
   let assFilter = '';
   const sceneAss = path.join(ctx.campaignDir, 'media', 'audio', `scene-${scene.id}.ass`);
   if (ctx.burnAss && fs.existsSync(sceneAss)) {
-    assFilter = `,ass='${escFilterPath(sceneAss)}':fontsdir='C\\:/Windows/Fonts'`;
+    assFilter = `,ass='${escFilterPath(sceneAss)}'${assFontsDirOption()}`;
   }
   let draftFilter = '';
   if (ctx.draftText && fontEsc) {

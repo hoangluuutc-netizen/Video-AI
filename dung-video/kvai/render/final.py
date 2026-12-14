@@ -40,10 +40,8 @@ def render(tl: Timeline, work: Path, out: Path, preview: bool = False) -> Path:
             "-c:v", encoder]
     if preview:
         args.extend(["-preset", "ultrafast", "-crf", "28"])
-    elif encoder == "h264_qsv":
-        args.extend(["-global_quality", "20"])
     else:
-        args.extend(["-crf", "18"])
+        args.extend(ffmpeg.encoder_quality_args(encoder))
     total = sum(segment.src_end - segment.src_start for segment in tl.segments)
     args.extend(["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", str(total),
                  "-movflags", "+faststart", str(out)])

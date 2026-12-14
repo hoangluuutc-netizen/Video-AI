@@ -487,3 +487,19 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 - Chủ dự án yêu cầu kiểm tra khả năng kết hợp và gộp `D:\Kho Video AI` vào dự án này. Đánh giá: hợp mục tiêu ("quay thật, AI làm biên tập/hậu kỳ"); stack khác (Python + FFmpeg) nên đặt thành mô-đun độc lập `dung-video/`, không trộn với Node/Remotion.
 - `git subtree add --prefix=dung-video` giữ nguyên lịch sử 50+ commit; dời (không chép) video, mô hình, `.venv` (~9 GB, cùng ổ D). Sửa MediaPipe không mở được đường dẫn có dấu ("tạo") → nạp mô hình bằng bộ đệm; CTranslate2, FFmpeg/libass, Pillow đã thử đạt với đường dẫn có dấu.
 - Kiểm tại chỗ mới: `kvai doctor` đạt; pytest + `golden check` (xem `dung-video/docs/NHAT_KY.md`). Kiểm của dự án mẹ không bị ảnh hưởng (e2e chỉ chép `assets/`, `campaigns/`).
+
+## 2026-12-12 — Antigravity: Tích hợp xuất bản nháp CapCut Pro cục bộ (0 AI Credits)
+- Xác nhận CapCut Desktop `10.0.0.4298` trên máy dùng `draft_content.json` dạng JSON thuần (`version: 360000`, `new_version: "197.0.0"`).
+- Dựng lõi xuất CapCut dùng chung tại `dung-video/kvai/capcut/` (`spec.py`, `policy.py`, `builder.py`, `from_timeline.py`) + 3 lệnh CLI (`capcut`, `capcut-tu-spec`, `capcut-status`) trong `dung-video/kvai/cli.py`:
+  - Chuyển đủ track video cắt đoạn, keyframe zoom/push-in, B-roll/ảnh sản phẩm PNG gốc (Zero-AI-Pixel), phụ đề tiếng Việt có highlight từ nhấn, tiêu đề/nhãn, tách riêng track giọng nói và nhạc nền; cập nhật `root_meta_info.json` có sao lưu `.bak` và ghi nguyên tử.
+  - **Lá chắn Pro-Only (`policy.py`)**: tự động kiểm duyệt toàn bộ JSON trước khi ghi đĩa, khóa cứng mọi cờ AIGC/Credits/Smart Cutout/Cloud stock (`credits_required = 0`).
+- Nối luồng chiến dịch (`scripts/lib/capcut-spec.mjs`, `scripts/export-capcut.mjs`), thêm API `GET /api/capcut/status`, `POST /api/capcut/export` + hành động `export-capcut` trong `scripts/dashboard-server.mjs` và nút **"Xuất sang CapCut Pro"** trên `dashboard/index.html` + `dashboard/app.js`.
+- Kiểm thử đạt 100%: `pytest -q -m "not slow"` **215/215** (`tests/test_capcut_export.py` 4/4); `npm.cmd test` **207/207** (`scripts/tests/capcut-spec.test.mjs` 2/2); E2E L **1/1**; `validate-assets.mjs` + `smoke-test.mjs` đạt; không sửa dữ liệu sản phẩm gốc, chưa commit/push.
+
+## 2026-12-14 — Codex: GD1A-TU-DONG, Vòng sửa 2 cuối
+- R2-1–R2-3: cắt cụm theo khoảng nghỉ, bỏ lời chào tiền tố và dùng cụm đó cho bìa/hook/tóm tắt; R2-4 cảnh báo edit plan chưa biên tập, khử cảnh báo trùng; R2-5 `watch(once=True)` trả mã 1 khi khóa bận.
+- Kiểm tra: pytest not slow **219 passed**; `npm.cmd test` **207/207**; `node scripts/validate-assets.mjs` hợp lệ (3 cảnh báo PNG tách nền có từ trước); `git diff --check` sạch. Thử trên JSON fixture thật đã lưu, không dựng video; không chạm CapCut/dữ liệu sản phẩm, không commit/push.
+
+## 2026-12-14 — Claude: nghiệm thu GD1A-TU-DONG, gộp main (chưa đẩy)
+- Chủ dự án: "Gộp, làm caption bằng Claude". Bộ đủ trên nhánh: unit 207/207, pytest 219/219 (not slow), e2e 20/20, validate + typecheck đạt; smoke-test hỏng ở `/api/ai-remake` do lỗi có sẵn (lệch tham số `aiRemake` khi cấu hình chọn Gemini, từ 16/11) — không liên quan GĐ 1a.
+- Chạy thật video 73 s: `xong` sau 819 s, đủ 7 tệp gói đăng, video gốc nguyên (băm). Chữ bìa/caption máy cắt còn vụng (mốc từ PhoWhisper liền nhau) → việc kế GD1A2: Claude viết chữ đăng bài.

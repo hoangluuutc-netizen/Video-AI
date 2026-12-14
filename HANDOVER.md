@@ -1,7 +1,7 @@
 # HANDOVER — Tạo video AI
 
 - **Ngày:** 2026-12-01
-- **Agent:** Claude (không có thợ đang ghi)
+- **Agent:** Codex — task/GD1A2-CAPTION-CLAUDE (gói đăng đọc chữ do Claude viết), giao 14/12/2026
 - **Mã task:** — (chu trình tối ưu 5 vòng đã đóng)
 - **Nhánh:** `main`
 - **Trạng thái:** Vòng 1–5 đã gộp + đẩy (mới nhất P10 footage quay thật rõ nét). Chu trình tối ưu đóng.
@@ -23,7 +23,7 @@
 
 ## Bước tiếp theo
 
-0. (10/12, nghiên cứu xong — CHỜ DUYỆT HƯỚNG, báo cáo `docs/nghien-cuu/Y_TUONG_EDITOR_AI.md`) Chủ dự án giao: nghiên cứu ý tưởng "phần mềm edit video chạy trên máy, có AI" (28 gói style, 90 template, ~200 khối HyperFrames, AI dựng bằng Claude, b-roll/nhạc/SFX tự động, hàng loạt từ Excel, clone style, tự lái thả video thô ~2 phút, thư mục tự động, cắt video dài, gõ chủ đề ra video, lịch đăng + tự đăng YouTube) TRƯỚC khi triển khai/tối ưu lại. Đã xong: kiểm hiện trạng 09/12 (unit 203/203, validate, smoke, typecheck đạt; e2e chạy nền → `%TEMP%/e2e-0912.log`). Đã có: đối chiếu tính năng, tra cứu (HyperFrames Apache 2.0; Remotion tốn phí từ 4 người; YouTube API bỏ khóa riêng tư từ 02/11/2026; TikTok chưa kiểm định chỉ đăng riêng tư; Luật AI 134/2025 + NĐ 142/2026 miễn nhãn khi chỉ chỉnh sửa kỹ thuật), lộ trình 5 giai đoạn. 10/12 chủ dự án chốt: TMĐT sàn + Facebook (landing, ads, trang), 1 người (Remotion miễn phí), TikTok + Facebook, Windows. Lộ trình bản 2 (mục 6) chờ duyệt GĐ 1a; khuyến nghị chưa mua Mac mini (mục 7). Chưa sửa mã.
+0. (14/12) **GĐ 1a ĐÃ GỘP `main`** (chưa đẩy): thư mục tự động `dung-video/dau-vao/tu-dong/<mã SP>/` + `chay-tu-dong.bat` → dựng 9:16 + gói đăng 7 tệp (`goi-dang/`: video, ảnh bìa có/không chữ, caption TikTok/Facebook, SRT, phiếu kiểm Luật QC + số/giá); thẻ "Video tự động" trên Dashboard; bộ mã hóa/phông không phụ thuộc Windows; kèm xuất bản nháp CapCut Pro (Antigravity 12/12) và SP ví da bò (chỉ tệp nhẹ). Chạy thật 73 s video: xong, 819 s (chuẩn bị 6,5 ph + dựng/kiểm 7,2 ph). Hạn chế đã biết: chữ bìa/hook/tóm tắt do máy cắt còn vụng (PhoWhisper trả mốc từ liền nhau, không có khoảng nghỉ) → việc kế GD1A2: Claude viết chữ đăng bài (`TASK_GD1A2-CAPTION-CLAUDE.md`). Tồn đọng: smoke-test hỏng ở `/api/ai-remake` khi `ai-config.json` chọn Gemini — lỗi lệch tham số `aiRemake` có từ 16/11 (chưa tốn phí); sửa thì phải cho smoke-test không gọi API trả phí.
 1. Chủ dự án: tải ảnh PNG nền trong suốt cho vòi sen; quay clip thật rồi bấm "📌 Đây là clip tôi tự quay" ở cảnh quay thật (Bước 4).
 
 ## P5 Remotion (01/12) — Codex làm, Claude nghiệm thu đạt
@@ -69,3 +69,11 @@
 - Thêm gắn/bỏ gắn clip theo sản phẩm trên Dashboard; clip `real-footage` đáng tin cậy được FFmpeg dựng rõ toàn khung, giữ phụ đề an toàn và âm thanh; clip chưa gắn giữ nhánh làm mờ cũ. Remotion tiếp tục dùng chính sách tin cậy hiện có.
 - Đã chạy: `npm.cmd test` 203/203; `npx.cmd playwright test -g "K —" --reporter=line` 1/1; `npx.cmd playwright test -g "D —" --reporter=line` 1/1, e2e trên bản sao.
 - Claude nghiệm thu đạt: bản sao gắn clip qua API → FFmpeg + Remotion cảnh đó rõ nét toàn khung, clip chưa gắn vẫn mờ; Dashboard gắn/hủy/bỏ gắn đúng, 390px không tràn trang. Claude sửa: hộp xác nhận không escape HTML; đổi SP thì vẽ lại bảng cảnh. Đủ bộ: unit 203/203, e2e 19/19, validate + smoke + typecheck đạt, dữ liệu thật không đổi.
+
+## Tích hợp CapCut Pro cục bộ — 0 AI Credits (12/12/2026, Antigravity — chưa commit)
+
+- **Đã làm:** Xây dựng bộ xuất bản nháp CapCut Desktop 10.0 dùng chung cho cả `dung-video/` (`kvai`) và Dashboard chiến dịch (`campaigns/`), có lá chắn `policy.py` kiểm duyệt bắt buộc khóa cứng 0 tính năng AI Credits / trả phí thêm.
+- **Tệp tạo mới:** `dung-video/kvai/capcut/{__init__.py,spec.py,policy.py,builder.py,from_timeline.py}`, `dung-video/tests/test_capcut_export.py`, `scripts/lib/capcut-spec.mjs`, `scripts/export-capcut.mjs`, `scripts/tests/capcut-spec.test.mjs`.
+- **Tệp chỉnh sửa gọn:** `dung-video/kvai/cli.py`, `scripts/dashboard-server.mjs`, `dashboard/index.html`, `dashboard/app.js`, `docs/NHAT_KY.md`, `HANDOVER.md`, `dung-video/HANDOVER.md`.
+- **Kiểm tra đạt 100%:** `pytest -q -m "not slow"` **215 passed**; `npm.cmd test` **207/207**; Playwright E2E `L —` **1/1**; `validate-assets.mjs` + `smoke-test.mjs` đạt; `git diff --check` sạch; không sửa dữ liệu sản phẩm gốc, chưa commit/push.
+- **Bước kế (nếu chủ dự án muốn kiểm chứng trực tiếp):** Xuất thử 1 bản nháp mẫu vào `%LocalAppData%\CapCut\User Data\Projects\com.lveditor.draft` rồi mở trên CapCut Pro `10.0.0.4298` để xác nhận mở mượt và Export 0 AI Credits.

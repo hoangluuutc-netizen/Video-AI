@@ -387,3 +387,50 @@ test('I — Điện thoại 390px không cuộn ngang', async ({ page }) => {
   }));
   expect(dimensions.width).toBeLessThanOrEqual(dimensions.viewport);
 });
+
+test('L — Thẻ video tự động trên bản sao', async ({ page, request }) => {
+  const taskDir = path.join(dataRoot, 'dung-video', 'thanh-pham', '_tu-dong');
+  const slug = 'e2e-video-tu-dong';
+  const packDir = path.join(dataRoot, 'dung-video', 'thanh-pham', slug, 'goi-dang');
+  const ledger = path.join(taskDir, 'so-viec.json');
+  fs.mkdirSync(packDir, { recursive: true });
+  fs.mkdirSync(taskDir, { recursive: true });
+  const original = fs.existsSync(ledger) ? fs.readFileSync(ledger) : null;
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XioAAAAASUVORK5CYII=', 'base64');
+  try {
+    fs.writeFileSync(path.join(packDir, 'anh-bia.png'), png);
+    fs.writeFileSync(path.join(packDir, 'caption-tiktok.txt'), 'Hook xác thực');
+    fs.writeFileSync(path.join(packDir, 'caption-facebook.txt'), 'Tóm tắt xác thực');
+    fs.writeFileSync(path.join(packDir, 'kiem-tra.md'), '# Phiếu kiểm');
+    fs.writeFileSync(ledger, JSON.stringify({ version: 1, viec: [{ id: 'e2e1', nguon: 'clip.mp4', san_pham: null,
+      phong_cach: 'thuong-mai', slug, trang_thai: 'xong', canh_bao: [], thong_diep: '', tao_luc: '2026-12-10T10:00:00+07:00',
+      giay: 12, goi_dang: `thanh-pham/${slug}/goi-dang` }] }));
+    const response = await request.get('/api/tu-dong/viec');
+    expect(response.status()).toBe(200);
+    expect((await response.json()).viec[0].co_goi).toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.locator('#tu-dong-panel summary').click();
+    await expect(page.getByTestId('tu-dong-viec-e2e1')).toBeVisible();
+    await page.getByTestId('tu-dong-viec-e2e1').evaluate((row) => row.setAttribute('data-e2e-keep-node', 'yes'));
+    await page.locator('#tu-dong-panel summary').click();
+    await page.locator('#tu-dong-panel summary').click();
+    await expect(page.getByTestId('tu-dong-viec-e2e1')).toHaveAttribute('data-e2e-keep-node', 'yes');
+    expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=anh-bia.png`)).status()).toBe(200);
+    expect((await request.get('/api/tu-dong/tep?slug=../x&ten=kiem-tra.md')).status()).toBe(400);
+    expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=video-9x16.mp4`)).status()).toBe(400);
+    expect((await request.get('/api/tu-dong/tep?slug=slug-khong-co&ten=kiem-tra.md')).status()).toBe(404);
+    fs.writeFileSync(ledger, JSON.stringify({ version: 1, viec: [{ id: 'e2e2', nguon: 'loi.mp4', san_pham: null,
+      phong_cach: 'thuong-mai', slug: 'e2e-failed', trang_thai: 'loi', canh_bao: [], thong_diep: 'Lỗi thử',
+      tao_luc: '2026-12-10T10:01:00+07:00', giay: 1, goi_dang: null }] }));
+    await page.reload();
+    await page.locator('#tu-dong-panel summary').click();
+    await expect(page.getByTestId('tu-dong-summary')).toContainText('1 lỗi');
+    const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth,
+      offenders: [...document.querySelectorAll('body *')].filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 12).map((el) => [el.tagName, el.id, el.className, Math.round(el.getBoundingClientRect().right)]) }));
+    expect(dimensions.width, JSON.stringify(dimensions.offenders)).toBeLessThanOrEqual(dimensions.viewport);
+  } finally {
+    if (original) fs.writeFileSync(ledger, original); else fs.rmSync(ledger, { force: true });
+    fs.rmSync(path.join(dataRoot, 'dung-video', 'thanh-pham', slug), { recursive: true, force: true });
+  }
+});

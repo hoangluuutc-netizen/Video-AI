@@ -131,20 +131,40 @@ function collectReferenceParts(product, character) {
   return parts;
 }
 
-async function callInteractionsApi(apiKey, model, input) {
+async function callInteractionsApi(apiKey, model, input, extraPayload = {}) {
   const res = await fetch(INTERACTIONS_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey
     },
-    body: JSON.stringify({ model, input })
+    body: JSON.stringify({ model, input, ...(extraPayload || {}) })
   });
   if (!res.ok) {
     const errText = await res.text();
     throw new Error(`HTTP ${res.status}: ${errText}`);
   }
   return res.json();
+}
+
+function extractVideoUri(response) {
+  if (response?.output_video?.uri) return response.output_video.uri;
+  if (Array.isArray(response?.outputs)) {
+    const found = response.outputs.find((o) => o.type === 'video' && o.uri);
+    if (found) return found.uri;
+  }
+  return null;
+}
+
+async function downloadMediaFromUri(uri, apiKey) {
+  const res = await fetch(uri, {
+    headers: { 'x-goog-api-key': apiKey }
+  });
+  if (!res.ok) {
+    throw new Error(`Không tải được video từ URI (HTTP ${res.status})`);
+  }
+  const ab = await res.arrayBuffer();
+  return Buffer.from(ab);
 }
 
 function extractBase64Media(response, kind) {
@@ -389,12 +409,29 @@ async function processSceneVideo(scene, ctx) {
   } else {
     // Truyền ảnh đúng 100% thứ tự Dynamic REF MAP (First-Frame, End-Frame, Last-Frame cảnh trước, SP, MC)
     const input = [...refPlan.absPaths.map(toImagePart), { type: 'text', text: chosenPrompt }];
-    const response = await callInteractionsApi(apiKey, model, input);
+    const omniDur = Math.min(15, Math.max(3, Math.round(dur)));
+    const extraPayload = model.includes('omni')
+      ? {
+          response_format: {
+            type: 'video',
+            delivery: 'uri',
+            aspect_ratio: '9:16',
+            duration: `${omniDur}s`,
+            resolution: '720p'
+          }
+        }
+      : {};
+    const response = await callInteractionsApi(apiKey, model, input, extraPayload);
     const b64 = extractBase64Media(response, 'video');
-    if (!b64) {
-      throw new Error(`Không nhận được dữ liệu video từ API cho cảnh "${scene.id}"`);
+    const videoUri = b64 ? null : extractVideoUri(response);
+    if (b64) {
+      fs.writeFileSync(absOut, Buffer.from(b64, 'base64'));
+    } else if (videoUri) {
+      const buf = await downloadMediaFromUri(videoUri, apiKey);
+      fs.writeFileSync(absOut, buf);
+    } else {
+      throw new Error(`Không nhận được dữ liệu video từ API cho cảnh "${scene.id}" (outputs=${JSON.stringify(response?.outputs || []).slice(0, 220)})`);
     }
-    fs.writeFileSync(absOut, Buffer.from(b64, 'base64'));
   }
   putCachedAi(cacheKey, absOut, 'mp4');
   recordCost(campaignDir, { step: 'video', model, usd: Math.round(dur * (PRICE_TABLE_USD[model] ?? 0) * 100) / 100, cacheHit: false, sceneId: scene.id });

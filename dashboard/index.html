@@ -33,6 +33,10 @@
         <button type="button" class="nav-tab" data-step="5" data-testid="stepper-tab-5" onclick="goToStep(5)">5. Trợ lý QA</button>
         <button type="button" class="nav-tab" data-step="6" data-testid="stepper-tab-6" onclick="goToStep(6)">6. Xuất &amp; Nghiệm thu</button>
       </nav>
+      <details class="tu-dong-panel" id="tu-dong-panel" data-testid="tu-dong-card">
+        <summary data-testid="tu-dong-summary">📥 Video tự động — đang tải...</summary>
+        <div id="tu-dong-list" class="tu-dong-list"></div>
+      </details>
 
       <div class="nav-actions">
         <div class="dual-mode-switch" role="tablist" aria-label="Chế độ giao diện Dual-Mode">
@@ -885,6 +889,7 @@
           <div class="compact-fold-body" style="display:flex;flex-direction:column;gap:14px;">
             <div class="btn-row">
               <button type="button" class="btn" onclick="triggerBackendAction('render-all-ratios')">📐 Xuất 3 Tỷ Lệ (9:16 + 1:1 + 16:9)</button>
+              <button type="button" class="btn btn-primary" data-testid="export-capcut-pro-btn" onclick="triggerBackendAction('export-capcut', 4)">🎬 Xuất sang CapCut Pro (0 AI Credits)</button>
               <button type="button" class="btn" onclick="triggerBackendAction('export-cutlist')">📋 Xuất Cutlist CapCut</button>
               <button type="button" class="btn btn-outline" onclick="downloadCampaignFile('out/capcut-premiere-project.json', 'capcut-premiere-project.json')">📦 Tải CapCut/Premiere (.json)</button>
               <button type="button" class="btn btn-outline" onclick="downloadCampaignFile('out/subtitles.srt', 'subtitles.srt')">📥 Tải Phụ Đề (.srt)</button>

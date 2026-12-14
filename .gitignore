@@ -39,3 +39,6 @@ Thumbs.db
 test-results/
 playwright-report/
 /.e2e-tmp/
+
+# Ảnh sản phẩm gốc không đưa vào git (chủ dự án chọn 14/12/2026)
+assets/products/vi-da-bo-nguyen-khoi/*.jpg

@@ -200,6 +200,31 @@ def build_parser() -> argparse.ArgumentParser:
     golden_save_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
     golden_check_parser = golden_commands.add_parser("check", help="Dựng lại và so với mẫu chuẩn")
     golden_check_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
+    auto_parser = commands.add_parser("tu-dong", help="Theo dõi thư mục đầu vào và dựng video tự động")
+    auto_parser.add_argument("--mot-lan", action="store_true", help="Quét và xử lý một lượt rồi thoát")
+    auto_parser.add_argument("--thu-muc", type=Path, help="Thư mục đầu vào")
+    auto_parser.add_argument("--work-root", type=Path, help="Gốc đầu ra biệt lập")
+    auto_parser.add_argument("--style", help="Phong cách DNA")
+    post_parser = commands.add_parser("goi-dang", help="Tạo gói đăng bài cho video đã dựng")
+    post_parser.add_argument("slug", help="Mã video đã dựng")
+    post_parser.add_argument("--style", required=True, help="Phong cách DNA")
+    post_parser.add_argument("--san-pham", help="Mã sản phẩm trong kho cảnh")
+    post_parser.add_argument("--work-root", type=Path, help="Gốc đầu ra biệt lập")
+    capcut_parser = commands.add_parser("capcut", help="Xuất timeline đã dựng sang bản nháp CapCut Pro (0 AI Credits)")
+    capcut_parser.add_argument("slug", help="Mã video trong thanh-pham")
+    capcut_parser.add_argument("--ten", help="Tên dự án hiển thị trong CapCut")
+    capcut_parser.add_argument("--thu-muc-nhap", type=Path, help="Thư mục chứa bản nháp CapCut")
+    capcut_parser.add_argument("--work-root", type=Path, help="Gốc đầu ra biệt lập")
+    capcut_parser.add_argument("--khong-dang-ky", action="store_true", help="Chỉ ghi thư mục nháp, không cập nhật root_meta_info.json")
+    capcut_parser.add_argument("--json", dest="as_json", action="store_true", help="In kết quả dạng JSON")
+    capcut_spec_parser = commands.add_parser("capcut-tu-spec", help="Xuất bản nháp CapCut Pro từ tệp CapCutSpec JSON")
+    capcut_spec_parser.add_argument("spec_file", type=Path, help="Đường dẫn tệp CapCutSpec JSON")
+    capcut_spec_parser.add_argument("--thu-muc-nhap", type=Path, help="Thư mục chứa bản nháp CapCut")
+    capcut_spec_parser.add_argument("--khong-dang-ky", action="store_true", help="Chỉ ghi thư mục nháp, không cập nhật root_meta_info.json")
+    capcut_spec_parser.add_argument("--json", dest="as_json", action="store_true", help="In kết quả dạng JSON")
+    capcut_status_parser = commands.add_parser("capcut-status", help="Kiểm tra trạng thái CapCut Desktop trên máy")
+    capcut_status_parser.add_argument("--thu-muc-nhap", type=Path, help="Thư mục chứa bản nháp CapCut")
+    capcut_status_parser.add_argument("--json", dest="as_json", action="store_true", help="In kết quả dạng JSON")
     return parser
 
 
@@ -255,4 +280,50 @@ def main(argv: list[str] | None = None) -> int:
             print("Mẫu chuẩn đạt.")
             return 0
         return 5
+    if args.command == "tu-dong":
+        from kvai.tu_dong import watch
+        return watch(load_config(), args.mot_lan, args.thu_muc, args.work_root, args.style)
+    if args.command == "goi-dang":
+        from kvai.goi_dang import create
+        cfg = load_config()
+        print(create(args.slug, args.style, args.san_pham, args.work_root, cfg))
+        return 0
+    if args.command == "capcut":
+        import json as _json
+        from kvai.capcut import export_draft, timeline_to_capcut_spec
+        cfg = load_config()
+        base = Path(args.work_root) if args.work_root else (cfg.root / "thanh-pham")
+        work = base / args.slug / "work"
+        timeline_path = work / "timeline.json"
+        if not timeline_path.is_file():
+            raise FileNotFoundError(f"Không tìm thấy timeline: {timeline_path}")
+        tl = Timeline.model_validate_json(timeline_path.read_text(encoding="utf-8"))
+        spec = timeline_to_capcut_spec(tl, work, name=args.ten or f"KVAI - {args.slug}")
+        res = export_draft(spec, drafts_root=args.thu_muc_nhap, register=not args.khong_dang_ky)
+        if args.as_json:
+            print(_json.dumps(res.to_dict(), ensure_ascii=False))
+        else:
+            print(f"Đã xuất bản nháp CapCut Pro: {res.draft_dir}")
+            print(res.policy_report.summary)
+        return 0
+    if args.command == "capcut-tu-spec":
+        import json as _json
+        from kvai.capcut import CapCutSpec, export_draft
+        spec = CapCutSpec.model_validate_json(Path(args.spec_file).read_text(encoding="utf-8"))
+        res = export_draft(spec, drafts_root=args.thu_muc_nhap, register=not args.khong_dang_ky)
+        if args.as_json:
+            print(_json.dumps(res.to_dict(), ensure_ascii=False))
+        else:
+            print(f"Đã xuất bản nháp CapCut Pro: {res.draft_dir}")
+            print(res.policy_report.summary)
+        return 0
+    if args.command == "capcut-status":
+        import json as _json
+        from kvai.capcut import detect_capcut_status
+        status = detect_capcut_status(args.thu_muc_nhap)
+        if args.as_json:
+            print(_json.dumps(status, ensure_ascii=False))
+        else:
+            print(f"CapCut: {'Sẵn sàng' if status['installed'] else 'Chưa tìm thấy'} | Phiên bản: {status['version'] or 'không rõ'} | Thư mục nháp: {status['drafts_dir']}")
+        return 0
     return 2

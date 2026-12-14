@@ -18,6 +18,7 @@ model = "assets/models/blaze_face_short_range.tflite"
 
 [render]
 encoder = "auto"
+
 max_fps = 30
 sfx = false
 sfx_gain_db = -10
@@ -64,6 +65,13 @@ text_box_contrast_min = 60
 broll_min_scene_s = 0.8
 broll_max_scene_s = 8.0
 broll_split_s = 6.0
+
+[tu_dong]
+thu_muc = "dau-vao/tu-dong"
+phong_cach = "thuong-mai"
+chu_ky_s = 5
+on_dinh_s = 10
+duoi = [".mp4", ".mov", ".m4v"]
 
 [nhip_noi]
 pause = [0.15, 0.25, 0.40]

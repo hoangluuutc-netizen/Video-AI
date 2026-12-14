@@ -9,6 +9,14 @@
 - **Trạng thái:** Hướng 3 (làm sạch video nói + chất hình TVC + cảnh phụ) đã thi công xong Task 1–29. 3 phong cách v1 đã duyệt; kho cảnh `vi-nu-den`; video thật `thanh-pham/video-mau/` đạt 8/8 kiểm, điểm khớp 92,9%, đã lưu mẫu chuẩn `dna/thuong-mai/v1/golden/`.
 - **Sổ tay:** Claude dùng `.claude/skills/auto-style-video-editor/SKILL.md`; chủ dự án dùng `docs/HUONG_DAN.md`. Sau mỗi lần sửa mã: `pytest -q -m "not slow"` + `python -m kvai golden check --style thuong-mai`.
 
+## Bàn giao Codex — GD1A-TU-DONG, Vòng sửa 1 (10/12/2026)
+
+- **Trạng thái:** Đã sửa các mục 1–14 trong TASK trên `task/GD1A-TU-DONG`; chưa commit/push/merge. Claude đã chạy thật trước vòng này; Codex không chạy lại pipeline/video.
+- **Đã sửa:** PID Windows/khóa vòng đời/quét việc; dấu thoát `fontsdir`; hook số/giá và cắt cụm; bộ phát hiện số và cụm quảng cáo; dòng tên sản phẩm rỗng; summary Dashboard + giữ DOM; test package/encoder; frame bìa sạch phụ đề theo filter dựng; hook theo câu đầu còn giữ; tóm tắt câu sau hook; kiểm quảng cáo/số theo toàn câu.
+- **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` **211 passed**; `npm.cmd test` **205/205**; e2e `-g "L —"` **1/1**; `git diff --check` sạch. Test trên JSON thực có sẵn trong `.pytest_tmp/tu-dong-that/goc/.../work/` đạt.
+- **Gói đăng:** Lệnh tạo lại bị `PermissionError [WinError 5]` khi gỡ hard link `goi-dang/video-9x16.mp4` trong đúng thư mục temp theo TASK; đã dừng, không thử đường dẫn khác. Không có thay đổi video nguồn hay chạy lại pipeline.
+- **Rủi ro:** Chưa xác minh bộ caption/phiếu kiểm sau khi tạo lại gói vì quyền ghi temp; chờ Claude thử khi thư mục được phép ghi.
+
 ## Đã nghiệm thu (tóm tắt — chi tiết ở `D:\AI\_DIEU_PHOI\LICH_SU_DUYET.md`)
 - **M0** (Task 1–3 phần mã): Claude sửa DeepFilterNet bị bỏ qua âm thầm (tệp tạm khác ổ), thử QSV khung quá nhỏ, `load_vocab` bỏ `#`.
 - **M1A** (Task 4–8): thư mục tạm pytest theo tài khoản (`conftest.py` gốc); `prefix_frac = 0.5`; OCR nhanh ~6 lần; `change_times` đúng nghĩa đổi cụm.
@@ -229,3 +237,23 @@
   - `kvai qc video-mau-toi-gian --style toi-gian` và `kvai qc video-mau-dien-anh --style dien-anh` → tạo sheet; xác nhận 12 mốc không lặp.
   - `git diff --check` → sạch. `git status --short --branch` → nhánh `task/KVAI-M4C`, thay đổi chỉ trong mã/test/cấu hình và golden được phép. Không commit/push.
 - **Đề xuất sửa kế hoạch:** Claude xem xét ba chênh lệch golden `thuong-mai`. Nên làm rõ cách xử lý yêu cầu `pause>0` khi âm thanh nguồn không có khoảng nghỉ và truyền FPS vào `split_long()` để chọn điểm cắt nguyên khung trong khoảng giữa hai từ.
+### Bàn giao của thợ — GD1A-TU-DONG (10/12/2026)
+
+- **Trạng thái:** Đã triển khai A–D và test trên `task/GD1A-TU-DONG`; không commit/push. Lượt chạy thật chưa thực hiện được.
+- **Đã thêm:** `kvai/tu_dong.py`, `kvai/goi_dang.py`, lệnh `tu-dong`/`goi-dang`, mẫu `mau-dang/`, cấu hình `[tu_dong]`, hỗ trợ VideoToolbox + fontsdir theo nền tảng, API/thẻ Dashboard và e2e L. Gói đăng sinh video-9x16, SRT, hai ảnh bìa, hai caption và phiếu kiểm.
+- **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` **199 passed**; `npm.cmd test` **205/205**; `npx.cmd playwright test -g "L —" --reporter=line` **1 passed**; validate-assets, smoke-test, studio typecheck và `git diff --check` mã 0. Validator/smoke còn cảnh báo thiếu PNG tách nền ở hai sản phẩm đã có từ trước.
+- **Chạy thật:** Chưa bắt đầu, 0 giây, chưa có trạng thái/gói đăng. Tạo `.pytest_tmp/tu-dong-that` bị Windows trả `Access denied`, nên không thể đặt hard link đúng đường dẫn yêu cầu. Video nguồn được băm trước/sau, cùng SHA256 `2503D20DBFE478EE3827B41680EFBF95F335EDE0FD98D0E1A505FE5AA038A6F1`; không tạo link và không sửa video.
+- **Rủi ro:** Cần cho phép ghi vào thư mục temp chỉ định và chạy lại để xác nhận hình/âm thanh, cover, SRT và nội dung gói trên video thật.
+
+### Bàn giao Codex — GD1A-TU-DONG, Vòng sửa 2 cuối (14/12/2026)
+
+- **Đã làm:** R2-1 cắt cụm theo khoảng nghỉ lớn nhất (hòa lấy điểm muộn, không cắt cụm giá); R2-2 bỏ lời chào đầu theo tiền tố dài nhất; R2-3 áp dụng cho chữ bìa/hook/tóm tắt; R2-4 tự cảnh báo edit plan còn là draft và không lặp cảnh báo; R2-5 khóa bận ở chế độ `once` in thông báo, trả 1.
+- **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` **219 passed**; `npm.cmd test` **207/207**; `node scripts/validate-assets.mjs` OK (3 cảnh báo PNG tách nền đã có); `git diff --check` sạch.
+- **Fixture thật có sẵn:** bìa `Siêu phẩm hot nhất mùa lễ năm nay một sản`; hook `Siêu phẩm hot nhất mùa lễ năm nay một sản phẩm bán tết noel làm quà cho ngày lễ tình nhân một chiếc ví thật sự phải nói là độc bản duy nhất?`; `tom_tat` `Trên thị trường chưa có mẫu mã nào được các nhà sản xuất khác đưa đến tay cho các bạn hôm nay tôi sẽ hướng dẫn các bạn sử dụng một mẫu ví. Đơn giản mục tiêu chính là. đó là thời trang và tiện dụng da thật da bò một trăm phần trăm các đường may phải nói là tinh tế đến từ những…`.
+- **Rủi ro:** chỉ chạy hàm nội dung trên JSON fixture, không dựng lại gói/video. Không sửa CapCut hoặc dữ liệu sản phẩm; không gọi mạng/API; không commit/push/merge.
+
+### Tích hợp xuất bản nháp CapCut Pro cục bộ — 0 AI Credits (12/12/2026, Antigravity — chưa commit)
+
+- **Đã thêm:** Gói `kvai/capcut/` (`spec.py`, `policy.py`, `builder.py`, `from_timeline.py`), 3 lệnh CLI (`kvai capcut`, `kvai capcut-tu-spec`, `kvai capcut-status`) và test `tests/test_capcut_export.py`.
+- **An toàn Pro-Only:** `policy.assert_pro_only` kiểm duyệt 100% JSON trước khi ghi đĩa, khóa cứng toàn bộ cờ AIGC/AI Credits/Smart Cutout/URL từ xa; cập nhật `root_meta_info.json` luôn sao lưu `.bak` và ghi nguyên tử.
+- **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` **215 passed** (gồm 4 test mới trong `tests/test_capcut_export.py`). Không thay đổi video nguồn hay dữ liệu CapCut thật trên máy; chưa commit/push.

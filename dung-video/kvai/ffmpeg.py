@@ -1,6 +1,7 @@
 import json
 import re
 import subprocess
+import sys
 from functools import lru_cache
 from pathlib import Path
 
@@ -33,20 +34,29 @@ def missing_filters(required: list[str]) -> list[str]:
     return [name for name in required if name not in available]
 
 
-@lru_cache(maxsize=1)
-def _encoder_available() -> bool:
-    result = subprocess.run(["ffmpeg", "-hide_banner", "-f", "lavfi", "-i", "color=s=1280x720:d=0.04", "-frames:v", "1", "-c:v", "h264_qsv", "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+@lru_cache(maxsize=8)
+def _encoder_available(name: str) -> bool:
+    result = subprocess.run(["ffmpeg", "-hide_banner", "-f", "lavfi", "-i", "color=s=1280x720:d=0.04", "-frames:v", "1", "-c:v", name, "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     return result.returncode == 0
 
 
 def pick_encoder(pref: str = "auto") -> str:
     if pref == "libx264":
         return pref
-    if pref == "h264_qsv":
-        if _encoder_available():
-            return pref
-        raise FfmpegError("Bộ mã hóa h264_qsv không khả dụng")
-    return "h264_qsv" if _encoder_available() else "libx264"
+    if pref != "auto":
+        if pref not in {"h264_qsv", "h264_videotoolbox"} or not _encoder_available(pref):
+            raise FfmpegError(f"Bộ mã hóa {pref} không khả dụng")
+        return pref
+    preferred = "h264_videotoolbox" if sys.platform == "darwin" else "h264_qsv"
+    return preferred if _encoder_available(preferred) else "libx264"
+
+
+def encoder_quality_args(encoder: str) -> list[str]:
+    if encoder == "h264_qsv":
+        return ["-global_quality", "20"]
+    if encoder == "h264_videotoolbox":
+        return ["-b:v", "10M", "-maxrate", "14M", "-bufsize", "20M", "-pix_fmt", "yuv420p"]
+    return ["-crf", "18"]
 
 
 def filter_path(p: Path) -> str:

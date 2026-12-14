@@ -43,6 +43,7 @@ import { DEFAULT_QC_THRESHOLD, applyVisionQcReport, evaluateKeyframeWithVision }
 import { runFullVisionProfile } from './vision-profiler.mjs';
 import { detectPngTransparency } from './lib/png-alpha.mjs';
 import { pickProductDisplayImage } from './lib/product-image.mjs';
+import { exportCampaignToCapCut, exportKvaiSlugToCapCut, getCapCutStatus } from './export-capcut.mjs';
 
 const execFileAsync = promisify(execFile);
 const ROOT = process.cwd();
@@ -324,6 +325,93 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/api/state') {
     return sendJson(res, 200, loadWorkspaceState());
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/capcut/status') {
+    try {
+      const status = getCapCutStatus({ root: ROOT });
+      return sendJson(res, 200, { ok: true, ...status });
+    } catch (e) {
+      return sendJson(res, 500, { ok: false, output: e.message });
+    }
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/capcut/export') {
+    try {
+      const body = await readBody(req);
+      const mode = body.mode === 'kvai' ? 'kvai' : 'campaign';
+      const customName = typeof body.name === 'string' ? body.name.trim() : '';
+      let result;
+      if (mode === 'kvai') {
+        const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
+        if (!slug || safeSlug(slug) !== slug || !/^[a-z0-9-]+$/.test(slug)) {
+          return sendJson(res, 400, { ok: false, output: 'Mã video (slug) không hợp lệ.' });
+        }
+        const timelineFile = path.join(ROOT, 'dung-video', 'thanh-pham', slug, 'work', 'timeline.json');
+        if (!fs.existsSync(timelineFile)) {
+          return sendJson(res, 404, { ok: false, output: `Chưa có timeline.json cho "${slug}".` });
+        }
+        result = exportKvaiSlugToCapCut({ slug, name: customName, root: ROOT });
+      } else {
+        const cid = safeSlug(body.campaignId || '');
+        if (!cid) return sendJson(res, 400, { ok: false, output: 'Mã chiến dịch không hợp lệ.' });
+        const campAbs = path.join(ROOT, 'campaigns', cid, 'campaign.json');
+        if (!fs.existsSync(campAbs)) {
+          return sendJson(res, 404, { ok: false, output: `Không tìm thấy chiến dịch "${cid}".` });
+        }
+        result = exportCampaignToCapCut({ campaignPath: campAbs, name: customName, root: ROOT });
+      }
+      const output = [
+        `Đã xuất bản nháp CapCut Pro: ${result.draft_name}`,
+        `Thư mục: ${result.draft_dir}`,
+        `Kiểm duyệt: ${result.policy?.summary || 'Đạt chuẩn 0 AI Credits'}`,
+        'Mẹo: Nếu CapCut đang mở sẵn trong một dự án, hãy quay ra Trang chủ (Home) để thấy dự án mới.'
+      ].join('\n');
+      return sendJson(res, 200, { ok: true, ...result, output });
+    } catch (e) {
+      return sendJson(res, 500, { ok: false, output: e.message });
+    }
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/tu-dong/viec') {
+    const base = path.join(ROOT, 'dung-video', 'thanh-pham');
+    const file = path.join(base, '_tu-dong', 'so-viec.json');
+    if (!fs.existsSync(file)) return sendJson(res, 200, { viec: [], loi: null });
+    let data;
+    try {
+      data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!Array.isArray(data.viec)) throw new Error('invalid');
+    } catch {
+      return sendJson(res, 200, { viec: [], loi: 'Sổ việc hỏng' });
+    }
+    const allowed = ['id', 'nguon', 'san_pham', 'phong_cach', 'slug', 'trang_thai', 'canh_bao', 'thong_diep', 'tao_luc', 'giay'];
+    const viec = data.viec.slice().sort((a, b) => String(b.tao_luc || '').localeCompare(String(a.tao_luc || ''))).slice(0, 20).map((item) => {
+      const row = Object.fromEntries(allowed.map((key) => [key, item[key] ?? (key === 'canh_bao' ? [] : null)]));
+      const slug = typeof item.slug === 'string' && safeSlug(item.slug) === item.slug && /^[a-z0-9-]+$/.test(item.slug) ? item.slug : '';
+      const pack = slug ? path.resolve(base, slug, 'goi-dang') : '';
+      const expected = path.resolve(base) + path.sep;
+      const safe = Boolean(pack && pack.startsWith(expected) && fs.existsSync(pack) && fs.statSync(pack).isDirectory());
+      row.co_goi = safe;
+      row.thu_muc_goi = safe ? pack : null;
+      return row;
+    });
+    return sendJson(res, 200, { viec, loi: null });
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/tu-dong/tep') {
+    const slug = url.searchParams.get('slug') || '';
+    const name = url.searchParams.get('ten') || '';
+    const allow = new Set(['anh-bia.png', 'caption-tiktok.txt', 'caption-facebook.txt', 'phu-de.srt', 'kiem-tra.md']);
+    if (!slug || safeSlug(slug) !== slug || !/^[a-z0-9-]+$/.test(slug) || !allow.has(name)) {
+      return sendJson(res, 400, { ok: false, output: 'Yêu cầu không hợp lệ' });
+    }
+    const base = path.resolve(ROOT, 'dung-video', 'thanh-pham', slug, 'goi-dang');
+    const target = path.resolve(base, name);
+    if (!target.startsWith(base + path.sep)) return sendJson(res, 400, { ok: false, output: 'Yêu cầu không hợp lệ' });
+    if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return sendJson(res, 404, { ok: false, output: 'Chưa có tệp' });
+    const type = name === 'anh-bia.png' ? 'image/png' : name === 'kiem-tra.md' ? 'text/markdown; charset=utf-8' : 'text/plain; charset=utf-8';
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': fs.statSync(target).size, 'Cache-Control': 'no-store' });
+    return fs.createReadStream(target).pipe(res);
   }
 
   if (req.method === 'POST' && url.pathname === '/api/footage/tag') {
@@ -1475,6 +1563,19 @@ const server = http.createServer(async (req, res) => {
         }
       } else if (action === 'export-cutlist') {
         result = await runScript('scripts/export-cutlist.mjs', [campRel]);
+      } else if (action === 'export-capcut') {
+        const capcutRes = exportCampaignToCapCut({ campaignPath: campAbs, root: ROOT });
+        result = {
+          ok: true,
+          elapsedSec: '0.5',
+          capcut: capcutRes,
+          output: [
+            `🎬 Đã xuất bản nháp sang CapCut Pro: ${capcutRes.draft_name}`,
+            `📁 Thư mục nháp: ${capcutRes.draft_dir}`,
+            `🛡️ ${capcutRes.policy?.summary || 'Đạt chuẩn CapCut Pro cục bộ — 0 AI Credits.'}`,
+            '💡 Mở CapCut Pro trên máy (nếu đang ở trong dự án cũ thì quay ra Trang chủ / Home) để thấy ngay dự án mới và bấm Export.'
+          ].join('\n')
+        };
       } else if (action === 'render-ffmpeg') {
         result = await runScript('scripts/export-cutlist.mjs', [campRel, '--render-ffmpeg']);
         mediaUrl = `/campaigns/${cid}/out/ffmpeg-9x16.mp4?t=${Date.now()}`;
