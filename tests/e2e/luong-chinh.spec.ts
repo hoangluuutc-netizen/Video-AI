@@ -412,10 +412,20 @@ test('L — Thẻ video tự động trên bản sao', async ({ page, request })
     await page.goto('/');
     await page.locator('#tu-dong-panel summary').click();
     await expect(page.getByTestId('tu-dong-viec-e2e1')).toBeVisible();
+    await page.getByTestId('tu-dong-viec-e2e1').evaluate((row) => row.setAttribute('data-e2e-keep-node', 'yes'));
+    await page.locator('#tu-dong-panel summary').click();
+    await page.locator('#tu-dong-panel summary').click();
+    await expect(page.getByTestId('tu-dong-viec-e2e1')).toHaveAttribute('data-e2e-keep-node', 'yes');
     expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=anh-bia.png`)).status()).toBe(200);
     expect((await request.get('/api/tu-dong/tep?slug=../x&ten=kiem-tra.md')).status()).toBe(400);
     expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=video-9x16.mp4`)).status()).toBe(400);
     expect((await request.get('/api/tu-dong/tep?slug=slug-khong-co&ten=kiem-tra.md')).status()).toBe(404);
+    fs.writeFileSync(ledger, JSON.stringify({ version: 1, viec: [{ id: 'e2e2', nguon: 'loi.mp4', san_pham: null,
+      phong_cach: 'thuong-mai', slug: 'e2e-failed', trang_thai: 'loi', canh_bao: [], thong_diep: 'Lỗi thử',
+      tao_luc: '2026-12-10T10:01:00+07:00', giay: 1, goi_dang: null }] }));
+    await page.reload();
+    await page.locator('#tu-dong-panel summary').click();
+    await expect(page.getByTestId('tu-dong-summary')).toContainText('1 lỗi');
     const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth,
       offenders: [...document.querySelectorAll('body *')].filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 12).map((el) => [el.tagName, el.id, el.className, Math.round(el.getBoundingClientRect().right)]) }));
     expect(dimensions.width, JSON.stringify(dimensions.offenders)).toBeLessThanOrEqual(dimensions.viewport);

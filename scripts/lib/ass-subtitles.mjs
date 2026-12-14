@@ -3,7 +3,7 @@ import { TIKTOK_REELS_9x16 } from './safe-zone.mjs';
 
 export function assFontsDirOption(platform = process.platform, env = process.env) {
   if (platform !== 'win32') return '';
-  const winDir = String(env.WINDIR || 'C:\\Windows').replace(/\\/g, '/').replace(/:/g, '\\\\:');
+  const winDir = String(env.WINDIR || 'C:\\Windows').replace(/\\/g, '/').replace(/:/g, '\\:');
   return `:fontsdir='${winDir}/Fonts'`;
 }
 

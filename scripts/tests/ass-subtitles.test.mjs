@@ -83,6 +83,10 @@ test('buildSrtFromWords đánh số và cộng offset cảnh', () => {
 });
 
 test('ASS fontsdir keeps the existing Windows option and is empty elsewhere', () => {
-  assert.equal(assFontsDirOption('win32', { WINDIR: 'C:\\Windows' }), ":fontsdir='C\\\\:/Windows/Fonts'");
+  const windir = 'C:' + String.fromCharCode(92) + 'Windows';
+  const legacy = `:fontsdir='C\\:/Windows/Fonts'`;
+  const actual = assFontsDirOption('win32', { WINDIR: windir });
+  assert.equal(actual, legacy);
+  assert.equal([...actual].filter((char) => char === String.fromCharCode(92)).length, 1);
   assert.equal(assFontsDirOption('darwin', {}), '');
 });

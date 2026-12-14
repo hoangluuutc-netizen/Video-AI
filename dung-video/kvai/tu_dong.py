@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import shutil
 import time
 from datetime import datetime
@@ -34,11 +35,31 @@ def _atomic(path: Path, payload: dict) -> None:
 def _alive(pid: int) -> bool:
     if pid <= 0:
         return False
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel32.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return ctypes.get_last_error() == 5
+        try:
+            code = wintypes.DWORD()
+            return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259
+        finally:
+            kernel32.CloseHandle(handle)
     try:
         os.kill(pid, 0)
         return True
-    except OSError:
+    except ProcessLookupError:
         return False
+    except PermissionError:
+        return True
 
 
 def _acquire(lock: Path) -> None:
@@ -80,7 +101,7 @@ def _scan(folder: Path, extensions: list[str]):
 
 def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | None = None,
                  style: str | None = None, stable_s: float | None = None, clock=time.monotonic,
-                 sleep=time.sleep) -> list[dict]:
+                 sleep=time.sleep, _lock_owned: bool = False) -> list[dict]:
     input_dir = Path(thu_muc or (cfg.root / cfg.tu_dong.get("thu_muc", "dau-vao/tu-dong"))).resolve()
     root = Path(work_root or cfg.root).resolve()
     style = style or cfg.tu_dong.get("phong_cach", "thuong-mai")
@@ -90,7 +111,8 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
     store = store_dir / "so-viec.json"
     log_path = store_dir / "nhat-ky.txt"
     lock = store_dir / ".khoa"
-    _acquire(lock)
+    if not _lock_owned:
+        _acquire(lock)
     seen: dict[str, tuple[int, int, float]] = {}
     try:
         try:
@@ -101,7 +123,14 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
             data = {"version": 1, "viec": []}
         records = data["viec"]
         index = {item.get("id"): item for item in records}
-        candidates = list(_scan(input_dir, cfg.tu_dong.get("duoi", [".mp4", ".mov", ".m4v"])))
+        candidates = []
+        for path in _scan(input_dir, cfg.tu_dong.get("duoi", [".mp4", ".mov", ".m4v"])):
+            st = path.stat()
+            identity = f"{path.relative_to(input_dir).as_posix()}|{st.st_size}|{st.st_mtime_ns}"
+            item_id = hashlib.sha1(identity.encode("utf-8")).hexdigest()[:12]
+            old = index.get(item_id)
+            if not old or old.get("trang_thai") == "cho":
+                candidates.append(path)
         if stable_s > 0 and candidates:
             first = {str(p): (p.stat().st_size, p.stat().st_mtime_ns) for p in candidates}
             stable_since = clock()
@@ -187,7 +216,8 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
                 _log(log_path, f"{item_id} {item['trang_thai']} {item['giay']}s")
         return records
     finally:
-        lock.unlink(missing_ok=True)
+        if not _lock_owned:
+            lock.unlink(missing_ok=True)
 
 
 def watch(cfg: Config, once: bool = False, thu_muc: Path | None = None,
@@ -195,13 +225,23 @@ def watch(cfg: Config, once: bool = False, thu_muc: Path | None = None,
     if once:
         process_once(cfg, thu_muc, work_root, style)
         return 0
-    while True:
-        try:
-            process_once(cfg, thu_muc, work_root, style)
-            time.sleep(max(1, float(cfg.tu_dong.get("chu_ky_s", 5))))
-        except KeyboardInterrupt:
-            print("Đã dừng thư mục tự động.")
-            return 0
-        except RuntimeError as exc:
-            print(str(exc))
-            return 1
+    root = Path(work_root or cfg.root).resolve()
+    lock = root / "thanh-pham" / "_tu-dong" / ".khoa"
+    try:
+        _acquire(lock)
+    except RuntimeError as exc:
+        print(str(exc))
+        return 1
+    try:
+        while True:
+            try:
+                process_once(cfg, thu_muc, work_root, style, _lock_owned=True)
+                time.sleep(max(1, float(cfg.tu_dong.get("chu_ky_s", 5))))
+            except KeyboardInterrupt:
+                print("Đã dừng thư mục tự động.")
+                return 0
+            except RuntimeError as exc:
+                print(str(exc))
+                return 1
+    finally:
+        lock.unlink(missing_ok=True)

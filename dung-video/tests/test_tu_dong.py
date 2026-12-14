@@ -1,7 +1,10 @@
 import hashlib
 import json
 import os
+import threading
 from pathlib import Path
+
+import pytest
 
 from kvai.config import Config
 from kvai import tu_dong
@@ -59,6 +62,57 @@ def test_lock_live_pid_exits_and_stale_pid_is_replaced(tmp_path, monkeypatch):
     monkeypatch.setattr(tu_dong, "_alive", lambda pid: False)
     tu_dong._acquire(lock)
     assert lock.read_text(encoding="ascii") == str(os.getpid())
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Kiểm thử OpenProcess riêng cho Windows")
+def test_windows_alive_uses_process_query_without_sending_ctrl_c(monkeypatch):
+    monkeypatch.setattr(tu_dong.sys, "platform", "win32")
+    assert tu_dong._alive(os.getpid()) is True
+    assert tu_dong._alive(2**22 + 7) is False
+
+
+def test_watch_holds_one_lock_for_its_lifetime(tmp_path, monkeypatch):
+    cfg = make_cfg(tmp_path / "project")
+    root = tmp_path / "work"
+    entered, release = threading.Event(), threading.Event()
+
+    def process(*args, **kwargs):
+        assert kwargs["_lock_owned"] is True
+        entered.set()
+        assert release.wait(3)
+
+    def stop(_seconds):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(tu_dong, "process_once", process)
+    monkeypatch.setattr(tu_dong.time, "sleep", stop)
+    result = []
+    thread = threading.Thread(target=lambda: result.append(tu_dong.watch(cfg, work_root=root)))
+    thread.start()
+    assert entered.wait(3)
+    lock = root / "thanh-pham" / "_tu-dong" / ".khoa"
+    assert lock.is_file()
+    with pytest.raises(RuntimeError, match="đang chạy"):
+        tu_dong._acquire(lock)
+    release.set()
+    thread.join(3)
+    assert not thread.is_alive()
+    assert result == [0]
+    assert not lock.exists()
+
+
+def test_resolved_jobs_are_removed_before_stability_wait(tmp_path, monkeypatch):
+    cfg = make_cfg(tmp_path / "project"); inbox = tmp_path / "inbox"; inbox.mkdir()
+    raw = inbox / "clip.mp4"; raw.write_bytes(b"already done")
+    stat = raw.stat()
+    identity = f"clip.mp4|{stat.st_size}|{stat.st_mtime_ns}"
+    job_id = hashlib.sha1(identity.encode("utf-8")).hexdigest()[:12]
+    store = tmp_path / "work" / "thanh-pham" / "_tu-dong" / "so-viec.json"
+    store.parent.mkdir(parents=True)
+    store.write_text(json.dumps({"version": 1, "viec": [{"id": job_id, "trang_thai": "xong"}]}), encoding="utf-8")
+    monkeypatch.setattr(tu_dong.time, "sleep", lambda *_: pytest.fail("đã xử lý thì không cần chờ ổn định"))
+    rows = tu_dong.process_once(cfg, inbox, tmp_path / "work", stable_s=10)
+    assert rows[0]["trang_thai"] == "xong"
 
 
 def test_repeat_is_skipped_and_changed_input_gets_new_job(tmp_path, monkeypatch):

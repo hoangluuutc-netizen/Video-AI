@@ -2,7 +2,10 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from kvai.goi_dang import _hook, _srt_time, chon_thoi_diem_bia, create
+from kvai.goi_dang import (_checks, _cover_filter, _cover_text_filter, _hashtags, _hook, _map_output_time,
+                           _sentence_events,
+                           _number_spans, _render_caption, _srt_time, _summary,
+                           chon_thoi_diem_bia, create)
 
 
 def test_cover_time_avoids_broll_and_uses_longest_aroll_window():
@@ -21,18 +24,124 @@ def test_cover_hook_does_not_cut_inside_number():
     assert _srt_time(65.1234) == "00:01:05,123"
 
 
+def test_hook_cuts_before_full_digit_and_spoken_price_clusters():
+    hook = _hook({"title": {"text": "Sản phẩm rất bền, giá niêm yết chỉ 199 nghìn đồng"}})
+    assert len(hook) <= 42
+    assert "199" not in hook
+    hook = _hook({"title": {"text": "Ưu đãi đặc biệt một triệu hai trăm nghìn đồng cho khách mới"}})
+    assert "một triệu" not in hook
+    assert "50%" in _hook({"title": {"text": "Giá chỉ 50% hôm nay, mua ngay"}})
+
+
+def test_number_clusters_only_include_spoken_numbers_with_money_units():
+    assert _number_spans("một chiếc ví, năm nay, ba mẹ") == []
+    for text in ("hai trăm nghìn", "50%", "199k", "một trăm chín chín nghìn"):
+        assert _number_spans(text)
+
+
+def test_caption_empty_product_removes_extra_line_and_preserves_hashtags():
+    template = "{hook}\n{ten_san_pham}\n👉 Bấm giỏ hàng\n{hashtag}"
+    caption = _render_caption(template, {"hook": "Hook", "ten_san_pham": "", "tom_tat": "", "hashtag": "#review"}, 100)
+    assert "\n\n" not in caption
+    assert caption.endswith("#review")
+
+
+def test_caption_hashtag_order_dedup_and_truncation_keeps_cta_and_tags():
+    tags = _hashtags({"hashtag": ["SanPham", "review"]}, ["review", "muasam"], 3)
+    assert tags == "#sanpham #review #muasam"
+    template = "{hook}\n{tom_tat}\n👉 CTA cố định\n{hashtag}"
+    caption = _render_caption(template, {"hook": "Hook mở", "tom_tat": "Một câu rất dài " * 20,
+                                        "hashtag": "#review #muasam"}, 75)
+    assert len(caption) <= 75
+    assert "👉 CTA cố định" in caption
+    assert caption.endswith("#review #muasam")
+
+
+def test_checklist_uses_whole_sentence_for_advertising_terms():
+    from pathlib import Path
+    checklist = _checks([(1.0, "Đây là giá trị sử dụng tốt nhất hiện nay.")], {}, [], Path("missing-qc"))
+    assert "CHẶN: “tốt nhất”" in checklist
+    assert "CẢNH BÁO: “trị”" not in checklist
+    checklist = _checks([(2.0, "Sản phẩm giúp điều trị mụn.")], {}, [], Path("missing-qc"))
+    assert "CẢNH BÁO: “điều trị”" in checklist
+
+
+def test_checklist_matches_terms_across_caption_event_boundaries():
+    from pathlib import Path
+    checklist = _checks([(1.0, "Sản phẩm này là tốt nhất hiện nay.")], {}, [], Path("missing-qc"))
+    assert "CHẶN: “tốt nhất”" in checklist
+
+
+def test_hook_and_summary_use_retained_sentences_and_caption_fixes():
+    timeline = {
+        "segments": [{"src_start": 0, "src_end": 10}],
+        "captions": [
+            {"start": 0.1, "end": 0.5, "lines": [[{"text": "Sản phẩm mới"}]]},
+            {"start": 1.0, "end": 1.5, "lines": [[{"text": "Chất liệu mềm."}]]},
+            {"start": 2.0, "end": 2.5, "lines": [[{"text": "Dễ mang theo."}]]},
+        ],
+    }
+    sentences = [
+        {"id": 1, "word_ids": [1, 2], "start": 0, "end": 0.8, "text": "sản phẩm mới"},
+        {"id": 2, "word_ids": [3, 4], "start": 0.9, "end": 1.7, "text": "chất liệu mềm."},
+        {"id": 3, "word_ids": [5, 6, 7], "start": 1.8, "end": 2.7, "text": "dễ mang theo."},
+    ]
+    resolved = {"removed": [1, 2], "fixes": [[[3, 4], "Chất liệu mềm."]]}
+    assert _hook(timeline, 100, sentences, resolved) == "Chất liệu mềm."
+    assert _summary(timeline, sentences, resolved) == "Dễ mang theo."
+
+
+def test_existing_real_fixture_generates_complete_hook_and_nonduplicated_summary():
+    base = Path(__file__).resolve().parents[1] / ".pytest_tmp" / "tu-dong-that" / "goc" / "thanh-pham" / "video-mau-toi-gian" / "work"
+    paths = [base / name for name in ("timeline.json", "sentences.json", "resolved_plan.json")]
+    if not all(path.is_file() for path in paths):
+        import pytest
+        pytest.skip("Chưa có dữ liệu vòng chạy thật trong .pytest_tmp")
+    timeline, sentences, resolved = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+    hook = _hook(timeline, 10000, sentences, resolved)
+    summary = _summary(timeline, sentences, resolved)
+    assert hook[:1].isupper()
+    assert hook.rstrip().endswith((".", "!", "?", "…"))
+    assert summary and len(summary) <= 300
+    assert hook not in summary
+    sentence_with_value = next((row for row in sentences if "giá trị" in row.get("text", "").lower()), None)
+    if sentence_with_value:
+        whole_sentence = _sentence_events(timeline, sentence_with_value, resolved)
+        checklist = _checks([(1.0, whole_sentence)], {}, [], Path("missing-qc"))
+        assert "CẢNH BÁO: “trị”" not in checklist
+
+
 def test_cover_time_short_video():
     assert chon_thoi_diem_bia({"segments": [{"src_start": 0, "src_end": 0.6}]}) == 0.0
+
+
+def test_cover_time_maps_across_cuts_and_reuses_video_filter_without_subtitles(tmp_path):
+    timeline = {"fps": 30, "color": {}, "segments": [
+        {"src_start": 3, "src_end": 5, "crop": {"x": 0, "y": 0, "w": 720, "h": 1280}},
+        {"src_start": 10, "src_end": 13, "crop": {"x": 20, "y": 0, "w": 700, "h": 1280}},
+    ]}
+    assert _map_output_time(timeline, 2.5) == (1, 10.5, 0.5)
+    filters = _cover_filter(timeline, 1, 0.5, tmp_path)
+    assert "crop=700:1280:20:0" in filters
+    assert "eq=brightness=0:contrast=1:saturation=1" in filters
+    assert "ass=" not in filters and "subtitles=" not in filters
+    assert _cover_text_filter(tmp_path / "hook.ass", tmp_path / "fonts").startswith("ass=")
 
 
 def test_create_builds_all_seven_files_and_checklist(tmp_path, monkeypatch):
     folder = tmp_path / "thanh-pham" / "clip"; work = folder / "work"
     work.mkdir(parents=True)
     (folder / "clip__thuong-mai.mp4").write_bytes(b"video")
-    timeline = {"segments": [{"src_start": 0, "src_end": 10}], "broll": [],
-                "captions": [{"start": 0.2, "end": 1.2, "lines": [[{"text": "Tốt nhất giá 100%"}]]}],
+    timeline = {"fps": 30, "color": {}, "segments": [{"src_start": 0, "src_end": 10,
+                "crop": {"x": 0, "y": 0, "w": 720, "h": 1280}}], "broll": [],
+                "captions": [
+                    {"start": 0.2, "end": 0.4, "lines": [[{"text": "{\\c&HFFFFFF&}Tốt{\\b1}"}]]},
+                    {"start": 0.4, "end": 0.6, "lines": [[]]},
+                    {"start": 0.6, "end": 1.2, "lines": [[{"text": "nhất giá 100%"}]]},
+                ],
                 "title": {"text": "Tốt nhất giá 100%"}}
     (work / "timeline.json").write_text(json.dumps(timeline), encoding="utf-8")
+    (work / "source.mp4").write_bytes(b"source")
     (work / "qc_report.md").write_text("| Âm thanh | ĐẠT | Bình thường |\n", encoding="utf-8")
     cfg = SimpleNamespace(root=tmp_path)
     import kvai.goi_dang as module
@@ -41,6 +150,9 @@ def test_create_builds_all_seven_files_and_checklist(tmp_path, monkeypatch):
     monkeypatch.setattr(module.subprocess, "run", fake_ffmpeg)
     pack = create("clip", "thuong-mai", None, tmp_path, cfg, ["cảnh báo test"])
     assert {p.name for p in pack.iterdir()} == {"video-9x16.mp4", "phu-de.srt", "anh-bia.png", "anh-bia-tron.png", "caption-tiktok.txt", "caption-facebook.txt", "kiem-tra.md"}
-    assert "00:00:00,200 --> 00:00:01,200" in (pack / "phu-de.srt").read_text(encoding="utf-8")
+    srt = (pack / "phu-de.srt").read_text(encoding="utf-8")
+    assert "00:00:00,200 --> 00:00:00,400" in srt
+    assert "{\\" not in srt and "Tốt" in srt
+    assert "2\n00:00:00,600" in srt and "3\n" not in srt
     assert "CHẶN" in (pack / "kiem-tra.md").read_text(encoding="utf-8")
     assert "100%" in (pack / "kiem-tra.md").read_text(encoding="utf-8")

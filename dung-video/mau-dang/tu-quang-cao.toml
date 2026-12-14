@@ -4,4 +4,4 @@ cum = ["tốt nhất", "số 1", "số một", "duy nhất", "rẻ nhất", "nh�
 
 [canh_bao]
 # Các cụm cần kiểm tra giấy tờ/bằng chứng.
-cum = ["100%", "chính hãng", "cam kết", "bảo hành trọn đời", "chữa", "trị", "khỏi", "an toàn tuyệt đối", "không độc hại", "xuất khẩu", "da thật"]
+cum = ["100%", "chính hãng", "cam kết", "bảo hành trọn đời", "chữa bệnh", "chữa khỏi", "điều trị", "trị dứt", "khỏi bệnh", "khỏi hẳn", "an toàn tuyệt đối", "không độc hại", "xuất khẩu", "da thật"]
