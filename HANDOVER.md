@@ -1,7 +1,7 @@
 # HANDOVER — Tạo video AI
 
 - **Ngày:** 2026-12-01
-- **Agent:** Claude (không có thợ đang ghi)
+- **Agent:** Codex — task/GD1B-DA-TI-LE (đa tỉ lệ 4:5, 1:1, bản nhẹ landing page), giao 15/12/2026
 - **Mã task:** — (chu trình tối ưu 5 vòng đã đóng)
 - **Nhánh:** `main`
 - **Trạng thái:** Vòng 1–5 đã gộp + đẩy (mới nhất P10 footage quay thật rõ nét). Chu trình tối ưu đóng.
