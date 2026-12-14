@@ -215,7 +215,7 @@ def test_create_builds_all_seven_files_and_checklist(tmp_path, monkeypatch):
     def fake_ffmpeg(args, **kwargs):
         Path(args[-1]).write_bytes(b"png")
     monkeypatch.setattr(module.subprocess, "run", fake_ffmpeg)
-    pack = create("clip", "thuong-mai", None, tmp_path, cfg, ["cảnh báo test"])
+    pack = create("clip", "thuong-mai", None, tmp_path, cfg, ["cảnh báo test"], ti_le=[])
     assert {p.name for p in pack.iterdir()} == {"video-9x16.mp4", "phu-de.srt", "anh-bia.png", "anh-bia-tron.png", "caption-tiktok.txt", "caption-facebook.txt", "kiem-tra.md"}
     srt = (pack / "phu-de.srt").read_text(encoding="utf-8")
     assert "00:00:00,200 --> 00:00:00,400" in srt
@@ -227,7 +227,7 @@ def test_create_builds_all_seven_files_and_checklist(tmp_path, monkeypatch):
     automatic_warning = "Bản tự động: chưa qua biên tập (chưa bỏ câu vấp, chưa sửa chữ nhận sai)"
     assert checklist.count(automatic_warning) == 1
     assert "Chữ đăng bài: máy tự cắt từ lời nói (bản nháp)" in checklist
-    create("clip", "thuong-mai", None, tmp_path, cfg, ["cảnh báo test", automatic_warning])
+    create("clip", "thuong-mai", None, tmp_path, cfg, ["cảnh báo test", automatic_warning], ti_le=[])
     assert (pack / "kiem-tra.md").read_text(encoding="utf-8").count(automatic_warning) == 1
 
 
@@ -269,8 +269,79 @@ def test_create_rejects_invalid_claude_copy_without_changing_existing_pack(tmp_p
     (pack / "kiem-tra.md").write_bytes("phiếu cũ\n".encode("utf-8"))
     original = {path.name: path.read_bytes() for path in pack.iterdir()}
     with pytest.raises(ChuDangError, match="không có trong lời nói"):
-        create("clip", "thuong-mai", None, tmp_path, SimpleNamespace(root=tmp_path))
+        create("clip", "thuong-mai", None, tmp_path, SimpleNamespace(root=tmp_path), ti_le=["4x5"])
     assert {path.name: path.read_bytes() for path in pack.iterdir()} == original
+
+
+def _ratio_fixture(tmp_path, monkeypatch):
+    from kvai.models import (AudioPlan, Band, CaptionStyle, ColorParams, Rect, Segment,
+                             Timeline)
+    folder = tmp_path / "thanh-pham" / "clip"; work = folder / "work"
+    work.mkdir(parents=True)
+    source_video = folder / "clip__thuong-mai.mp4"; source_video.write_bytes(b"video")
+    (work / "source.mp4").write_bytes(b"source")
+    style = CaptionStyle(y_center=Band(p25=.6, median=.65, p75=.7),
+                         height=Band(p25=.03, median=.04, p75=.05),
+                         words_per_chunk=Band(p25=3, median=4, p75=5), lines=2, mode="cum",
+                         main_color="#FFFFFF", highlight_color="#FFD400", uppercase=False,
+                         font_file="Arial", font_size=60, outline_px=4, outline_color="#000000", shadow_px=1)
+    timeline = Timeline(fps=30, source="source.mp4", segments=[Segment(src_start=0, src_end=2,
+        crop=Rect(x=0, y=0, w=720, h=1280))], captions=[], title=None, color=ColorParams(),
+        audio=AudioPlan(voice_wav="voice.wav", fade_ms=10, lufs=-14, true_peak=-1.5, music=None),
+        caption_style=style)
+    (work / "timeline.json").write_text(timeline.model_dump_json(), encoding="utf-8")
+    (work / "faces.json").write_text("[]", encoding="utf-8")
+    (work / "qc_report.md").write_text("", encoding="utf-8")
+    import kvai.goi_dang as module
+    def fake_ffmpeg(args, **kwargs):
+        Path(args[-1]).write_bytes(b"image")
+    monkeypatch.setattr(module.subprocess, "run", fake_ffmpeg)
+    import kvai.render.ti_le as ratio_module
+    monkeypatch.setattr(ratio_module, "source_geometry", lambda _work: (720, 1280, []))
+    monkeypatch.setattr(ratio_module, "chon_y", lambda *args: 285)
+    monkeypatch.setattr(ratio_module, "_atomic_ffmpeg", lambda args, out: Path(out).write_bytes(b"ratio") or Path(out))
+    def fake_render(tl, render_work, out, ratio, y):
+        Path(out).write_bytes(b"ratio")
+        return Path(out)
+    monkeypatch.setattr(ratio_module, "render_ti_le", fake_render)
+    monkeypatch.setattr(ratio_module, "render_web", lambda src, out: Path(out).write_bytes(b"web") or Path(out))
+    monkeypatch.setattr(module, "_ratio_probe", lambda path: {"format": {"duration": "2"}, "streams": [
+        {"codec_type": "video", "width": 720 if str(path).endswith("web.mp4") else 1080,
+         "height": 900 if str(path).endswith("web.mp4") else (1920 if "9x16" in str(path) else (1350 if "4x5" in str(path) else 1080))},
+        {"codec_type": "audio"}]})
+    from kvai import ffmpeg
+    monkeypatch.setattr(ffmpeg, "run", lambda args: Path(args[-1]).write_bytes(b"image"))
+    return folder, work, module
+
+
+def test_create_web_only_uses_work_4x5_but_excludes_4x5_video(tmp_path, monkeypatch):
+    folder, work, module = _ratio_fixture(tmp_path, monkeypatch)
+    pack = create("clip", "thuong-mai", None, tmp_path, SimpleNamespace(root=tmp_path), ti_le=["web"])
+    assert (pack / "video-web.mp4").is_file()
+    assert not (pack / "video-4x5.mp4").exists()
+    assert (work / "video-4x5-web.mp4").is_file()
+    assert (pack / "poster-web.jpg").is_file()
+    assert (work / "cover-4x5.ass").is_file()
+    assert not list(pack.glob("*.ass"))
+    assert "## Đa tỉ lệ" in (pack / "kiem-tra.md").read_text(encoding="utf-8")
+
+
+def test_ratio_render_failure_keeps_vertical_video_and_reports_error(tmp_path, monkeypatch):
+    folder, work, module = _ratio_fixture(tmp_path, monkeypatch)
+    import kvai.render.ti_le as ratio_module
+    def fail_one(tl, render_work, out, ratio, y):
+        if ratio == "1x1":
+            raise RuntimeError("lỗi giả lập")
+        Path(out).write_bytes(b"ratio")
+        return Path(out)
+    monkeypatch.setattr(ratio_module, "render_ti_le", fail_one)
+    warnings = []
+    pack = create("clip", "thuong-mai", None, tmp_path, SimpleNamespace(root=tmp_path), warnings=warnings,
+                  ti_le=["4x5", "1x1"])
+    assert (pack / "video-9x16.mp4").is_file()
+    report = (pack / "kiem-tra.md").read_text(encoding="utf-8")
+    assert "LỖI: Dựng tỉ lệ 1x1 lỗi" in report
+    assert any("Dựng tỉ lệ 1x1 lỗi" in warning for warning in warnings)
 
 
 def test_cli_infers_style_when_exactly_one_non_preview_video_exists(tmp_path, monkeypatch, capsys):
@@ -280,9 +351,9 @@ def test_cli_infers_style_when_exactly_one_non_preview_video_exists(tmp_path, mo
     (folder / "clip__thuong-mai.mp4").write_bytes(b"video")
     monkeypatch.setattr(cli, "load_config", lambda: SimpleNamespace(root=tmp_path))
     calls = []
-    monkeypatch.setattr("kvai.goi_dang.create", lambda *args: calls.append(args) or tmp_path / "pack")
+    monkeypatch.setattr("kvai.goi_dang.create", lambda *args, **kwargs: calls.append((args, kwargs)) or tmp_path / "pack")
     assert cli.main(["goi-dang", "clip", "--work-root", str(tmp_path)]) == 0
-    assert calls[0][1] == "thuong-mai"
+    assert calls[0][0][1] == "thuong-mai"
     assert "pack" in capsys.readouterr().out
 
 
@@ -302,6 +373,22 @@ def test_cli_prints_validation_errors_and_returns_two(tmp_path, monkeypatch, cap
     from kvai.chu_dang import ChuDangError
     import kvai.cli as cli
     monkeypatch.setattr(cli, "load_config", lambda: SimpleNamespace(root=tmp_path))
-    monkeypatch.setattr("kvai.goi_dang.create", lambda *args: (_ for _ in ()).throw(ChuDangError(["Lỗi dòng 1", "Lỗi dòng 2"])))
+    monkeypatch.setattr("kvai.goi_dang.create", lambda *args, **kwargs: (_ for _ in ()).throw(ChuDangError(["Lỗi dòng 1", "Lỗi dòng 2"])))
     assert cli.main(["goi-dang", "clip", "--style", "thuong-mai"]) == 2
     assert capsys.readouterr().out.splitlines() == ["Lỗi dòng 1", "Lỗi dòng 2"]
+
+
+@pytest.mark.parametrize("value,expected,code", [("4x5,web", ["4x5", "web"], 0), ("khong", [], 0), ("4x3", None, 2)])
+def test_cli_ti_le_values(tmp_path, monkeypatch, capsys, value, expected, code):
+    import kvai.cli as cli
+    folder = tmp_path / "thanh-pham" / "clip"; folder.mkdir(parents=True)
+    (folder / "clip__thuong-mai.mp4").write_bytes(b"video")
+    monkeypatch.setattr(cli, "load_config", lambda: SimpleNamespace(root=tmp_path))
+    calls = []
+    monkeypatch.setattr("kvai.goi_dang.create", lambda *args, **kwargs: calls.append(kwargs) or tmp_path / "pack")
+    result = cli.main(["goi-dang", "clip", "--style", "thuong-mai", "--ti-le", value, "--work-root", str(tmp_path)])
+    assert result == code
+    if code == 0:
+        assert calls[0]["ti_le"] == expected
+    else:
+        assert "Tỉ lệ không hợp lệ" in capsys.readouterr().out

@@ -13,6 +13,7 @@ class Config:
     params: dict
     nhip_noi: dict
     tu_dong: dict = field(default_factory=dict)
+    goi_dang: dict = field(default_factory=dict)
 
 
 def load_config(root: Path | None = None) -> Config:
@@ -25,4 +26,4 @@ def load_config(root: Path | None = None) -> Config:
         data = tomllib.load(stream)
     return Config(root=project_root, asr=data["asr"], denoise=data["denoise"], faces=data["faces"],
                   render=data["render"], params=data["params"], nhip_noi=data.get("nhip_noi", {}),
-                  tu_dong=data.get("tu_dong", {}))
+                  tu_dong=data.get("tu_dong", {}), goi_dang=data.get("goi_dang", {}))
