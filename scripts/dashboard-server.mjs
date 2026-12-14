@@ -393,6 +393,8 @@ const server = http.createServer(async (req, res) => {
       const safe = Boolean(pack && pack.startsWith(expected) && fs.existsSync(pack) && fs.statSync(pack).isDirectory());
       row.co_goi = safe;
       row.thu_muc_goi = safe ? pack : null;
+      const copyFile = slug ? path.resolve(base, slug, 'work', 'chu_dang.toml') : '';
+      row.chu_claude = Boolean(copyFile && copyFile.startsWith(expected) && fs.existsSync(copyFile) && fs.statSync(copyFile).isFile());
       return row;
     });
     return sendJson(res, 200, { viec, loi: null });

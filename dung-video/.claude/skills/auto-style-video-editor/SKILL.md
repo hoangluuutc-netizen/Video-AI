@@ -58,7 +58,26 @@ Claude chỉ làm khâu **quyết định** (viết `edit_plan.json`); đo, cắ
 4. **Chỉ khi chủ dự án duyệt:** `build-dna --style <style> --approve --version <N>` (khối DNA cuối tệp này tự cập nhật).
 Phong cách mẫu là TVC (không người nói): nhịp nói lấy từ `kvai.toml [nhip_noi]`, chỉ "chất hình" lấy từ mẫu.
 
-## Luồng 3 — Thêm cảnh quay sản phẩm vào kho
+## Luồng 3 — Viết chữ đăng bài
+1. Khi chủ dự án nhờ viết caption/chữ bìa cho video `<slug>`, chỉ đọc `thanh-pham/<slug>/work/transcript_for_claude.md`,
+   `thanh-pham/<slug>/goi-dang/kiem-tra.md` và `mau-dang/san-pham.toml` nếu cần tên sản phẩm. Không mở video.
+2. Viết `thanh-pham/<slug>/work/chu_dang.toml`:
+   ```toml
+   version = 1
+   chu_bia = "Ví da bò may tay cho mùa lễ"
+   hook = "Món quà Noel và Valentine bằng da bò thật, may tay tỉ mỉ"
+   tom_tat = "Da bò 100%, đường may thủ công. Gọn, nhiều ngăn thẻ."
+   ten_san_pham = "Ví da bò nữ"
+   hashtag = ["vidabo", "quatangnoel"]
+   ```
+   Chỉ nói điều người nói đã nói; không thêm tính năng, chất liệu hay khuyến mãi. Chỉ dùng số/giá đã được đọc và giữ đúng giá trị.
+   Không dùng cụm CHẶN trong `mau-dang/tu-quang-cao.toml`, kể cả khi người nói đã nói. Sửa lỗi nhận dạng theo ngữ cảnh
+   (ví dụ “giá hàng” → “giỏ hàng”), chính tả và tên riêng. `chu_bia` ≤ 42 ký tự, gợi tò mò về lợi ích/đối tượng/dịp;
+   `hook` ≤ 150 ký tự; `tom_tat` nêu 2–3 ý lợi ích, ≤ 300 ký tự; hashtag không dấu và liên quan sản phẩm.
+3. Chạy `.venv\Scripts\python -m kvai goi-dang <slug>`. Mã 2: sửa đúng dòng lỗi rồi chạy lại.
+4. Báo chủ dự án chữ bìa, hook, CẢNH BÁO và số cần nghe lại trong `kiem-tra.md`. Gói vẫn **chờ duyệt trước khi đăng**.
+
+## Luồng 4 — Thêm cảnh quay sản phẩm vào kho
 1. Chủ dự án chép video/ảnh sản phẩm vào `kho-canh/<mã>/` (mã dạng `vi-nu-den`). Chạy `kho-canh quet <mã>`.
 2. Xem `kho-canh/<mã>/.work/sheets/*.jpg`; sửa `danh-muc.draft.json`: mỗi cảnh `mo_ta` 1–12 từ (mô tả đúng cái thấy),
    `the` dạng `[a-z0-9-]+` (tính năng: `khoa-keo`, `ngan-the`…), `chu_the_x` 0–1 (vị trí sản phẩm theo chiều ngang),

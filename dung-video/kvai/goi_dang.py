@@ -105,12 +105,13 @@ def _events(timeline: dict) -> list[tuple[float, str]]:
     return out
 
 
-_NUM_WORD = r"(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|trăm|nghìn|ngàn|triệu|tỷ)"
-_MONEY_UNIT = r"(?:k|nghìn|ngàn|triệu|tỷ|vnđ|đồng|đ|%|phần\s+trăm)"
-_DIGIT_UNIT = r"(?:k|nghìn|ngàn|triệu|tỷ|vnđ|đồng|đ|%|phần\s+trăm)(?:\s+đồng)?"
+_NUM_WORD = r"(?:không|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|mốt|lăm|nhăm|tư|lẻ|linh|trăm|nghìn|ngàn|triệu|tỷ)"
+_MONEY_UNIT = r"(?:k|nghìn|ngàn|tr|triệu|tỷ|vnđ|đồng|đ|%|phần\s+trăm)"
+_DIGIT_UNIT = r"(?:k|nghìn|ngàn|tr|triệu|tỷ|vnđ|đồng|đ|%|phần\s+trăm)(?:\s+đồng)?"
 _NUMBER_PATTERNS = [
     re.compile(r"(?<!\w)\d[\d.,]*(?:\s*" + _DIGIT_UNIT + r")?(?:\s+(?:\d[\d.,]*|" + _NUM_WORD + r"))?(?!\w)", re.I),
     re.compile(r"(?<!\w)" + _NUM_WORD + r"(?:\s+" + _NUM_WORD + r")*\s+" + _MONEY_UNIT + r"(?!\w)", re.I),
+    re.compile(r"(?<!\w)(?=" + _NUM_WORD + r")(?:(?:" + _NUM_WORD + r")\s+)*(?:trăm|nghìn|ngàn|triệu|tỷ)(?:\s+(?:" + _NUM_WORD + r"))*(?!\w)", re.I),
 ]
 
 
@@ -251,6 +252,18 @@ def _retained_words(timeline: dict, sentences: list[dict] | None, resolved: dict
         sentence = next((row for row in sentences if any(word_id not in removed for word_id in row.get("word_ids", []))), None)
         if sentence:
             return _sentence_words(timeline, sentence, resolved)
+    return [{"text": token, "start": at, "end": at} for at, caption in _events(timeline)
+            for token in caption.split()]
+
+
+def _all_retained_words(timeline: dict, sentences: list[dict] | None, resolved: dict | None) -> list[dict]:
+    """Return retained words across all sentences, applying approved removals and fixes."""
+    removed = set((resolved or {}).get("removed", []))
+    if sentences:
+        kept = [row for row in sentences
+                if any(word_id not in removed for word_id in row.get("word_ids", []))]
+        if kept:
+            return [word for sentence in kept for word in _sentence_words(timeline, sentence, resolved)]
     return [{"text": token, "start": at, "end": at} for at, caption in _events(timeline)
             for token in caption.split()]
 
@@ -408,7 +421,7 @@ def _render_caption(template: str, values: dict, limit: int) -> str:
 
 
 def _checks(events: list[tuple[float, str]], captions: dict[str, str], warnings: list[str], qc_path: Path,
-            status: str = "xong") -> str:
+            status: str = "xong", chu_claude: bool = False) -> str:
     rows = ["# Phiếu kiểm trước khi đăng", "", "## Tự kiểm"]
     qc = qc_path.read_text(encoding="utf-8", errors="replace") if qc_path.is_file() else ""
     checks = []
@@ -420,6 +433,8 @@ def _checks(events: list[tuple[float, str]], captions: dict[str, str], warnings:
         rows.extend(f"- {state}: {name.strip()} {detail.strip()}" for state, name, detail in checks)
     else:
         rows.append(f"- {'ĐẠT' if status == 'xong' else 'CẦN XEM'}: trạng thái việc — {status}.")
+    rows.append("- Chữ đăng bài: do Claude viết (work/chu_dang.toml) — đã qua chốt chặn số và cụm CHẶN." if chu_claude
+                else "- Chữ đăng bài: máy tự cắt từ lời nói (bản nháp) — nhờ Claude viết lại cho hay hơn.")
     rows += ["", "## Cảnh báo tự động"]
     rows.extend(f"- {item}" for item in warnings) if warnings else rows.append("- Không có.")
     rows += ["", "## Số và giá", "Nghe lại, đối chiếu giá thật trước khi đăng."]
@@ -473,6 +488,27 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
     if not source_video.is_file():
         raise FileNotFoundError(f"Không có video dựng: {source_video}")
     out = folder / "goi-dang"
+
+    from kvai.chu_dang import ChuDangError, doc_chu_dang, kiem_chu_dang
+    chu_dang = doc_chu_dang(work)
+    template_path = Path(__file__).resolve().parent.parent / "mau-dang" / "caption.toml"
+    product_path = Path(__file__).resolve().parent.parent / "mau-dang" / "san-pham.toml"
+    template = tomllib.loads(template_path.read_text(encoding="utf-8"))
+    products = tomllib.loads(product_path.read_text(encoding="utf-8")) if product_path.is_file() else {}
+    pipeline_path = work / "pipeline.json"
+    pipeline = json.loads(pipeline_path.read_text(encoding="utf-8")) if pipeline_path.is_file() else {}
+    san_pham = san_pham or pipeline.get("san_pham")
+    product = products.get(san_pham or "", {})
+    common = template.get("chung", {}).get("hashtag", [])
+    if chu_dang:
+        retained = _all_retained_words(timeline, sentences, resolved)
+        spoken_text = " ".join(str(word.get("text", "")) for word in retained)
+        terms_path = Path(__file__).resolve().parent.parent / "mau-dang" / "tu-quang-cao.toml"
+        terms = tomllib.loads(terms_path.read_text(encoding="utf-8")) if terms_path.is_file() else {"chan": {"cum": []}}
+        errors = kiem_chu_dang(chu_dang, spoken_text, terms)
+        if errors:
+            raise ChuDangError(errors)
+
     out.mkdir(parents=True, exist_ok=True)
     link = out / "video-9x16.mp4"
     link.unlink(missing_ok=True)
@@ -490,7 +526,7 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
             srt.extend([str(len(srt) // 4 + 1), f"{_srt_time(event['start'])} --> {_srt_time(event['end'])}", text, ""])
     (out / "phu-de.srt").write_text("\n".join(srt), encoding="utf-8", newline="\n")
 
-    hook = _hook(timeline, sentences=sentences, resolved=resolved)
+    hook = chu_dang.chu_bia if chu_dang and chu_dang.chu_bia.strip() else _hook(timeline, sentences=sentences, resolved=resolved)
     ass = out / "cover.ass"
     safe_hook = hook.replace("{", "").replace("}", "").replace("\\", "")
     from kvai.render.ass import _font_fields
@@ -507,12 +543,6 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
     cover_filter = f"{plain_filter},{_cover_text_filter(ass, fonts)}"
     subprocess.run(["ffmpeg", "-y", "-ss", str(source_seek), "-i", str(source_frame), "-frames:v", "1", "-vf", cover_filter, str(out / "anh-bia.png")], check=True, capture_output=True)
     subprocess.run(["ffmpeg", "-y", "-ss", str(source_seek), "-i", str(source_frame), "-frames:v", "1", "-vf", plain_filter, str(out / "anh-bia-tron.png")], check=True, capture_output=True)
-    template_path = Path(__file__).resolve().parent.parent / "mau-dang" / "caption.toml"
-    product_path = Path(__file__).resolve().parent.parent / "mau-dang" / "san-pham.toml"
-    template = tomllib.loads(template_path.read_text(encoding="utf-8"))
-    products = tomllib.loads(product_path.read_text(encoding="utf-8")) if product_path.is_file() else {}
-    product = products.get(san_pham or "", {})
-    common = template.get("chung", {}).get("hashtag", [])
     caps = {}
     for platform in ("tiktok", "facebook"):
         options = template[platform]
@@ -522,9 +552,11 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
         hook_text = hook_text[:1].upper() + hook_text[1:] if hook_text else ""
         if hook_rest:
             hook_text += "…"
-        values = {"hook": hook_text, "tom_tat": _summary(timeline, sentences, resolved),
-                  "ten_san_pham": str(product.get("ten", "")),
-                  "hashtag": _hashtags(product, common, int(options.get("so_hashtag", 0)))}
+        tags = {"hashtag": list(chu_dang.hashtag) + list(product.get("hashtag", [])) if chu_dang else product.get("hashtag", [])}
+        values = {"hook": (chu_dang.hook.strip() if chu_dang and chu_dang.hook.strip() else hook_text),
+                  "tom_tat": (chu_dang.tom_tat.strip() if chu_dang and chu_dang.tom_tat.strip() else _summary(timeline, sentences, resolved)),
+                  "ten_san_pham": (chu_dang.ten_san_pham.strip() if chu_dang and chu_dang.ten_san_pham.strip() else str(product.get("ten", ""))),
+                  "hashtag": _hashtags(tags, common, int(options.get("so_hashtag", 0)))}
         caps[platform] = _render_caption(options["mau"], values, int(options.get("toi_da_ky_tu", 2200)))
         (out / f"caption-{platform}.txt").write_text(caps[platform] + "\n", encoding="utf-8")
     check_events = events
@@ -538,6 +570,7 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
             ranges = _sentence_ranges(timeline, sentence)
             if text and ranges:
                 check_events.append((ranges[0][0], text))
-    (out / "kiem-tra.md").write_text(_checks(check_events, {k: v for k, v in (("TikTok", caps["tiktok"]), ("Facebook", caps["facebook"]))}, warnings or [], work / "qc_report.md", status), encoding="utf-8")
+    checked_copy = {"Chữ bìa": hook, "TikTok": caps["tiktok"], "Facebook": caps["facebook"]}
+    (out / "kiem-tra.md").write_text(_checks(check_events, checked_copy, warnings or [], work / "qc_report.md", status, bool(chu_dang)), encoding="utf-8")
     ass.unlink(missing_ok=True)
     return out

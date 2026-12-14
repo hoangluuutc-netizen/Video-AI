@@ -503,3 +503,6 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 ## 2026-12-14 — Claude: nghiệm thu GD1A-TU-DONG, gộp main (chưa đẩy)
 - Chủ dự án: "Gộp, làm caption bằng Claude". Bộ đủ trên nhánh: unit 207/207, pytest 219/219 (not slow), e2e 20/20, validate + typecheck đạt; smoke-test hỏng ở `/api/ai-remake` do lỗi có sẵn (lệch tham số `aiRemake` khi cấu hình chọn Gemini, từ 16/11) — không liên quan GĐ 1a.
 - Chạy thật video 73 s: `xong` sau 819 s, đủ 7 tệp gói đăng, video gốc nguyên (băm). Chữ bìa/caption máy cắt còn vụng (mốc từ PhoWhisper liền nhau) → việc kế GD1A2: Claude viết chữ đăng bài.
+
+## 2026-12-14 — Claude: nghiệm thu GD1A2-CAPTION-CLAUDE, gộp main (chưa đẩy)
+- Claude viết chữ đăng bài (`work/chu_dang.toml`, skill Luồng 3) → `goi-dang` kiểm chốt chặn số/giá theo giá trị + cụm CHẶN rồi vẽ lại bìa/caption. Vòng sửa 1: chốt chặn so toàn bộ lời nói (trước chỉ câu đầu → chặn nhầm "100

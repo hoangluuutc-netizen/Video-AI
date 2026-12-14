@@ -392,8 +392,10 @@ test('L — Thẻ video tự động trên bản sao', async ({ page, request })
   const taskDir = path.join(dataRoot, 'dung-video', 'thanh-pham', '_tu-dong');
   const slug = 'e2e-video-tu-dong';
   const packDir = path.join(dataRoot, 'dung-video', 'thanh-pham', slug, 'goi-dang');
+  const workDir = path.join(dataRoot, 'dung-video', 'thanh-pham', slug, 'work');
   const ledger = path.join(taskDir, 'so-viec.json');
   fs.mkdirSync(packDir, { recursive: true });
+  fs.mkdirSync(workDir, { recursive: true });
   fs.mkdirSync(taskDir, { recursive: true });
   const original = fs.existsSync(ledger) ? fs.readFileSync(ledger) : null;
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XioAAAAASUVORK5CYII=', 'base64');
@@ -408,10 +410,12 @@ test('L — Thẻ video tự động trên bản sao', async ({ page, request })
     const response = await request.get('/api/tu-dong/viec');
     expect(response.status()).toBe(200);
     expect((await response.json()).viec[0].co_goi).toBe(true);
+    expect((await response.json()).viec[0].chu_claude).toBe(false);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await page.locator('#tu-dong-panel summary').click();
     await expect(page.getByTestId('tu-dong-viec-e2e1')).toBeVisible();
+    await expect(page.getByTestId('tu-dong-viec-e2e1')).toContainText('viết caption cho video e2e-video-tu-dong');
     await page.getByTestId('tu-dong-viec-e2e1').evaluate((row) => row.setAttribute('data-e2e-keep-node', 'yes'));
     await page.locator('#tu-dong-panel summary').click();
     await page.locator('#tu-dong-panel summary').click();
@@ -420,6 +424,11 @@ test('L — Thẻ video tự động trên bản sao', async ({ page, request })
     expect((await request.get('/api/tu-dong/tep?slug=../x&ten=kiem-tra.md')).status()).toBe(400);
     expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=video-9x16.mp4`)).status()).toBe(400);
     expect((await request.get('/api/tu-dong/tep?slug=slug-khong-co&ten=kiem-tra.md')).status()).toBe(404);
+    fs.writeFileSync(path.join(workDir, 'chu_dang.toml'), 'version = 1\n');
+    expect((await (await request.get('/api/tu-dong/viec')).json()).viec[0].chu_claude).toBe(true);
+    await page.reload();
+    await page.locator('#tu-dong-panel summary').click();
+    await expect(page.getByTestId('tu-dong-viec-e2e1')).toContainText('Chữ do Claude viết');
     fs.writeFileSync(ledger, JSON.stringify({ version: 1, viec: [{ id: 'e2e2', nguon: 'loi.mp4', san_pham: null,
       phong_cach: 'thuong-mai', slug: 'e2e-failed', trang_thai: 'loi', canh_bao: [], thong_diep: 'Lỗi thử',
       tao_luc: '2026-12-10T10:01:00+07:00', giay: 1, goi_dang: null }] }));

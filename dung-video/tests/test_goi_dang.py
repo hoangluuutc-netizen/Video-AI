@@ -2,7 +2,9 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from kvai.goi_dang import (_checks, _cover_filter, _cover_text_filter, _hashtags, _hook, _map_output_time,
+import pytest
+
+from kvai.goi_dang import (_all_retained_words, _checks, _cover_filter, _cover_text_filter, _hashtags, _hook, _map_output_time,
                            _sentence_events, _drop_greeting, cat_theo_khoang_nghi,
                            _number_spans, _render_caption, _srt_time, _summary,
                            chon_thoi_diem_bia, create)
@@ -89,6 +91,29 @@ def test_hook_and_summary_use_retained_sentences_and_caption_fixes():
     resolved = {"removed": [1, 2], "fixes": [[[3, 4], "Chất liệu mềm."]]}
     assert _hook(timeline, 100, sentences, resolved) == "Chất liệu mềm."
     assert _summary(timeline, sentences, resolved) == "Dễ mang theo."
+
+
+def test_all_retained_words_includes_later_sentences_and_excludes_removed_words():
+    timeline = {
+        "segments": [{"src_start": 0, "src_end": 4}],
+        "captions": [
+            {"start": 0.1, "end": 0.8, "lines": [[{"text": "Mở đầu."}]]},
+            {"start": 1.1, "end": 1.8, "lines": [[{"text": "Da"}, {"text": "bò"}, {"text": "một"}, {"text": "trăm"}, {"text": "phần"}, {"text": "trăm."}]]},
+            {"start": 2.1, "end": 2.8, "lines": [[{"text": "Giá"}, {"text": "999k."}]]},
+        ],
+    }
+    sentences = [
+        {"word_ids": [1], "start": 0, "end": 0.9, "text": "Mở đầu."},
+        {"word_ids": [2, 3, 4, 5, 8, 9], "start": 1, "end": 1.9, "text": "Da bò một trăm phần trăm."},
+        {"word_ids": [6, 7], "start": 2, "end": 2.9, "text": "Giá 999k."},
+    ]
+    from kvai.chu_dang import ChuDang, kiem_chu_dang
+    words = _all_retained_words(timeline, sentences, {"removed": [7], "fixes": []})
+    spoken = " ".join(word["text"] for word in words)
+    assert spoken == "Mở đầu. Da bò một trăm phần trăm. Giá"
+    assert kiem_chu_dang(ChuDang(version=1, chu_bia="100%"), spoken, {"chan": {"cum": []}}) == []
+    assert any('Số "999k"' in error for error in
+               kiem_chu_dang(ChuDang(version=1, chu_bia="Giá 999k"), spoken, {"chan": {"cum": []}}))
 
 
 def _words(text, gaps):
@@ -201,5 +226,82 @@ def test_create_builds_all_seven_files_and_checklist(tmp_path, monkeypatch):
     checklist = (pack / "kiem-tra.md").read_text(encoding="utf-8")
     automatic_warning = "Bản tự động: chưa qua biên tập (chưa bỏ câu vấp, chưa sửa chữ nhận sai)"
     assert checklist.count(automatic_warning) == 1
+    assert "Chữ đăng bài: máy tự cắt từ lời nói (bản nháp)" in checklist
     create("clip", "thuong-mai", None, tmp_path, cfg, ["cảnh báo test", automatic_warning])
     assert (pack / "kiem-tra.md").read_text(encoding="utf-8").count(automatic_warning) == 1
+
+
+def test_create_applies_valid_claude_copy_to_cover_and_captions(tmp_path, monkeypatch):
+    folder = tmp_path / "thanh-pham" / "clip"; work = folder / "work"
+    work.mkdir(parents=True)
+    (folder / "clip__thuong-mai.mp4").write_bytes(b"video")
+    (work / "timeline.json").write_text(json.dumps({"fps": 30, "color": {},
+        "segments": [{"src_start": 0, "src_end": 10, "crop": {"x": 0, "y": 0, "w": 720, "h": 1280}}],
+        "captions": [{"start": 0.2, "end": 0.4, "lines": [[{"text": "Ví da may tay"}]]}], "title": {"text": "Máy không dùng"}}), encoding="utf-8")
+    (work / "source.mp4").write_bytes(b"source")
+    (work / "chu_dang.toml").write_text('version = 1\nchu_bia = "Món quà thủ công"\nhook = "Ví da may tay tỉ mỉ"\ntom_tat = "Gọn nhẹ, nhiều ngăn thẻ."\nten_san_pham = "Ví da nữ"\nhashtag = ["vidabo"]\n', encoding="utf-8")
+    cfg = SimpleNamespace(root=tmp_path)
+    import kvai.goi_dang as module
+    cover_text = []
+    def fake_ffmpeg(args, **kwargs):
+        if args[-1].endswith("anh-bia.png"):
+            ass = next(folder.joinpath("goi-dang").glob("cover.ass"))
+            cover_text.append(ass.read_text(encoding="utf-8"))
+        Path(args[-1]).write_bytes(b"png")
+    monkeypatch.setattr(module.subprocess, "run", fake_ffmpeg)
+    pack = create("clip", "thuong-mai", None, tmp_path, cfg)
+    assert "Món quà thủ công" in cover_text[0]
+    assert "Ví da may tay tỉ mỉ" in (pack / "caption-tiktok.txt").read_text(encoding="utf-8")
+    assert "Gọn nhẹ, nhiều ngăn thẻ." in (pack / "caption-facebook.txt").read_text(encoding="utf-8")
+    assert "#vidabo" in (pack / "caption-tiktok.txt").read_text(encoding="utf-8")
+    assert "Chữ đăng bài: do Claude viết" in (pack / "kiem-tra.md").read_text(encoding="utf-8")
+
+
+def test_create_rejects_invalid_claude_copy_without_changing_existing_pack(tmp_path):
+    from kvai.chu_dang import ChuDangError
+    folder = tmp_path / "thanh-pham" / "clip"; work = folder / "work"
+    work.mkdir(parents=True)
+    (folder / "clip__thuong-mai.mp4").write_bytes(b"video")
+    (work / "timeline.json").write_text(json.dumps({"segments": [], "captions": []}), encoding="utf-8")
+    (work / "chu_dang.toml").write_text('version = 1\nchu_bia = "Giá 999k"\n', encoding="utf-8")
+    pack = folder / "goi-dang"; pack.mkdir()
+    (pack / "caption-tiktok.txt").write_bytes("caption cũ\r\n".encode("utf-8"))
+    (pack / "kiem-tra.md").write_bytes("phiếu cũ\n".encode("utf-8"))
+    original = {path.name: path.read_bytes() for path in pack.iterdir()}
+    with pytest.raises(ChuDangError, match="không có trong lời nói"):
+        create("clip", "thuong-mai", None, tmp_path, SimpleNamespace(root=tmp_path))
+    assert {path.name: path.read_bytes() for path in pack.iterdir()} == original
+
+
+def test_cli_infers_style_when_exactly_one_non_preview_video_exists(tmp_path, monkeypatch, capsys):
+    import kvai.cli as cli
+    folder = tmp_path / "thanh-pham" / "clip"; folder.mkdir(parents=True)
+    (folder / "clip__thuong-mai-preview.mp4").write_bytes(b"preview")
+    (folder / "clip__thuong-mai.mp4").write_bytes(b"video")
+    monkeypatch.setattr(cli, "load_config", lambda: SimpleNamespace(root=tmp_path))
+    calls = []
+    monkeypatch.setattr("kvai.goi_dang.create", lambda *args: calls.append(args) or tmp_path / "pack")
+    assert cli.main(["goi-dang", "clip", "--work-root", str(tmp_path)]) == 0
+    assert calls[0][1] == "thuong-mai"
+    assert "pack" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("videos", [[], ["clip__toi-gian.mp4", "clip__dien-anh.mp4"]])
+def test_cli_requires_explicit_style_if_inference_is_ambiguous(tmp_path, monkeypatch, capsys, videos):
+    import kvai.cli as cli
+    folder = tmp_path / "thanh-pham" / "clip"; folder.mkdir(parents=True)
+    for name in videos:
+        (folder / name).write_bytes(b"video")
+    monkeypatch.setattr(cli, "load_config", lambda: SimpleNamespace(root=tmp_path))
+    assert cli.main(["goi-dang", "clip", "--work-root", str(tmp_path)]) == 2
+    output = capsys.readouterr().out
+    assert "Không tìm thấy" in output or "Có nhiều" in output
+
+
+def test_cli_prints_validation_errors_and_returns_two(tmp_path, monkeypatch, capsys):
+    from kvai.chu_dang import ChuDangError
+    import kvai.cli as cli
+    monkeypatch.setattr(cli, "load_config", lambda: SimpleNamespace(root=tmp_path))
+    monkeypatch.setattr("kvai.goi_dang.create", lambda *args: (_ for _ in ()).throw(ChuDangError(["Lỗi dòng 1", "Lỗi dòng 2"])))
+    assert cli.main(["goi-dang", "clip", "--style", "thuong-mai"]) == 2
+    assert capsys.readouterr().out.splitlines() == ["Lỗi dòng 1", "Lỗi dòng 2"]
