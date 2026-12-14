@@ -58,7 +58,7 @@ async function main() {
   console.log('4. Kiểm tra khởi động Dashboard Server & API...');
   const port = 4179;
   const child = spawn('node', [path.join(ROOT, 'scripts', 'dashboard-server.mjs')], {
-    env: { ...process.env, PORT: String(port) },
+    env: { ...process.env, PORT: String(port), VIDEO_AI_NO_PAID_AI: '1' },
     stdio: 'ignore'
   });
 

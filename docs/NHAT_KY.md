@@ -507,3 +507,7 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 ## 2026-12-14 — Claude: nghiệm thu GD1A2-CAPTION-CLAUDE, gộp main (chưa đẩy)
 - Claude viết chữ đăng bài (`work/chu_dang.toml`, skill Luồng 3) → `goi-dang` kiểm chốt chặn số/giá theo giá trị + cụm CHẶN rồi vẽ lại bìa/caption. Vòng sửa 1: chốt chặn so toàn bộ lời nói (trước chỉ câu đầu → chặn nhầm "100(chặn nhầm “100%” khi chỉ so câu đầu — đã sửa), tiền/số cùng nhóm.
 - Kiểm: unit 207/207, pytest 251/251, e2e 20/20, validate + typecheck đạt. Thật: chữ Claude qua chốt, bìa đạt; giá bịa “199k”, “1 triệu 2”, “số 1” bị chặn, gói cũ giữ nguyên (băm).
+
+## 2026-12-14 — Claude: sửa smoke-test (`/api/ai-remake`)
+- Lỗi có từ 16/11: máy chủ gọi `aiRemake(apiKey, xray, breakdown, product, {model})` trong khi hàm nhận `aiRemake(apiKey, {model, xray, breakdown, product})` → lỗi "reading 'style'" khi `ai-config.json` chọn Gemini (lộ ra 12/12). Sửa cách gọi; thêm biến `VIDEO_AI_NO_PAID_AI=1` buộc dùng mẫu chuẩn, smoke-test bật biến này để không bao giờ gọi AI trả phí.
+- Kiểm: smoke-test ĐẠT 100% (remakeShots=11), unit 207/207, e2e 20/20. Không gọi Gemini lần nào.

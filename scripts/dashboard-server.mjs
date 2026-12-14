@@ -942,7 +942,9 @@ const server = http.createServer(async (req, res) => {
         pain: ''
       };
 
-      const chosenLlm = aiCfg.llmModel || 'local-ecommerce-director';
+      // VIDEO_AI_NO_PAID_AI=1 (smoke-test): luôn dùng mẫu chuẩn, không gọi AI trả phí dù cấu hình chọn Gemini.
+      const noPaidAi = process.env.VIDEO_AI_NO_PAID_AI === '1';
+      const chosenLlm = noPaidAi ? 'local-ecommerce-director' : (aiCfg.llmModel || 'local-ecommerce-director');
       const useOllama = String(chosenLlm).startsWith('ollama:');
       let remake;
       let engineLabel = 'Template chuẩn';
@@ -964,8 +966,11 @@ const server = http.createServer(async (req, res) => {
           engineLabel = 'Template chuẩn (Ollama chưa bật)';
         }
       } else if (apiKey) {
-        remake = await aiRemake(apiKey, ana.xray || { shots: [] }, ana.breakdown || null, productInput, {
-          model: chosenLlm
+        remake = await aiRemake(apiKey, {
+          model: chosenLlm,
+          xray: ana.xray || { shots: [] },
+          breakdown: ana.breakdown || null,
+          product: productInput
         });
         engineLabel = `Gemini AI (${chosenLlm})`;
       } else {
