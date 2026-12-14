@@ -1,5 +1,11 @@
 # HANDOVER — Tạo video AI
 
+## 0. GD1B-DA-TI-LE — Codex (15/12/2026)
+- Nhánh `task/GD1B-DA-TI-LE`, HEAD ban đầu `3cda8cf`; làm đa tỷ lệ 4:5/1:1/web theo TASK đã duyệt. Không commit/push/merge.
+- A–F đã viết: render/crop cố định theo mặt, ASS theo khung, gói đăng + CLI/cache/QC, Dashboard, skill/hiện trạng/journal.
+- Kiểm đạt: pytest not slow **263 passed**; dựng FFmpeg thật 4:5 **1 passed**; `npm.cmd test` **207/207**; e2e `tự động` **1/1**; validate-assets OK (3 cảnh báo PNG cũ); smoke-test đạt; `git diff --check` sạch.
+- Chưa chạy kịch bản nghiệm thu hình trên fixture video mẫu; Claude cần xem mặt/phụ đề và đo thời gian dựng. Không commit/push/merge.
+
 - **Ngày:** 2026-12-01
 - **Agent:** Codex — task/GD1B-DA-TI-LE (đa tỉ lệ 4:5, 1:1, bản nhẹ landing page), giao 15/12/2026
 - **Mã task:** — (chu trình tối ưu 5 vòng đã đóng)

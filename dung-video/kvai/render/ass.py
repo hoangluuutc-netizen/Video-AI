@@ -37,7 +37,8 @@ def color(hex_rgb: str, alpha: int = 0) -> str:
     return f"&H{alpha:02X}{b:02X}{g:02X}{r:02X}"
 
 
-def header(style: CaptionStyle, title_size: int | None, label: TextStyle | None = None) -> str:
+def header(style: CaptionStyle, title_size: int | None, label: TextStyle | None = None,
+           canvas_h: int = 1920, y_offset: int = 0) -> str:
     title_size = title_size if title_size is not None else round(style.font_size * 1.3)
     family, bold = _font_fields(style.font_file)
     font = _escape(family)
@@ -53,7 +54,8 @@ def header(style: CaptionStyle, title_size: int | None, label: TextStyle | None 
         label_line = (f"Style: Label,{label_font},{label.font_size or style.font_size},{color(label.color)},&H000000FF,"
                       f"{color(style.outline_color)},{back},{label_bold},0,0,0,100,100,0,0,{border_style},"
                       f"{outline},{style.shadow_px},5,60,150,0,1\n")
-    return ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n"
+    return ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\n"
+            f"PlayResY: {canvas_h}\n"
             "WrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\n"
             "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
             "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
@@ -101,7 +103,8 @@ def _caption_text(event: CaptionEvent, style: CaptionStyle) -> str:
 
 def write(path: Path, style: CaptionStyle, events: list[CaptionEvent],
           title: TitleEvent | None, labels: list[LabelEvent] | None = None,
-          label_style: TextStyle | None = None) -> Path:
+          label_style: TextStyle | None = None, canvas_h: int = 1920,
+          y_offset: int = 0) -> Path:
     """Write caption, title, and optional feature-label events in ASS format."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -113,17 +116,34 @@ def write(path: Path, style: CaptionStyle, events: list[CaptionEvent],
                                 font_file=style.font_file, font_size=style.font_size)
     elif not label_style.font_file:
         label_style = label_style.model_copy(update={"font_file": style.font_file})
-    output = [header(style, title_size=None, label=label_style if labels else None)]
+    output = [header(style, title_size=None, label=label_style if labels else None,
+                     canvas_h=canvas_h, y_offset=y_offset)]
+    safety = None
+    if canvas_h != 1920:
+        from kvai.render.ti_le import VUNG_AN_TOAN
+        safety = VUNG_AN_TOAN[canvas_h]
+
+    def adjusted_y(y: int, lines: int, font_size: int, outline: int) -> int:
+        if safety is None:
+            return y
+        half = lines * font_size * .65 + outline
+        return round(min(max(y - y_offset, safety[0] + half), canvas_h - safety[1] - half))
+
     if title is not None:
         title_text = _safe_text(title.text)
+        title_y = round(120 * canvas_h / 1920) if canvas_h != 1920 else 120
         output.append(f"Dialogue: 0,{_time(title.start)},{_time(title.end)},Title,,0,0,0,,"
-                      f"{{\\an8\\pos(540,120)}}{title_text}\n")
+                      f"{{\\an8\\pos(540,{title_y})}}{title_text}\n")
     for event in events:
         text = _caption_text(event, style)
+        y = adjusted_y(event.y_center, len(event.lines), style.font_size, style.outline_px)
         output.append(f"Dialogue: 0,{_time(event.start)},{_time(event.end)},Cap,,0,0,0,,"
-                      f"{{\\an5\\pos(540,{event.y_center})}}{text}\n")
+                      f"{{\\an5\\pos(540,{y})}}{text}\n")
     for event in labels or []:
+        label_size = label_style.font_size or style.font_size
+        label_outline = 0 if label_style.box else max(2, round(style.outline_px * label_size / max(style.font_size, 1)))
+        y = adjusted_y(event.y_center, 1, label_size, label_outline)
         output.append(f"Dialogue: 1,{_time(event.start)},{_time(event.end)},Label,,0,0,0,,"
-                      f"{{\\an5\\pos(540,{event.y_center})}}{_safe_text(event.text)}\n")
+                      f"{{\\an5\\pos(540,{y})}}{_safe_text(event.text)}\n")
     path.write_text("".join(output), encoding="utf-8")
     return path

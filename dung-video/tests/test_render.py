@@ -58,3 +58,20 @@ def test_audio_uses_timeline_true_peak_with_aac_headroom(tmp_path, make_video, t
     graph = " ".join(seen)
     assert "TP=-2.0" in graph and "TP=-1.5" not in graph
     assert "alimiter=limit=0.750:level=0" in graph    # 10^((−2,0 − 0,5)/20); level=0: không tự khuếch đại
+
+
+@pytest.mark.slow
+def test_render_real_4x5_has_expected_dimensions_and_audio(tmp_path, make_video, timeline_for, monkeypatch):
+    from kvai import media
+    from kvai.render import ti_le
+    monkeypatch.setattr(ffmpeg, "pick_encoder", lambda pref="auto": "libx264")
+    source = make_video(seconds=2.0, size="1080x1920")
+    work = tmp_path / "work"
+    tl = timeline_for(source, work, segments=[(0, 1.5)])
+    media.extract_audio(source, work / "audio_final.wav")
+    monkeypatch.setattr("kvai.config.load_config", lambda: type("Cfg", (), {"root": tmp_path, "render": {"encoder": "libx264"}})())
+    out = ti_le.render_ti_le(tl, work, tmp_path / "video-4x5.mp4", "4x5", 0)
+    meta = ffmpeg.probe(out)
+    video = next(stream for stream in meta["streams"] if stream.get("codec_type") == "video")
+    assert (int(video["width"]), int(video["height"])) == (1080, 1350)
+    assert any(stream.get("codec_type") == "audio" for stream in meta["streams"])

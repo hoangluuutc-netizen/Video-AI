@@ -393,6 +393,10 @@ const server = http.createServer(async (req, res) => {
       const safe = Boolean(pack && pack.startsWith(expected) && fs.existsSync(pack) && fs.statSync(pack).isDirectory());
       row.co_goi = safe;
       row.thu_muc_goi = safe ? pack : null;
+      row.ti_le = safe ? [['9x16', 'video-9x16.mp4'], ['4x5', 'video-4x5.mp4'],
+        ['1x1', 'video-1x1.mp4'], ['web', 'video-web.mp4']]
+        .filter(([, filename]) => fs.existsSync(path.join(pack, filename))).map(([ratio]) => ratio) : [];
+      row.co_anh_bia_4x5 = Boolean(safe && fs.existsSync(path.join(pack, 'anh-bia-4x5.png')));
       const copyFile = slug ? path.resolve(base, slug, 'work', 'chu_dang.toml') : '';
       row.chu_claude = Boolean(copyFile && copyFile.startsWith(expected) && fs.existsSync(copyFile) && fs.statSync(copyFile).isFile());
       return row;
@@ -403,7 +407,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/tu-dong/tep') {
     const slug = url.searchParams.get('slug') || '';
     const name = url.searchParams.get('ten') || '';
-    const allow = new Set(['anh-bia.png', 'caption-tiktok.txt', 'caption-facebook.txt', 'phu-de.srt', 'kiem-tra.md']);
+    const allow = new Set(['anh-bia.png', 'anh-bia-4x5.png', 'poster-web.jpg', 'caption-tiktok.txt', 'caption-facebook.txt', 'phu-de.srt', 'kiem-tra.md']);
     if (!slug || safeSlug(slug) !== slug || !/^[a-z0-9-]+$/.test(slug) || !allow.has(name)) {
       return sendJson(res, 400, { ok: false, output: 'Yêu cầu không hợp lệ' });
     }
@@ -411,7 +415,7 @@ const server = http.createServer(async (req, res) => {
     const target = path.resolve(base, name);
     if (!target.startsWith(base + path.sep)) return sendJson(res, 400, { ok: false, output: 'Yêu cầu không hợp lệ' });
     if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return sendJson(res, 404, { ok: false, output: 'Chưa có tệp' });
-    const type = name === 'anh-bia.png' ? 'image/png' : name === 'kiem-tra.md' ? 'text/markdown; charset=utf-8' : 'text/plain; charset=utf-8';
+    const type = name.endsWith('.png') ? 'image/png' : name.endsWith('.jpg') ? 'image/jpeg' : name === 'kiem-tra.md' ? 'text/markdown; charset=utf-8' : 'text/plain; charset=utf-8';
     res.writeHead(200, { 'Content-Type': type, 'Content-Length': fs.statSync(target).size, 'Cache-Control': 'no-store' });
     return fs.createReadStream(target).pipe(res);
   }

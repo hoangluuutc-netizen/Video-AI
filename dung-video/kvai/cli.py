@@ -210,6 +210,7 @@ def build_parser() -> argparse.ArgumentParser:
     post_parser.add_argument("--style", help="Phong cách DNA (bỏ trống để suy từ video đã dựng)")
     post_parser.add_argument("--san-pham", help="Mã sản phẩm trong kho cảnh")
     post_parser.add_argument("--work-root", type=Path, help="Gốc đầu ra biệt lập")
+    post_parser.add_argument("--ti-le", help="Danh sách tỉ lệ bổ sung, phân cách bằng dấu phẩy; 'khong' chỉ xuất 9:16")
     capcut_parser = commands.add_parser("capcut", help="Xuất timeline đã dựng sang bản nháp CapCut Pro (0 AI Credits)")
     capcut_parser.add_argument("slug", help="Mã video trong thanh-pham")
     capcut_parser.add_argument("--ten", help="Tên dự án hiển thị trong CapCut")
@@ -299,10 +300,22 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             style = candidates[0].stem[len(args.slug) + 2:]
         try:
-            print(create(args.slug, style, args.san_pham, args.work_root, cfg))
+            ratios = None
+            if args.ti_le is not None:
+                if args.ti_le.strip().lower() == "khong":
+                    ratios = []
+                else:
+                    ratios = [item.strip() for item in args.ti_le.split(",")]
+                    if not ratios or any(item not in {"4x5", "1x1", "web"} for item in ratios):
+                        print("Tỉ lệ không hợp lệ. Chọn 4x5, 1x1, web hoặc khong.")
+                        return 2
+            print(create(args.slug, style, args.san_pham, args.work_root, cfg, ti_le=ratios))
         except ChuDangError as exc:
             for error in exc.errors:
                 print(error)
+            return 2
+        except ValueError as exc:
+            print(str(exc))
             return 2
         return 0
     if args.command == "capcut":

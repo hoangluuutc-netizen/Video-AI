@@ -1,5 +1,11 @@
 # HANDOVER — Kho Video AI
 
+## Bàn giao Codex — GD1B-DA-TI-LE (15/12/2026)
+- Nhánh `task/GD1B-DA-TI-LE`, HEAD ban đầu `3cda8cf`; đang làm A–F theo TASK đã duyệt, không commit/push/merge.
+- A–F đã viết: đa tỷ lệ dựng lại từ trung gian, vị trí cắt theo trung vị có trọng số mặt, ASS theo canvas, gói đăng/CLI/cache/phiếu kiểm, API + thẻ Dashboard, cập nhật skill và tài liệu.
+- Kiểm đạt: pytest not slow **263 passed**; FFmpeg thật 4:5 **1 passed**; Node **207/207**; e2e tự động **1/1**; validate-assets OK (3 cảnh báo PNG có sẵn); smoke-test đạt; `git diff --check` sạch.
+- Chưa chạy kịch bản nghiệm thu hình trên fixture video mẫu; Claude cần xem khung hình/phụ đề và đo thời gian thêm. Không commit/push/merge.
+
 > **Vị trí mới (09/12/2026):** `D:\AI\tạo video AI\dung-video` — mô-đun của dự án tạo video AI (repo chung, có remote GitHub; không push khi chưa duyệt). `D:\Kho Video AI` chỉ còn bản cũ, không dùng.
 
 - **Ngày:** 2026-12-09

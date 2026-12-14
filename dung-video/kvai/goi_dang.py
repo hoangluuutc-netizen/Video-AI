@@ -421,7 +421,8 @@ def _render_caption(template: str, values: dict, limit: int) -> str:
 
 
 def _checks(events: list[tuple[float, str]], captions: dict[str, str], warnings: list[str], qc_path: Path,
-            status: str = "xong", chu_claude: bool = False) -> str:
+            status: str = "xong", chu_claude: bool = False,
+            ratio_report: list[str] | None = None) -> str:
     rows = ["# Phiếu kiểm trước khi đăng", "", "## Tự kiểm"]
     qc = qc_path.read_text(encoding="utf-8", errors="replace") if qc_path.is_file() else ""
     checks = []
@@ -461,12 +462,131 @@ def _checks(events: list[tuple[float, str]], captions: dict[str, str], warnings:
                 for _ in pattern.finditer(text):
                     rows.append(f"- {level}: “{term}” — {source}")
     rows.append("- Máy chỉ đánh dấu, không tự sửa lời nói của bạn.")
+    if ratio_report is not None:
+        rows += ["", "## Đa tỉ lệ", *ratio_report,
+                 "4:5 → bảng tin + quảng cáo bảng tin Facebook · 1:1 → băng chuyền/dự phòng · web → landing page, dùng `poster-web.jpg` làm ảnh chờ."]
     rows += ["", "Video quay thật, chỉ chỉnh kỹ thuật (cắt, phụ đề, màu, âm thanh). Nếu chèn hình/giọng do AI tạo thì phải gắn nhãn nội dung AI."]
     return "\n".join(rows) + "\n"
 
 
+def _ratio_probe(path: Path) -> dict:
+    from kvai.ffmpeg import probe
+    return probe(path)
+
+
+def _ratio_cache_fresh(path: Path, main_video: Path, timeline_path: Path) -> bool:
+    return (path.is_file() and path.stat().st_mtime_ns >= main_video.stat().st_mtime_ns
+            and path.stat().st_mtime_ns >= timeline_path.stat().st_mtime_ns)
+
+
+def _web_cache_fresh(path: Path, source_4x5: Path) -> bool:
+    return path.is_file() and path.stat().st_mtime_ns >= source_4x5.stat().st_mtime_ns
+
+
+def _render_cover_4x5(timeline: dict, segment_index: int, local_time: float, source_seek: float,
+                      source_frame: Path, out: Path, fonts: Path, hook: str, font_family: str,
+                      font_bold: int, y: int) -> None:
+    from kvai.ffmpeg import run
+    from kvai.render.ti_le import VUNG_AN_TOAN
+    safe_top, safe_bottom = VUNG_AN_TOAN[1350]
+    center_y = round(250 - y)
+    cover_text = _cover_line(hook)
+    half = (cover_text.count(r"\N") + 1) * 60 * .65 + 5
+    center_y = round(min(max(center_y, safe_top + half), 1350 - safe_bottom - half))
+    cover_ass = out / "cover-4x5.ass"
+    cover_ass.write_text(
+        "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1350\n"
+        "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+        f"Style: Cover,{font_family},60,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,{font_bold},0,0,0,100,100,0,0,1,5,1,5,90,90,0,1\n"
+        "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+        f"Dialogue: 0,0:00:00.00,0:00:30.00,Cover,,0,0,0,,{{\\an5\\pos(540,{center_y})}}{cover_text}\n",
+        encoding="utf-8")
+    filt = f"{_cover_filter(timeline, segment_index, local_time, source_frame.parent)},crop=1080:1350:0:{y},{_cover_text_filter(cover_ass, fonts)}"
+    run(["-y", "-ss", str(source_seek), "-i", str(source_frame), "-frames:v", "1", "-vf", filt, str(out / "anh-bia-4x5.png")])
+
+
+def _render_ratio_assets(timeline: dict, tl, work: Path, out: Path, ratios: list[str],
+                         source_video: Path, fonts: Path) -> list[str]:
+    from kvai.render.ti_le import KHUNG, chon_y, mat_trong_khung, render_ti_le, render_web, source_geometry
+    reports: list[str] = []
+    try:
+        src_w, src_h, faces = source_geometry(work)
+        base_meta = _ratio_probe(out / "video-9x16.mp4")
+        duration_9x16 = float(base_meta["format"]["duration"])
+    except Exception as exc:
+        message = f"Không thể kiểm tra đa tỉ lệ: {str(exc).splitlines()[0][:250]}"
+        return [f"- LỖI: {message}."]
+    base_video = next(stream for stream in base_meta["streams"] if stream.get("codec_type") == "video")
+    base_audio = any(stream.get("codec_type") == "audio" for stream in base_meta["streams"])
+    reports.extend([f"- {'ĐẠT' if (int(base_video['width']), int(base_video['height'])) == (1080, 1920) else 'LỖI'}: video 9:16 — kích thước.",
+                    f"- {'ĐẠT' if base_audio else 'LỖI'}: video 9:16 — luồng tiếng."])
+    temporary_4x5 = work / "video-4x5-web.mp4"
+    video_4x5_source = out / "video-4x5.mp4"
+
+    def render_ratio(ratio: str, target: Path, y: int) -> Path:
+        if _ratio_cache_fresh(target, source_video, work / "timeline.json"):
+            return target
+        return render_ti_le(tl, work, target, ratio, y)
+
+    for ratio in ("4x5", "1x1"):
+        if ratio not in ratios:
+            continue
+        height = KHUNG[ratio]
+        target = out / f"video-{ratio}.mp4"
+        try:
+            y = chon_y(tl, faces, src_w, src_h, height)
+            render_ratio(ratio, target, y)
+            meta = _ratio_probe(target)
+            video = next(stream for stream in meta["streams"] if stream.get("codec_type") == "video")
+            audio = any(stream.get("codec_type") == "audio" for stream in meta["streams"])
+            duration = float(meta["format"].get("duration", 0))
+            expected = (1080, height)
+            checks = [((int(video["width"]), int(video["height"])) == expected, "kích thước"),
+                      (abs(duration - duration_9x16) <= .15, "thời lượng"), (audio, "luồng tiếng")]
+            for passed, label in checks:
+                reports.append(f"- {'ĐẠT' if passed else 'LỖI'}: video {ratio} — {label}.")
+            percent = mat_trong_khung(tl, faces, src_w, src_h, height, y)
+            if not any(face.box is not None for face in faces):
+                reports.append(f"- ĐẠT: Mặt nằm trong khung {ratio}: không phát hiện mặt.")
+            else:
+                state = "ĐẠT" if percent >= .9 else "CẢNH BÁO"
+                display_ratio = "4:5" if ratio == "4x5" else "1:1"
+                suffix = "" if percent >= .9 else f" — mặt có thể bị cắt ở {display_ratio}, xem lại trước khi đăng"
+                reports.append(f"- {state}: Mặt nằm trong khung ({display_ratio}): {percent:.0%}{suffix}.")
+        except Exception as exc:
+            message = f"Dựng tỉ lệ {ratio} lỗi: {str(exc).splitlines()[0][:250]}"
+            reports.append(f"- LỖI: {message}.")
+
+    if "web" in ratios:
+        target = out / "video-web.mp4"
+        try:
+            source_4x5 = video_4x5_source
+            if "4x5" not in ratios:
+                source_4x5 = temporary_4x5
+            if not _ratio_cache_fresh(source_4x5, source_video, work / "timeline.json"):
+                y = chon_y(tl, faces, src_w, src_h, KHUNG["4x5"])
+                render_ti_le(tl, work, source_4x5, "4x5", y)
+            if not _web_cache_fresh(target, source_4x5):
+                render_web(source_4x5, target)
+            meta = _ratio_probe(target)
+            video = next(stream for stream in meta["streams"] if stream.get("codec_type") == "video")
+            audio = any(stream.get("codec_type") == "audio" for stream in meta["streams"])
+            duration = float(meta["format"].get("duration", 0))
+            size_mb = target.stat().st_size / 1_000_000
+            size_per_min = size_mb * 60 / max(duration, .001)
+            reports.extend([f"- {'ĐẠT' if (int(video['width']), int(video['height'])) == (720, 900) else 'LỖI'}: video web — kích thước.",
+                            f"- {'ĐẠT' if abs(duration - duration_9x16) <= .15 else 'LỖI'}: video web — thời lượng.",
+                            f"- {'ĐẠT' if audio else 'LỖI'}: video web — luồng tiếng.",
+                            f"- {'ĐẠT' if size_per_min <= 12 else 'CẢNH BÁO'}: video web — {size_mb:.2f} MB ({size_per_min:.2f} MB/phút)."])
+        except Exception as exc:
+            message = f"Dựng tỉ lệ web lỗi: {str(exc).splitlines()[0][:250]}"
+            reports.append(f"- LỖI: {message}.")
+    return reports
+
+
 def create(slug: str, style: str, san_pham: str | None = None, work_root: Path | None = None,
-           cfg=None, warnings: list[str] | None = None, status: str = "xong") -> Path:
+           cfg=None, warnings: list[str] | None = None, status: str = "xong",
+           ti_le: list[str] | None = None) -> Path:
     root = Path(work_root or cfg.root)
     folder = root / "thanh-pham" / slug
     work = folder / "work"
@@ -475,7 +595,14 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
     resolved_path = work / "resolved_plan.json"
     sentences = json.loads(sentences_path.read_text(encoding="utf-8")) if sentences_path.is_file() else []
     resolved = json.loads(resolved_path.read_text(encoding="utf-8")) if resolved_path.is_file() else {}
-    warnings = list(warnings or [])
+    warnings = warnings if isinstance(warnings, list) else list(warnings or [])
+    if ti_le is None:
+        ti_le = list(getattr(cfg, "goi_dang", {}).get("ti_le", []))
+    allowed_ratios = {"4x5", "1x1", "web"}
+    if any(ratio not in allowed_ratios for ratio in ti_le):
+        invalid = next(ratio for ratio in ti_le if ratio not in allowed_ratios)
+        raise ValueError(f"Tỉ lệ không hợp lệ: {invalid}")
+    ti_le = list(dict.fromkeys(ti_le))
     plan_path, draft_path = work / "edit_plan.json", work / "edit_plan.draft.json"
     if plan_path.is_file() and draft_path.is_file():
         plan = json.loads(plan_path.read_text(encoding="utf-8"))
@@ -543,6 +670,34 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
     cover_filter = f"{plain_filter},{_cover_text_filter(ass, fonts)}"
     subprocess.run(["ffmpeg", "-y", "-ss", str(source_seek), "-i", str(source_frame), "-frames:v", "1", "-vf", cover_filter, str(out / "anh-bia.png")], check=True, capture_output=True)
     subprocess.run(["ffmpeg", "-y", "-ss", str(source_seek), "-i", str(source_frame), "-frames:v", "1", "-vf", plain_filter, str(out / "anh-bia-tron.png")], check=True, capture_output=True)
+    ratio_report = None
+    if ti_le:
+        from kvai.models import Timeline
+        from kvai.render.ti_le import KHUNG, chon_y, source_geometry
+        tl = Timeline.model_validate(timeline)
+        ratio_report = _render_ratio_assets(timeline, tl, work, out, ti_le, source_video, fonts)
+        # An intermediate 4:5 is rendered for web-only requests, but it is not part of the package.
+        if "4x5" in ti_le or "web" in ti_le:
+            try:
+                src_w, src_h, faces = source_geometry(work)
+                y = chon_y(tl, faces, src_w, src_h, KHUNG["4x5"])
+                _render_cover_4x5(timeline, segment_index, local_time, source_seek, source_frame,
+                                  out, fonts, safe_hook, font_family, font_bold, y)
+            except Exception as exc:
+                ratio_report.append(f"- LỖI: Ảnh bìa 4:5 lỗi: {str(exc).splitlines()[0][:250]}.")
+                warnings.append(f"Dựng ảnh bìa 4:5 lỗi: {str(exc).splitlines()[0][:250]}")
+        if "web" in ti_le and (out / "anh-bia-4x5.png").is_file():
+            try:
+                subprocess.run(["ffmpeg", "-y", "-i", str(out / "anh-bia-4x5.png"), "-vf",
+                                "scale=720:900:flags=lanczos", "-q:v", "3", str(out / "poster-web.jpg")],
+                               check=True, capture_output=True)
+            except Exception as exc:
+                ratio_report.append(f"- LỖI: Poster web lỗi: {str(exc).splitlines()[0][:250]}.")
+        for line in ratio_report:
+            if line.startswith("- LỖI:"):
+                warning = line.removeprefix("- LỖI: ").rstrip(".")
+                if warning not in warnings:
+                    warnings.append(warning)
     caps = {}
     for platform in ("tiktok", "facebook"):
         options = template[platform]
@@ -571,6 +726,6 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
             if text and ranges:
                 check_events.append((ranges[0][0], text))
     checked_copy = {"Chữ bìa": hook, "TikTok": caps["tiktok"], "Facebook": caps["facebook"]}
-    (out / "kiem-tra.md").write_text(_checks(check_events, checked_copy, warnings or [], work / "qc_report.md", status, bool(chu_dang)), encoding="utf-8")
+    (out / "kiem-tra.md").write_text(_checks(check_events, checked_copy, warnings or [], work / "qc_report.md", status, bool(chu_dang), ratio_report), encoding="utf-8")
     ass.unlink(missing_ok=True)
     return out

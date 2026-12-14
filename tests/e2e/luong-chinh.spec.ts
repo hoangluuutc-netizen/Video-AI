@@ -401,6 +401,11 @@ test('L — Thẻ video tự động trên bản sao', async ({ page, request })
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XioAAAAASUVORK5CYII=', 'base64');
   try {
     fs.writeFileSync(path.join(packDir, 'anh-bia.png'), png);
+    fs.writeFileSync(path.join(packDir, 'anh-bia-4x5.png'), png);
+    fs.writeFileSync(path.join(packDir, 'poster-web.jpg'), png);
+    fs.writeFileSync(path.join(packDir, 'video-9x16.mp4'), 'video');
+    fs.writeFileSync(path.join(packDir, 'video-4x5.mp4'), 'video');
+    fs.writeFileSync(path.join(packDir, 'video-web.mp4'), 'video');
     fs.writeFileSync(path.join(packDir, 'caption-tiktok.txt'), 'Hook xác thực');
     fs.writeFileSync(path.join(packDir, 'caption-facebook.txt'), 'Tóm tắt xác thực');
     fs.writeFileSync(path.join(packDir, 'kiem-tra.md'), '# Phiếu kiểm');
@@ -411,16 +416,21 @@ test('L — Thẻ video tự động trên bản sao', async ({ page, request })
     expect(response.status()).toBe(200);
     expect((await response.json()).viec[0].co_goi).toBe(true);
     expect((await response.json()).viec[0].chu_claude).toBe(false);
+    expect((await response.json()).viec[0].ti_le).toEqual(['9x16', '4x5', 'web']);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await page.locator('#tu-dong-panel summary').click();
     await expect(page.getByTestId('tu-dong-viec-e2e1')).toBeVisible();
     await expect(page.getByTestId('tu-dong-viec-e2e1')).toContainText('viết caption cho video e2e-video-tu-dong');
+    await expect(page.getByTestId('tu-dong-viec-e2e1')).toContainText('Tỉ lệ: 9:16 · 4:5 · Web');
+    await expect(page.getByTestId('tu-dong-viec-e2e1').getByRole('link', { name: 'Ảnh bìa 4:5' })).toBeVisible();
     await page.getByTestId('tu-dong-viec-e2e1').evaluate((row) => row.setAttribute('data-e2e-keep-node', 'yes'));
     await page.locator('#tu-dong-panel summary').click();
     await page.locator('#tu-dong-panel summary').click();
     await expect(page.getByTestId('tu-dong-viec-e2e1')).toHaveAttribute('data-e2e-keep-node', 'yes');
     expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=anh-bia.png`)).status()).toBe(200);
+    expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=anh-bia-4x5.png`)).status()).toBe(200);
+    expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=poster-web.jpg`)).status()).toBe(200);
     expect((await request.get('/api/tu-dong/tep?slug=../x&ten=kiem-tra.md')).status()).toBe(400);
     expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=video-9x16.mp4`)).status()).toBe(400);
     expect((await request.get('/api/tu-dong/tep?slug=slug-khong-co&ten=kiem-tra.md')).status()).toBe(404);

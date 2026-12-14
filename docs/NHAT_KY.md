@@ -511,3 +511,9 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 ## 2026-12-14 — Claude: sửa smoke-test (`/api/ai-remake`)
 - Lỗi có từ 16/11: máy chủ gọi `aiRemake(apiKey, xray, breakdown, product, {model})` trong khi hàm nhận `aiRemake(apiKey, {model, xray, breakdown, product})` → lỗi "reading 'style'" khi `ai-config.json` chọn Gemini (lộ ra 12/12). Sửa cách gọi; thêm biến `VIDEO_AI_NO_PAID_AI=1` buộc dùng mẫu chuẩn, smoke-test bật biến này để không bao giờ gọi AI trả phí.
 - Kiểm: smoke-test ĐẠT 100% (remakeShots=11), unit 207/207, e2e 20/20. Không gọi Gemini lần nào.
+
+## 2026-12-15 — Codex: GD1B-DA-TI-LE (đang chờ nghiệm thu hình)
+- Thêm dựng tái sử dụng trung gian cho 4:5/1:1/web, crop gương mặt ổn định theo trung vị trọng số thời lượng, phụ đề ASS theo canvas, bìa 4:5/poster; chọn `--ti-le`, kiểm QC, cache và bảo toàn gói 9:16 khi lỗi tỷ lệ.
+- Dashboard API báo tỷ lệ theo tệp thật, cho tải ảnh bìa 4:5/poster (không mở API phục vụ MP4); skill và hiện trạng cập nhật. Không sửa dữ liệu sản phẩm gốc, không gọi mạng/API tính phí, không commit/push/merge.
+- Kiểm: pytest không slow 263 passed; test slow dựng FFmpeg thật 1 passed; `npm.cmd test` 207/207; e2e tự động 1/1; `validate-assets.mjs` OK (3 cảnh báo PNG nền đã tồn tại); `smoke-test.mjs` đạt 100%; `git diff --check` sạch.
+- Chưa chạy kịch bản nghiệm thu hình trên fixture video mẫu; cần Claude xem khung mặt/phụ đề và đo thời gian dựng trước khi gộp.

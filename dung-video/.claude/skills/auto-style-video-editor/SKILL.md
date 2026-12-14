@@ -75,6 +75,10 @@ Phong cách mẫu là TVC (không người nói): nhịp nói lấy từ `kvai.t
    (ví dụ “giá hàng” → “giỏ hàng”), chính tả và tên riêng. `chu_bia` ≤ 42 ký tự, gợi tò mò về lợi ích/đối tượng/dịp;
    `hook` ≤ 150 ký tự; `tom_tat` nêu 2–3 ý lợi ích, ≤ 300 ký tự; hashtag không dấu và liên quan sản phẩm.
 3. Chạy `.venv\Scripts\python -m kvai goi-dang <slug>`. Mã 2: sửa đúng dòng lỗi rồi chạy lại.
+   Có thể chọn đầu ra bằng `--ti-le 4x5,1x1,web`; `--ti-le khong` chỉ tạo gói 9:16.
+   Gói mặc định thêm `video-4x5.mp4` (1080×1350), `video-1x1.mp4` (1080×1080),
+   `video-web.mp4` (720×900), `anh-bia-4x5.png` và `poster-web.jpg`. Tỉ lệ web-only dùng bản 4:5 trung gian trong `work/`.
+   Mở mục `Đa tỉ lệ` trong phiếu kiểm và xem cảnh báo mặt có thể bị cắt trước khi đăng.
 4. Báo chủ dự án chữ bìa, hook, CẢNH BÁO và số cần nghe lại trong `kiem-tra.md`. Gói vẫn **chờ duyệt trước khi đăng**.
 
 ## Luồng 4 — Thêm cảnh quay sản phẩm vào kho

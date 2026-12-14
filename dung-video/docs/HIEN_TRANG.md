@@ -1,5 +1,10 @@
 # Hiện trạng — Kho Video AI
 
+## GĐ 1b — Đa tỉ lệ Facebook (15/12/2026)
+- Đã viết trên `task/GD1B-DA-TI-LE`: gói đăng 4:5, 1:1, web, ảnh bìa/poster; chọn Y theo trung vị mặt có trọng số thời lượng, phụ đề theo canvas, Dashboard hiển thị tỷ lệ có thật.
+- Kiểm đạt: pytest not slow 263 passed; FFmpeg thật 4:5 1 passed; `npm.cmd test` 207/207; e2e tự động 1/1; validate-assets, smoke-test, diff-check đạt.
+- Chờ Claude nghiệm thu hình trên fixture theo TASK; chưa đo thời gian trên video mẫu. Không commit/push/merge.
+
 > **Vị trí mới (09/12/2026):** `D:\AI\tạo video AI\dung-video` — mô-đun của dự án tạo video AI (repo chung, có remote GitHub; không push khi chưa duyệt). `D:\Kho Video AI` chỉ còn bản cũ, không dùng.
 
 - **Giai đoạn:** sau mốc M3 — M4 (dựng thật cả 3 phong cách): M4A–M4C xong (09/12/2026); kế tiếp KVAI-M4E (trình bày chữ trong cảnh phụ, mặt `dien-anh` sáng hơn).
