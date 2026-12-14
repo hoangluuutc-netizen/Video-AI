@@ -517,3 +517,7 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 - Dashboard API báo tỷ lệ theo tệp thật, cho tải ảnh bìa 4:5/poster (không mở API phục vụ MP4); skill và hiện trạng cập nhật. Không sửa dữ liệu sản phẩm gốc, không gọi mạng/API tính phí, không commit/push/merge.
 - Kiểm: pytest không slow 263 passed; test slow dựng FFmpeg thật 1 passed; `npm.cmd test` 207/207; e2e tự động 1/1; `validate-assets.mjs` OK (3 cảnh báo PNG nền đã tồn tại); `smoke-test.mjs` đạt 100%; `git diff --check` sạch.
 - Chưa chạy kịch bản nghiệm thu hình trên fixture video mẫu; cần Claude xem khung mặt/phụ đề và đo thời gian dựng trước khi gộp.
+
+## 2026-12-15 — Claude: nghiệm thu GĐ 1b (GD1B-DA-TI-LE), gộp main (chưa đẩy)
+- Gói đăng thêm 4:5, 1:1, bản web 720×900 + poster, ảnh bìa 4:5; cắt dọc cố định theo mặt, phụ đề theo vùng an toàn, dùng lại đoạn hình đã dựng, có đệm. Vòng sửa 1: tệp tạm `cover-4x5.ass` ra khỏi gói; giữ khoảng trống đỉnh đầu (phân vị 10%).
+- Kiểm: unit 207/207, pytest 266 + 1 dựng thật, e2e 20/20, smoke + validate + typecheck đạt. Thật: dựng thêm 68 s cho video 73 s, chạy lại 14 s, mặt trong khung 100%, web 6,3 MB.

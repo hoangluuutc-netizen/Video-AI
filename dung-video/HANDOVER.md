@@ -1,6 +1,7 @@
 # HANDOVER — Kho Video AI
 
 ## Bàn giao Codex — GD1B-DA-TI-LE (15/12/2026)
+- **Vòng sửa 1:** ASS ảnh bìa 4:5 lưu trong `work/`, gói không còn `.ass`; `chon_y` dùng thêm phân vị đầu 10% có trọng số để giữ đỉnh tóc. Kiểm: pytest **266 passed**, Node **207/207**, `git diff --check` sạch; không có test slow riêng trong `test_ti_le.py`. Chưa xem hình trên fixture thật; không commit/push/merge.
 - Nhánh `task/GD1B-DA-TI-LE`, HEAD ban đầu `3cda8cf`; đang làm A–F theo TASK đã duyệt, không commit/push/merge.
 - A–F đã viết: đa tỷ lệ dựng lại từ trung gian, vị trí cắt theo trung vị có trọng số mặt, ASS theo canvas, gói đăng/CLI/cache/phiếu kiểm, API + thẻ Dashboard, cập nhật skill và tài liệu.
 - Kiểm đạt: pytest not slow **263 passed**; FFmpeg thật 4:5 **1 passed**; Node **207/207**; e2e tự động **1/1**; validate-assets OK (3 cảnh báo PNG có sẵn); smoke-test đạt; `git diff --check` sạch.

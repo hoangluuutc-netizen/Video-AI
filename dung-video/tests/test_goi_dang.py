@@ -321,6 +321,8 @@ def test_create_web_only_uses_work_4x5_but_excludes_4x5_video(tmp_path, monkeypa
     assert not (pack / "video-4x5.mp4").exists()
     assert (work / "video-4x5-web.mp4").is_file()
     assert (pack / "poster-web.jpg").is_file()
+    assert (work / "cover-4x5.ass").is_file()
+    assert not list(pack.glob("*.ass"))
     assert "## Đa tỉ lệ" in (pack / "kiem-tra.md").read_text(encoding="utf-8")
 
 

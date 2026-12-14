@@ -12,6 +12,9 @@ from kvai.timeline.build import _face_in_output, _median_face
 
 KHUNG = {"4x5": 1350, "1x1": 1080}
 VUNG_AN_TOAN = {1350: (80, 120), 1080: (60, 90)}
+DINH_DAU_TY_LE_MAT = 0.30
+DINH_DAU_LECH_AN_TOAN = 0.04
+DINH_DAU_PHAN_VI = 0.10
 
 
 def _even_clamp(value: float, maximum: int) -> int:
@@ -26,14 +29,16 @@ def _segment_faces(timeline: Timeline, faces: list[FaceSample], src_w: int, src_
 
 
 def chon_y(timeline: Timeline, faces: list[FaceSample], src_w: int, src_h: int, H: int) -> int:
-    """Choose one stable vertical crop from the duration-weighted median face center."""
+    """Choose one stable vertical crop, keeping high close-up heads in frame."""
     if H not in KHUNG.values():
         raise ValueError(f"Chiều cao khung không hỗ trợ: {H}")
     weighted = []
+    weighted_heads = []
     for segment, face in _segment_faces(timeline, faces, src_w, src_h):
         duration = max(0.0, segment.src_end - segment.src_start)
         if face is not None and duration > 0:
             weighted.append((face.y + face.h / 2, duration))
+            weighted_heads.append((face.y - DINH_DAU_TY_LE_MAT * face.h, duration))
     if not weighted:
         return (1920 - H) // 2
     weighted.sort(key=lambda item: item[0])
@@ -45,7 +50,18 @@ def chon_y(timeline: Timeline, faces: list[FaceSample], src_w: int, src_h: int, 
         if total >= cutoff:
             center = value
             break
-    return _even_clamp(center - .40 * H, 1920 - H)
+    y_center = center - .40 * H
+    weighted_heads.sort(key=lambda item: item[0])
+    head_cutoff = sum(weight for _, weight in weighted_heads) * DINH_DAU_PHAN_VI
+    total = 0.0
+    head_top = weighted_heads[-1][0]
+    for value, weight in weighted_heads:
+        total += weight
+        if total >= head_cutoff:
+            head_top = value
+            break
+    y_head = head_top - DINH_DAU_LECH_AN_TOAN * H
+    return _even_clamp(min(y_center, y_head), 1920 - H)
 
 
 def mat_trong_khung(timeline: Timeline, faces: list[FaceSample], src_w: int, src_h: int,

@@ -484,7 +484,7 @@ def _web_cache_fresh(path: Path, source_4x5: Path) -> bool:
 
 
 def _render_cover_4x5(timeline: dict, segment_index: int, local_time: float, source_seek: float,
-                      source_frame: Path, out: Path, fonts: Path, hook: str, font_family: str,
+                      source_frame: Path, work: Path, out: Path, fonts: Path, hook: str, font_family: str,
                       font_bold: int, y: int) -> None:
     from kvai.ffmpeg import run
     from kvai.render.ti_le import VUNG_AN_TOAN
@@ -493,7 +493,7 @@ def _render_cover_4x5(timeline: dict, segment_index: int, local_time: float, sou
     cover_text = _cover_line(hook)
     half = (cover_text.count(r"\N") + 1) * 60 * .65 + 5
     center_y = round(min(max(center_y, safe_top + half), 1350 - safe_bottom - half))
-    cover_ass = out / "cover-4x5.ass"
+    cover_ass = work / "cover-4x5.ass"
     cover_ass.write_text(
         "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1350\n"
         "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
@@ -682,7 +682,7 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
                 src_w, src_h, faces = source_geometry(work)
                 y = chon_y(tl, faces, src_w, src_h, KHUNG["4x5"])
                 _render_cover_4x5(timeline, segment_index, local_time, source_seek, source_frame,
-                                  out, fonts, safe_hook, font_family, font_bold, y)
+                                  work, out, fonts, safe_hook, font_family, font_bold, y)
             except Exception as exc:
                 ratio_report.append(f"- LỖI: Ảnh bìa 4:5 lỗi: {str(exc).splitlines()[0][:250]}.")
                 warnings.append(f"Dựng ảnh bìa 4:5 lỗi: {str(exc).splitlines()[0][:250]}")

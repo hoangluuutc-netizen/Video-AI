@@ -34,9 +34,24 @@ def test_chon_y_clamps_at_top_bottom_and_centers_without_faces():
 
 def test_chon_y_duration_weighted_median_favors_long_segment():
     timeline = _timeline([1, 8])
-    faces = [FaceSample(t=.5, box=(.4, 0 / 1920, .2, 100 / 1920)),
+    faces = [FaceSample(t=.5, box=(.4, 500 / 1920, .2, 100 / 1920)),
              FaceSample(t=2, box=(.4, 850 / 1920, .2, 100 / 1920))]
     assert ti_le.chon_y(timeline, faces, 720, 1280, 1350) == 360
+
+
+def test_chon_y_moves_up_for_high_closeup_head():
+    timeline = _timeline([2])
+    assert ti_le.chon_y(timeline, [_face(400, 800)], 720, 1280, 1350) == 106
+
+
+def test_chon_y_keeps_center_formula_when_no_closeup_is_present():
+    timeline = _timeline([2])
+    assert ti_le.chon_y(timeline, [_face(700, 400)], 720, 1280, 1350) == 360
+
+
+def test_chon_y_clamps_closeup_head_at_top():
+    timeline = _timeline([2])
+    assert ti_le.chon_y(timeline, [_face(100, 800)], 720, 1280, 1350) == 0
 
 
 def test_mat_trong_khung_counts_only_segments_with_a_face():
