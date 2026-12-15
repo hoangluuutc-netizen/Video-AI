@@ -1,5 +1,12 @@
 # HANDOVER — Tạo video AI
 
+## Bàn giao Codex — GD3-CAT-VIDEO-DAI (15/12/2026)
+- **Trạng thái:** Đã viết A–E trên `task/GD3-CAT-VIDEO-DAI`; không commit/push/merge/đổi nhánh, không đụng dữ liệu video hoặc mô hình bị cấm.
+- **Đã thêm:** quét nhanh có chia khối, fingerprint/resume và ASR `large-v3-turbo`; chọn ứng viên theo cụm từ với cảnh báo riêng tư/giá; kiểm `clip.toml`, cắt FFmpeg có cache và chuyển clip cũ, gọi `tu_dong.process_once`; CLI, cấu hình, batch, skill và tài liệu GD3.
+- **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` → **314 passed, 2 deselected**; `git diff --check` sạch (Git chỉ cảnh báo chuẩn hóa LF→CRLF cho `dung-video/docs/HIEN_TRANG.md`).
+- **Khác TASK:** không có thay đổi phạm vi đáng kể; `ung-vien.md` giới hạn dưới 20 KB theo yêu cầu và phần đầy đủ vẫn nằm trong JSON lời thô.
+- **Rủi ro/tiếp nhận:** chưa chạy nhận dạng hoặc `process_once` với video dài thật/mô hình thật; thư mục mô hình không được kiểm tra theo giới hạn TASK. Claude cần nghiệm thu thời gian, kết quả nghe và gói đăng trên fixture được phép.
+
 ## GĐ 2 ĐÃ GỘP `main` + ĐẨY (15/12/2026) — biến thể quảng cáo Facebook
 - Claude viết `thanh-pham/<slug>/work/bien_the.toml` (skill Luồng 5, 2–5 biến thể) → `kvai bien-the <slug>` kiểm chữ (số/giá phải có trong lời nói, cụm CHẶN, câu trích phải có thật) → `thanh-pham/<slug>/bien-the/`: mỗi biến thể 9:16 + 4:5, `quang-cao.csv` (tên quảng cáo cho Ads Manager), `kiem-tra.md`. Lỗi chữ → mã 2, thư mục cũ nguyên. Máy không tự chạy quảng cáo.
 - Mỗi biến thể: chữ hook 2–3.5 s; tùy chọn `mo_dau` (câu đã nói đưa lên đầu, 1.5–6 s, tự bỏ khoảng lặng); tùy chọn `cat_tu` (bỏ phần kết, trong 30% cuối); thẻ cuối 2 s có CTA.

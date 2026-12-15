@@ -1,5 +1,12 @@
 # HANDOVER — Kho Video AI
 
+## Bàn giao Codex — GD3-CAT-VIDEO-DAI (15/12/2026)
+- **Trạng thái:** Đã viết A–E trên `task/GD3-CAT-VIDEO-DAI`; không commit/push/merge/đổi nhánh, không dùng video/mô hình thật.
+- **Đã thêm:** `kvai/cat_dai/{quet,chon,dung,thoi_gian}.py`, cấu hình và từ khóa, mở rộng `asr._load_model`/`media.normalize`, CLI `cat-dai`, batch kéo-thả, Luồng 6 và cập nhật hiện trạng.
+- **Kiểm tra:** pytest not slow **314 passed, 2 deselected**; test mới GD3 **25 passed**; `git diff --check` sạch (cảnh báo chuẩn hóa LF→CRLF ở `docs/HIEN_TRANG.md`).
+- **Khác TASK:** không có thay đổi phạm vi đáng kể; báo cáo ứng viên giới hạn dưới 20 KB, lời đầy đủ vẫn lưu JSON.
+- **Rủi ro/tiếp nhận:** chưa chạy quét ASR hoặc dây chuyền dựng trên video dài thật; đường dẫn mô hình cục bộ chưa được kiểm tra. Claude cần nghiệm thu trên fixture được phép trước khi gộp.
+
 ## Bàn giao Codex — GD2 vòng sửa 2 (15/12/2026)
 - Sửa thời gian coalesce WAV, xác thực span theo audio/thân video, kẹp từng từ phụ đề mở đầu và lỗi tiếng Việt khi thiếu `audio_final.wav`; thêm test full-flow câu trích giữa video có 1,8 giây lặng đầu.
 - Kiểm tra: pytest mục tiêu **46 passed** (kèm slow); `npm.cmd test` **208/208**; `git diff --check` sạch (Git báo quy đổi LF→CRLF).

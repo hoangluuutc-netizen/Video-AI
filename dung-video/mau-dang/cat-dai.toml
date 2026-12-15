@@ -1,0 +1,35 @@
+# Từ khóa dùng để chấm đoạn livestream. Giữ dấu tiếng Việt; mỗi cụm tính một lần.
+tru_chuyen_phu = ["đợi em", "chờ em chút", "mất mạng", "nghe rõ không", "chào bạn", "chào chị", "chào anh", "bạn vừa vào"]
+tru_chuyen_phu_trong_so = 2
+mo_dau_yeu = ["và", "nhưng", "thì", "nên", "rồi", "mà", "còn", "là", "với lại"]
+
+[gia]
+trong_so = 3
+cum = ["giá", "giảm giá", "đồng", "nghìn", "triệu", "199.000"]
+
+[loi_ich]
+trong_so = 3
+cum = ["bền đẹp", "rất êm", "tiện lợi", "bảo hành", "chống nước", "nhẹ nhàng", "dễ dùng", "tiết kiệm"]
+
+[chat_lieu]
+trong_so = 2
+cum = ["da thật", "da bò", "gia thật", "gia bò", "vải canvas", "thép không gỉ", "chất liệu"]
+
+[doi_tuong_dip]
+trong_so = 2
+cum = ["quà tặng", "noel", "giáng sinh", "tết", "sinh nhật", "mẹ", "bé"]
+
+[keu_goi]
+trong_so = 1
+cum = ["mua ngay", "đặt hàng", "bấm giỏ hàng", "chốt đơn", "xem ngay"]
+
+[cau_hoi]
+trong_so = 1
+cum = ["bạn thấy sao", "có đúng không", "mọi người thấy", "chị em ơi"]
+
+[bo_qua]
+cum = ["subscribe", "đăng ký kênh", "ghiền mì gõ", "để không bỏ lỡ"]
+
+[canh_bao]
+chan = ["duy nhất", "cam kết khỏi bệnh", "rẻ nhất thị trường"]
+canh_bao = ["hàng sắp hết", "chỉ hôm nay"]
