@@ -141,14 +141,19 @@ def _has_price(text: str) -> bool:
         parsed = gia_tri_so(text[start:end])
         if parsed and parsed[1] == "tien":
             return True
+    normalized = unicodedata.normalize("NFC", text).casefold()
     folded = normalize_text(text)
     folded = unicodedata.normalize("NFD", folded)
     folded = "".join(char for char in folded if unicodedata.category(char) != "Mn").replace("đ", "d")
     if re.search(r"\b(?:\d+(?:[.,]\d+)?\s*(?:k|nghin|trieu|ty|dong|vnd)|\d+\s+trieu\s+\d+|\d+\s+nghin)\b", folded):
         return True
-    if re.search(r"\b(?:gia|giam gia|giam)\b", folded):
-        return not re.search(r"\bdanh gia\b", folded)
-    return any(phrase in folded for phrase in ("hôm nay", "hom nay", "chỉ còn", "chi con"))
+    if re.search(r"\bgiá\b", normalized) and not re.search(
+            r"\b(?:giá\s+trị|đánh\s+giá|giá\s+đỡ|giá\s+treo|giá\s+rét)\b", normalized):
+        return True
+    if re.search(r"\bgiảm\s*(?:\d|một|hai|ba|bốn|năm|sáu|bảy|tám|chín)", normalized):
+        return True
+    return any(phrase in normalized for phrase in
+               ("giảm giá", "khuyến mãi", "ưu đãi", "sale", "miễn phí vận chuyển", "freeship"))
 
 
 def _trigrams(text: str) -> set[tuple[str, ...]]:
@@ -211,9 +216,15 @@ def _has_customer_name(text: str) -> bool:
     # Evaluate within each punctuation-delimited clause; introductory plural pronouns are not names.
     for clause in re.split(r"[.!?…;]+", text):
         tokens = clause.split()
+        if tokens:
+            tokens[0] = tokens[0].lower()
         for index, token in enumerate(tokens[:-1]):
             honorific = re.sub(r"[^\wÀ-ỹ]", "", token).casefold()
             if honorific not in {"chị", "anh", "bạn", "em"}:
+                continue
+            if honorific == "em" and index > 0 and tokens[index - 1].casefold() in {"anh", "chị"}:
+                continue
+            if honorific == "chị" and index + 1 < len(tokens) and tokens[index + 1].casefold() == "em":
                 continue
             prefix = [re.sub(r"[^\wÀ-ỹ]", "", t).casefold() for t in tokens[max(0, index - 2):index]]
             if prefix and prefix[-1] in {"các", "mọi", "những", "quý"}:
@@ -255,8 +266,8 @@ def select_candidates(segments: list[TranscriptSegment], duration: float, so_cli
     sentences = group_sentences(word_rows, gap_s=0.5)
     windows: list[Candidate] = []
     repeated_intervals: list[tuple[float, float]] = []
+    private_intervals: list[tuple[float, float]] = []
     discarded_repeated = 0
-    discarded_private = 0
     for first in range(len(sentences)):
         for last in range(first, len(sentences)):
             group = sentences[first:last + 1]
@@ -267,17 +278,11 @@ def select_candidates(segments: list[TranscriptSegment], duration: float, so_cli
             if span < tho_min_s or any(b.start - a.end > 4 for a, b in zip(group, group[1:])):
                 continue
             text = " ".join(s.text for s in group)
-            sentence_trigrams = [_trigrams(sentence.text) for sentence in group]
-            if any(left and right and len(left & right) / max(1, min(len(left), len(right))) >= .5
-                   for left, right in zip(sentence_trigrams, sentence_trigrams[1:])):
-                discarded_repeated += 1
-                repeated_intervals.append((start, end))
-                continue
-            if _contains_repeated_idea(text):
-                discarded_repeated += 1
-                repeated_intervals.append((start, end))
-                continue
             tokens = normalize_text(text).split()
+            all_trigrams = [tuple(tokens[i:i + 3]) for i in range(max(0, len(tokens) - 2))]
+            trigram_counts = Counter(all_trigrams)
+            repeated_count = sum(count for count in trigram_counts.values() if count > 1)
+            repeated_ratio = repeated_count / len(all_trigrams) if all_trigrams else 0.0
             phone_edges = set(PHONE_WORDS) | {"0", "84", "+84"}
             context = [text]
             if first > 0 and tokens and tokens[0] in phone_edges:
@@ -291,7 +296,7 @@ def select_candidates(segments: list[TranscriptSegment], duration: float, so_cli
                 if prefix and suffix and not _has_private_number(prefix):
                     context.append(prefix)
             if _has_private_number(" ".join(context)):
-                discarded_private += 1
+                private_intervals.append((start, end))
                 continue
             reasons, score, hits = [], 0.0, set()
             category_hits: dict[str, list[str]] = {}
@@ -300,9 +305,7 @@ def select_candidates(segments: list[TranscriptSegment], duration: float, so_cli
                 if name in {"bo_qua", "canh_bao", "mo_dau_yeu", "tru_chuyen_phu"} or not isinstance(entry, dict):
                     continue
                 for phrase in entry.get("cum", []):
-                    if name == "gia" and (phrase in {"nghìn", "triệu", "đồng"} and not _has_price(text)):
-                        continue
-                    if name == "gia" and phrase == "giá" and re.search(r"\bđánh\s+giá\b", text, re.IGNORECASE):
+                    if name == "gia" and phrase in {"giá", "giảm giá", "nghìn", "triệu", "đồng"} and not _has_price(text):
                         continue
                     if phrase not in hits and match_phrase(text, phrase):
                         hits.add(phrase)
@@ -337,6 +340,9 @@ def select_candidates(segments: list[TranscriptSegment], duration: float, so_cli
                 if match_phrase(text, phrase):
                     score -= abs(float(config.get("tru_chuyen_phu_trong_so", 2)))
                     reasons.append(f"trừ: {phrase}")
+            if repeated_count >= 12 and repeated_ratio >= .35:
+                score -= 4
+                reasons.append("trừ 4 điểm: lặp nhiều cụm từ trong cửa sổ")
             if _coverage_ratio(word_rows, start, end) < 0.6:
                 score -= 2
             if not hits and not product_hit and not _has_price(text):
@@ -364,6 +370,8 @@ def select_candidates(segments: list[TranscriptSegment], duration: float, so_cli
             if _has_price(text):
                 if "Có giá hoặc khuyến mãi theo thời điểm: kiểm còn đúng trước khi đăng" not in warnings:
                     warnings.append("Có giá hoặc khuyến mãi theo thời điểm: kiểm còn đúng trước khi đăng")
+            if span > 60:
+                warnings.append("Dài hơn 60 giây: cân nhắc cắt bớt khi dựng")
             windows.append(Candidate(start, end, score, text, reasons, warnings))
     windows.sort(key=lambda item: (-item.score, item.start, item.end))
     selected: list[Candidate] = []
@@ -385,4 +393,10 @@ def select_candidates(segments: list[TranscriptSegment], duration: float, so_cli
             merged[-1] = (merged[-1][0], max(merged[-1][1], end))
         else:
             merged.append((start, end))
-    return Selection(sorted(selected, key=lambda item: item.start), discarded_repeated, discarded_private, len(merged))
+    private_regions = []
+    for start, end in sorted(private_intervals):
+        if private_regions and start <= private_regions[-1][1]:
+            private_regions[-1] = (private_regions[-1][0], max(private_regions[-1][1], end))
+        else:
+            private_regions.append((start, end))
+    return Selection(sorted(selected, key=lambda item: item.start), discarded_repeated, len(private_regions), len(merged))

@@ -171,7 +171,7 @@ def _transcribe(wav: Path, model_id: str, vocab: list[str], cfg: Config) -> list
     model = _load_model(model_id, cfg)
     options = _options(vocab)
     segments, _ = model.transcribe(str(wav), **options)
-    words = _to_words(segments)
+    words = _to_words(segment for segment in segments if _plausible(segment))
     audio, regions = _speech_regions(wav)
 
     def decode(start: float, end: float) -> list[Word]:

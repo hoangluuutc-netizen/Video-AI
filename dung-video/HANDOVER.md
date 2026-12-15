@@ -1,13 +1,13 @@
 # HANDOVER — Kho Video AI
 
 ## Bàn giao Codex — GD3-CAT-VIDEO-DAI (15/12/2026)
-- **Trạng thái:** Vòng sửa 1 đủ 10 mục; không commit/push/merge/đổi nhánh, không dùng video hay mô hình thật.
-- **Đã sửa:** resume sau khóa và gọi `process_once` một lần; word timestamps, lát WAV theo khối, dò lặng RMS tự chỉnh; cắt theo mép khoảng lặng; cảnh báo từ `tu-quang-cao.toml`, khớp phần trăm/giá và lọc tên khách; phát hiện số riêng tư chính xác hơn; thêm từ khóa; `tu`/`den` cho clip máy chọn; tiến độ/cảnh báo chỉ mục/thống kê vùng lặp; slug, batch CRLF/UTF-8, báo thiếu work; kẹp cuối timeline và sửa điều kiện QC.
-- **Tệp:** `kvai/cat_dai/{chon,quet,dung}.py`, `kvai/cat_dai/__init__.py`, `kvai/cli.py`, `kvai/timeline/build.py`, `kvai/qc/checks.py`, `mau-dang/cat-dai.toml`, `cat-video-dai.bat`, skill Luồng 6, `docs/HIEN_TRANG.md`, hai HANDOVER và test liên quan.
-- **TDD:** test mới đã tái hiện FAIL trước sửa; test cũ giữ nguyên ngưỡng. Dùng lại `goi_dang._number_spans` + `chu_dang.gia_tri_so`; `_load_model` đã khóa cache theo tham số, `media.normalize` đã hỗ trợ `start`/`duration`, nên không đổi các hàm đó.
-- **Kiểm tra:** pytest not-slow **338 passed, 2 deselected**; `git diff --check` sạch sau khi bỏ dòng trắng cuối TOML (Git còn cảnh báo chuẩn hóa LF→CRLF). `docs/HIEN_TRANG.md` 18 dòng.
-- **Khác TASK:** không có mục làm khác; chưa chạy ASR hoặc dựng trên video dài thật.
-- **Rủi ro/tiếp nhận:** cần nghiệm thu thời gian quét, nghe đầu/cuối và kiểm gói đăng trên fixture được phép; cấu hình/mô hình cục bộ chưa kiểm tra theo yêu cầu.
+- **Trạng thái:** Vòng sửa 1 và vòng sửa 2 (cuối) hoàn tất trên `task/GD3-CAT-VIDEO-DAI`; giữ nhánh, không commit/push/merge, không dùng video hay mô hình thật.
+- **Vòng 2, đủ 8 mục:** bỏ hai luật loại lặp trong cùng cửa sổ, chỉ trừ 4 điểm theo ngưỡng TASK và giữ khử trùng giữa clip đã chọn; nhận diện giá/khuyến mãi không bỏ dấu, không tính “hôm nay/chỉ còn” đơn lẻ; bỏ báo tên khách với xưng hô số nhiều; nhận im lặng số tuyệt đối ≤ −70 dBFS; làm tròn timestamp trước khi tách phút, đếm vùng riêng tư và vùng lặp theo khoảng thời gian đã gộp; lọc đoạn ASR bịa ở lượt chính; dùng RMS khung 60 ms quanh mép cắt khi không có khoảng lặng; cảnh báo cửa sổ dài hơn 60 giây.
+- **TDD:** test theo ví dụ của TASK đã FAIL trước sửa rồi PASS. Chỉ điều chỉnh test vòng 1 đang kiểm luật lặp nội bộ đã bị bỏ, theo ngoại lệ mục “Không làm”; kiểm tra lại khử trùng giữa clip đã chọn.
+- **Tệp:** `kvai/asr.py`, `kvai/cat_dai/{chon,dung,quet}.py`, `tests/test_asr.py`, `tests/test_cat_dai.py`, hai HANDOVER.
+- **Kiểm tra:** pytest not-slow **347 passed, 2 deselected**; `git diff --check` sạch (Git báo chuẩn hóa LF→CRLF trên một số tệp Python/test).
+- **Khác TASK:** không có; không đọc/đụng vùng cấm, không mạng/gói/mô hình, không chạy trên video thật.
+- **Rủi ro/tiếp nhận:** chưa nghiệm thu thời gian, nghe clip hoặc đối chiếu kết quả trên video dài thật; cần chủ dự án đánh giá các clip đã chọn và mép cắt trên fixture được phép.
 
 ## Bàn giao Codex — GD2 vòng sửa 2 (15/12/2026)
 - Sửa thời gian coalesce WAV, xác thực span theo audio/thân video, kẹp từng từ phụ đề mở đầu và lỗi tiếng Việt khi thiếu `audio_final.wav`; thêm test full-flow câu trích giữa video có 1,8 giây lặng đầu.

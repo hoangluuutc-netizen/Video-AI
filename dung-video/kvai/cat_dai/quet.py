@@ -79,11 +79,13 @@ def _find_silences(wav: Path, duration: float) -> list[tuple[float, float]]:
             if p90 < -130:
                 levels[left:right] = -1.0
             elif p90 - p10 < 8:
-                levels[left:right] = np.inf
+                local_db = db[local_left:local_right]
+                levels[left:right] = np.where(local_db <= -70, -1.0, np.inf)
             else:
                 threshold = p10 + .3 * (p90 - p10)
                 local_db = db[local_left:local_right]
-                levels[left:right] = np.where(local_db <= -130, -1.0, local_db - threshold)
+                levels[left:right] = np.where(local_db <= -70, -1.0,
+                                              np.where(local_db <= -130, -1.0, local_db - threshold))
     quiet = levels < 0
     minimum = max(1, int(np.ceil(.25 / frame_s)))
     padded = np.r_[False, quiet, False].astype(np.int8)
@@ -313,8 +315,9 @@ def _load_product_words(root: Path, san_pham: str | None) -> tuple[list[str], li
 
 def _write_candidates_md(path: Path, duration: float, result) -> None:
     def stamp(value: float) -> str:
-        minutes, seconds = divmod(max(0.0, value), 60)
-        return f"{int(minutes):02d}:{seconds:05.2f}"
+        centiseconds = round(max(0.0, value) * 100)
+        minutes, remainder = divmod(centiseconds, 6000)
+        return f"{minutes:02d}:{remainder / 100:05.2f}"
     repeated_regions = getattr(result, "repeated_regions", result.discarded_repeated)
     lines = [f"Video dài {duration:.1f} giây · {len(result.candidates)} đoạn · bỏ {repeated_regions} vùng lặp, {result.discarded_private} đoạn riêng tư",
              "Lời thô do máy nghe nhanh, có thể sai chữ", ""]

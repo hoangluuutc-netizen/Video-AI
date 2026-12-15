@@ -44,6 +44,23 @@ def test_phone_numbers_are_private_but_prices_are_allowed():
     assert any("chín mươi chín nghìn" in item.text for item in result.candidates), (result.candidates, result.discarded_private)
 
 
+def test_private_discard_count_merges_overlapping_windows_into_one_region():
+    from kvai.cat_dai.chon import select_candidates
+
+    rows = _segments([
+        (0, 1, "Ví da thật."),
+        (1.6, 2.6, "Mẫu này bền."),
+        (3.2, 4.2, "Gọi 0987 654 321 nhé."),
+        (4.8, 5.8, "Thông tin chi tiết."),
+        (6.4, 7.4, "Đặt mua ngay."),
+    ])
+    result = select_candidates(rows, duration=9, so_clip=4, tho_min_s=3, tho_max_s=8,
+                               config={"chat_lieu": {"trong_so": 2, "cum": ["da thật", "bền"]},
+                                       "keu_goi": {"trong_so": 1, "cum": ["đặt mua ngay"]}})
+
+    assert result.discarded_private == 1
+
+
 def test_keyword_matching_keeps_diacritics_and_word_boundaries():
     from kvai.cat_dai.chon import match_phrase
 
@@ -53,13 +70,13 @@ def test_keyword_matching_keeps_diacritics_and_word_boundaries():
     assert not match_phrase("giáo viên", "giá")
 
 
-def test_candidates_are_deterministic_non_overlapping_and_deduplicate_repeated_ideas():
+def test_candidates_remain_deterministic_and_deduplicate_repeated_selected_clips():
     from kvai.cat_dai.chon import select_candidates
 
     rows = _segments([
         (0, 4, "Chiếc vali này bánh xe xoay rất êm, mua ngay nhé."),
-        (4.1, 8, "Chiếc vali này bánh xe xoay rất êm, mua ngay nhé."),
-        (12, 16, "Giá rất tốt, chất liệu bền đẹp, xem ngay nhé."),
+        (12, 16, "Chiếc vali này bánh xe xoay rất êm, mua ngay nhé."),
+        (24, 28, "Giá rất tốt, chất liệu bền đẹp, xem ngay nhé."),
     ])
     config = {"gia": {"trong_so": 3, "cum": ["giá"]},
               "loi_ich": {"trong_so": 2, "cum": ["bánh xe xoay", "bền đẹp"]},
@@ -566,6 +583,126 @@ def test_cli_preserves_cat_dai_exit_codes(expected, tmp_path, monkeypatch):
     monkeypatch.setattr(dung, "cut", lambda *args, **kwargs: (expected, []))
     (tmp_path / "thanh-pham" / "_video-dai" / "slug").mkdir(parents=True)
     assert cli.main(["cat-dai", "dung", "slug", "--work-root", str(tmp_path)]) == expected
+
+
+def test_three_independent_product_talks_survive_repeated_phrases():
+    from kvai.cat_dai.chon import TranscriptSegment, select_candidates
+
+    talks = [
+        "đây là chiếc ví da bò may thủ công phải nói là rất đẹp. / chiếc ví này phải nói là bền và gọn. / chiếc ví này có tám ngăn đựng vừa thẻ và tiền. / mọi người cầm lên sẽ thấy đường may đều. / chiếc ví này có thể làm quà cho ngày lễ tình nhân. / các bạn bấm vào giỏ hàng để xem thông tin chi tiết nhé.",
+        "còn đây là túi vải dù đi du lịch rất nhẹ. / túi này chống nước nên đi mưa không lo. / khóa kéo to và chắc chắn kéo êm tay. / ngăn trong có lót trong chống sốc máy tính. / mình đi công tác cả tuần chỉ cần một cái túi. / bạn nào cần thì nhắn tin cho mình tư vấn màu.",
+        "hôm nay mình giới thiệu hôm nay mình giới thiệu chiếc ví da bò. / ví da bò này may thủ công từng đường may. / ví da bò này đựng vừa tám thẻ và tiền mặt. / da lên màu đẹp sau vài tháng dùng. / ví gọn nên bỏ túi quần không cộm. / bạn bấm vào giỏ hàng xem thông tin chi tiết.",
+    ]
+    rows = []
+    cursor = 0.0
+    for talk in talks:
+        for sentence in talk.split(" / "):
+            rows.append(TranscriptSegment(cursor, cursor + .3, sentence))
+            cursor += .9
+        cursor += 8
+
+    result = select_candidates(
+        rows, duration=cursor, so_clip=5, tho_min_s=3, tho_max_s=8,
+        product_names=["ví da bò", "túi vải dù"],
+        config={"chat_lieu": {"trong_so": 2, "cum": ["da bò", "vải dù"]},
+                "loi_ich": {"trong_so": 2, "cum": ["chống nước", "bền"]},
+                "keu_goi": {"trong_so": 1, "cum": ["giỏ hàng", "nhắn tin"]}},
+    )
+
+    assert len(result.candidates) == 3
+    assert [candidate.start for candidate in result.candidates] == pytest.approx([0, 13.4, 26.8])
+    assert [candidate.end for candidate in result.candidates] == pytest.approx([4.8, 18.2, 31.6])
+    assert [candidate.text for candidate in result.candidates] == [talk.replace(" / ", " ") for talk in talks]
+
+
+def test_price_detection_uses_accented_price_and_real_money_amounts_only():
+    from kvai.cat_dai.chon import _has_price, _warnings
+
+    for phrase in ("chỉ 199k thôi", "còn 250 nghìn", "1 triệu 2", "giá 199.000 đồng",
+                   "giảm 50%", "giá chỉ còn một trăm chín chín"):
+        assert _has_price(phrase), phrase
+    for phrase in ("hôm nay tôi xin gửi đến quý vị", "gia thật gia bò", "bấm vào giả hàng",
+                   "giá trị của nó", "gia đình mình", "đánh giá năm sao", "đồng hồ đẹp",
+                   "anh đồng ý không", "ba ngăn đựng thẻ", "hôm nay giới thiệu chiếc ví",
+                   "chỉ còn mẫu màu đen"):
+        assert not _has_price(phrase), phrase
+    assert not any("khuyến mãi" in warning for warning in _warnings("hôm nay giới thiệu chiếc ví", {}))
+    assert any("khuyến mãi" in warning for warning in _warnings("hôm nay giá 199k", {}))
+
+
+def test_customer_name_warning_ignores_plural_and_segment_initial_capitalization():
+    from kvai.cat_dai.chon import _warnings
+
+    assert not any("nhắc tên khách" in warning for warning in
+                   _warnings("Đến với anh em Những người mua hàng. anh em Việt Nam mình.", {}))
+    assert not any("nhắc tên khách" in warning for warning in
+                   _warnings("Quý vị và các bạn Siêu phẩm. Mời các bạn Bấm vào.", {}))
+    assert not any("nhắc tên khách" in warning for warning in _warnings("chị em ơi", {}))
+    for phrase in ("chị Lan ơi", "Bạn Minh hỏi màu đen", "cảm ơn anh Tuấn"):
+        assert any("nhắc tên khách" in warning for warning in _warnings(phrase, {})), phrase
+
+
+def test_absolute_silence_is_detected_even_with_tone_noise(tmp_path):
+    import wave
+    import numpy as np
+    from kvai.cat_dai.quet import _find_silences
+
+    path = tmp_path / "tone-with-digital-silence.wav"
+    rate = 16000
+    t = np.arange(rate * 90, dtype=np.float32) / rate
+    signal = (np.sin(2 * np.pi * 220 * t) * 5000).astype("<i2")
+    for start in range(4, 90, 4):
+        signal[start * rate:(start + 1) * rate] = 0
+    with wave.open(str(path), "wb") as stream:
+        stream.setnchannels(1)
+        stream.setsampwidth(2)
+        stream.setframerate(rate)
+        stream.writeframes(signal.tobytes())
+
+    silences = _find_silences(path, 90)
+    assert 22 <= len(silences) <= 23
+    assert all(.95 <= end - start <= 1.05 for start, end in silences)
+
+
+def test_timestamp_rounds_before_splitting_minutes(tmp_path):
+    from kvai.cat_dai.dung import _write_auto_clip_file
+    from kvai.cat_dai.chon import Candidate, Selection
+    from kvai.cat_dai.quet import _write_candidates_md
+
+    clip_path = tmp_path / "clip.toml"
+    _write_auto_clip_file(clip_path, [{"start": 119.998, "end": 139.998, "score": 1, "text": "clip"}], 1)
+    assert 'tu = "02:00.00"' in clip_path.read_text(encoding="utf-8")
+
+    report_path = tmp_path / "ung-vien.md"
+    candidate = Candidate(119.998, 139.998, 1, "clip")
+    _write_candidates_md(report_path, 200, Selection([candidate]))
+    report = report_path.read_text(encoding="utf-8")
+    assert "02:00.00" in report
+    assert "01:60.00" not in report
+
+
+def test_long_candidate_gets_duration_warning_without_changing_limit():
+    from kvai.cat_dai.chon import TranscriptSegment, select_candidates
+
+    rows = [TranscriptSegment(0, 62, "ví da bò may thủ công và rất bền")]
+    result = select_candidates(rows, duration=70, so_clip=1, tho_min_s=20, tho_max_s=75,
+                               config={"chat_lieu": {"trong_so": 2, "cum": ["da bò"]}})
+    assert len(result.candidates) == 1
+    assert "Dài hơn 60 giây: cân nhắc cắt bớt khi dựng" in result.candidates[0].warnings
+
+
+def test_cut_bounds_uses_quietest_60ms_frame_near_boundaries():
+    from kvai.cat_dai.dung import _cut_bounds
+
+    rms = lambda start, end: 0.01 if abs((start + end) / 2 - 10.3) < .006 else .5
+    adjusted_start, adjusted_end = _cut_bounds(2, 10, [], 20, rms=rms)
+    assert adjusted_start == 2
+    assert adjusted_end == pytest.approx(10.3, abs=.01)
+
+    rms_at_start = lambda start, end: 0.01 if abs((start + end) / 2 - 1.7) < .006 else .5
+    adjusted_start, adjusted_end = _cut_bounds(2, 10, [], 20, rms=rms_at_start)
+    assert adjusted_start == pytest.approx(1.7, abs=.01)
+    assert adjusted_end == 10
 
 
 def test_cli_maps_invalid_cat_dai_input_to_exit_code_two(tmp_path, monkeypatch):

@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import tomllib
+import wave
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -121,7 +122,8 @@ def _atomic_json(path: Path, data: dict) -> None:
     os.replace(temp, path)
 
 
-def _cut_bounds(start: float, end: float, silences: list[tuple[float, float]], duration: float) -> tuple[float, float]:
+def _cut_bounds(start: float, end: float, silences: list[tuple[float, float]], duration: float,
+                rms=None, rms_step_s: float = .05) -> tuple[float, float]:
     def nearest(value: float, is_start: bool) -> float:
         intervals = [(a, b) for a, b in silences
                      if (value - 1.0 <= b <= value + .3 if is_start else value - .3 <= a <= value + 1.0)]
@@ -129,8 +131,31 @@ def _cut_bounds(start: float, end: float, silences: list[tuple[float, float]], d
             return value
         a, b = min(intervals, key=lambda pair: (abs((pair[1] if is_start else pair[0]) - value), pair[0]))
         return max(a, b - .15) if is_start else min(b, a + .25)
+    def quietest(value: float, is_start: bool) -> float:
+        lower, upper = ((value - .6, value) if is_start else (value, value + .6))
+        lower, upper = max(0.0, lower), min(duration, upper)
+        centers = []
+        center = lower
+        while center <= upper + 1e-9:
+            if callable(rms):
+                level = rms(center - .03, center + .03)
+            elif rms is not None:
+                index = round(center / rms_step_s)
+                level = rms[index] if index < len(rms) else float("inf")
+            else:
+                return value
+            centers.append((float(level), center))
+            center = round(center + .01, 8)
+        return min(centers, key=lambda item: (item[0], abs(item[1] - value), item[1]))[1] if centers else value
+
     adjusted_start = max(0.0, nearest(start, True))
     adjusted_end = min(duration, nearest(end, False))
+    has_start_silence = any(start - 1.0 <= b <= start + .3 for _, b in silences)
+    has_end_silence = any(end - .3 <= a <= end + 1.0 for a, _ in silences)
+    if not has_start_silence and rms is not None:
+        adjusted_start = quietest(start, True)
+    if not has_end_silence and rms is not None:
+        adjusted_end = quietest(end, False)
     if adjusted_end <= adjusted_start:
         return max(0.0, start), min(duration, end)
     return adjusted_start, adjusted_end
@@ -165,8 +190,9 @@ def _write_auto_clip_file(path: Path, candidates: list[dict], count: int) -> Non
     rows = ["version = 1", ""]
     for index, item in enumerate(items, 1):
         def stamp(seconds: float) -> str:
-            minutes, remainder = divmod(float(seconds), 60)
-            return f"{int(minutes):02d}:{remainder:05.2f}"
+            centiseconds = round(max(0.0, float(seconds)) * 100)
+            minutes, remainder = divmod(centiseconds, 6000)
+            return f"{minutes:02d}:{remainder / 100:05.2f}"
         note = str(item.get("text", "")).replace("\r", " ").replace("\n", " ")[:120]
         rows.extend(["[[clip]]", f'ma = "C{index:02d}"', f'tu = "{stamp(item["start"])}"',
                      f'den = "{stamp(item["end"])}"', f"ghi_chu = {json.dumps(note, ensure_ascii=False)}", ""])
@@ -208,6 +234,23 @@ def cut(work: Path, root: Path, cfg, style: str | None = None,
     model = ClipFile.model_validate(data)
     audio = work / "tieng16k.wav"
     silences = _find_silences(audio, duration) if audio.is_file() else []
+
+    def rms(start_s: float, end_s: float) -> float:
+        if not audio.is_file():
+            return float("inf")
+        import numpy as np
+        with wave.open(str(audio), "rb") as stream:
+            rate, channels = stream.getframerate(), stream.getnchannels()
+            left_s, right_s = max(0.0, start_s), min(duration, end_s)
+            left = round(left_s * rate)
+            count = max(0, round((right_s - left_s) * rate))
+            stream.setpos(min(stream.getnframes(), left))
+            raw = stream.readframes(count)
+        samples = np.frombuffer(raw, dtype="<i2").astype(np.float32)
+        if channels > 1:
+            samples = samples.reshape(-1, channels)
+        return float(np.sqrt(np.mean((samples / 32768.0) ** 2))) if samples.size else float("inf")
+
     clip_root = work / "clip"
     clip_root.mkdir(parents=True, exist_ok=True)
     product = source_data.get("san_pham")
@@ -227,7 +270,7 @@ def cut(work: Path, root: Path, cfg, style: str | None = None,
             start, end = float(candidate["start"]), float(candidate["end"])
         else:
             start, end = parse_time(item.tu), parse_time(item.den)
-        start, end = _cut_bounds(start, end, silences, duration)
+        start, end = _cut_bounds(start, end, silences, duration, rms=rms if audio.is_file() else None)
         clip_slug = f"{make_slug(source.stem)[:40].rstrip('-')}-{item.ma.lower()}"
         output = output_dir / f"{clip_slug}.mp4"
         active.add(output)

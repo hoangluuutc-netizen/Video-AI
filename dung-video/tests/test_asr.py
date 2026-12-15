@@ -144,3 +144,20 @@ def test_transcribe_fills_hole_with_offset_times(monkeypatch, tmp_path):
     # Lỗ 1,0–6,0 → cắt từ 0,7 s; "cảm" 1,2–1,6, "ơn" 1,6–1,9; đoạn bịa bị loại.
     assert [w.text for w in words] == ["chào", "cảm", "ơn"]
     assert abs(words[1].start - 1.2) < 1e-6 and abs(words[2].end - 1.9) < 1e-6
+
+
+def test_transcribe_filters_hallucinated_segments_from_main_decode(monkeypatch, tmp_path):
+    class FakeModel:
+        def transcribe(self, audio, **kwargs):
+            real = SimpleNamespace(words=[SimpleNamespace(start=.2, end=.8, word=" lời thật", probability=.9)])
+            fake = SimpleNamespace(words=[SimpleNamespace(start=22.8, end=22.8, word=f" từ{i}", probability=.4)
+                                          for i in range(18)])
+            return iter([real, fake]), None
+
+    monkeypatch.setattr(asr, "_load_model", lambda model_id, cfg: FakeModel())
+    monkeypatch.setattr(asr, "_speech_regions", lambda wav: (np.zeros(23 * 16000, dtype=np.float32), [(0, 1)]))
+
+    words = asr.transcribe(tmp_path / "clip.wav", "m", [], load_config())
+
+    assert [word.text for word in words] == ["lời thật"]
+    assert [word.id for word in words] == [0]
