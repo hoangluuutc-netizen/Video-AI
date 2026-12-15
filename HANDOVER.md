@@ -1,6 +1,6 @@
 # HANDOVER — Tạo video AI
 
-## GĐ 2 ĐÃ GỘP `main` (15/12/2026, chưa đẩy) — biến thể quảng cáo Facebook
+## GĐ 2 ĐÃ GỘP `main` + ĐẨY (15/12/2026) — biến thể quảng cáo Facebook
 - Claude viết `thanh-pham/<slug>/work/bien_the.toml` (skill Luồng 5, 2–5 biến thể) → `kvai bien-the <slug>` kiểm chữ (số/giá phải có trong lời nói, cụm CHẶN, câu trích phải có thật) → `thanh-pham/<slug>/bien-the/`: mỗi biến thể 9:16 + 4:5, `quang-cao.csv` (tên quảng cáo cho Ads Manager), `kiem-tra.md`. Lỗi chữ → mã 2, thư mục cũ nguyên. Máy không tự chạy quảng cáo.
 - Mỗi biến thể: chữ hook 2–3.5 s; tùy chọn `mo_dau` (câu đã nói đưa lên đầu, 1.5–6 s, tự bỏ khoảng lặng); tùy chọn `cat_tu` (bỏ phần kết, trong 30% cuối); thẻ cuối 2 s có CTA.
 - Nghiệm thu thật (video 73 s, 3 biến thể = 6 video): 134 s. Giới hạn đã biết: chạy lại với `--ti-le 9x16` sẽ thay cả thư mục `bien-the/` (mất bản 4:5 cũ, dựng lại được).
