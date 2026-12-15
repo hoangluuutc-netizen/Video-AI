@@ -328,7 +328,13 @@ def main(argv: list[str] | None = None) -> int:
                 if args.cat_dai_action == "quet":
                     return 0
             else:
+                if not cat_dung.valid_slug(args.slug):
+                    print("Slug video không hợp lệ; chỉ dùng chữ thường a-z, số và dấu gạch ngang đơn.")
+                    return 2
                 work = root / "thanh-pham" / "_video-dai" / args.slug
+                if not work.is_dir():
+                    print(f"Chưa quét video này: {args.slug}. Chạy `cat-dai quet` trước.")
+                    return 2
             code, _rows = cat_dung.cut(work, root, cfg, getattr(args, "style", None), process=True)
             return code
         except (OSError, ValueError, RuntimeError) as exc:

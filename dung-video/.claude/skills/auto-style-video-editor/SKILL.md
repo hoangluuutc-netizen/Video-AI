@@ -110,9 +110,9 @@ Mã theo mẫu `[A-Z0-9-]{1,12}`; hook/CTA tối đa 42 ký tự, tiêu đề 40
 ## Luồng 6 — Cắt video dài
 1. Chạy `.venv\Scripts\python -m kvai cat-dai quet "<video>" [--san-pham <mã>]` để quét video 2 phút–4 giờ.
    Có thể chạy `cat-dai tu-dong` để quét, chọn các ứng viên đầu và dựng luôn; lệnh sẽ không ghi đè `clip.toml` đã có.
-2. **Chỉ đọc** `thanh-pham/_video-dai/<slug>/ung-vien.md`. Không đọc toàn bộ `loi-nhanh.md`; nếu cần xác minh lời thì tìm theo từ khóa.
+2. **Chỉ đọc** `thanh-pham/_video-dai/<slug>/ung-vien.md`. Không đọc toàn bộ `loi-nhanh.md`; nếu cần xác minh lời thì tìm theo từ khóa. Xem cảnh báo giá theo thời điểm, cụm CHẶN và tên khách; kiểm lời khi cần.
    Chọn 3–8 đoạn khác ý, bỏ đoạn có cụm CHẶN, giá có thể hết hạn hoặc tên khách cần xác minh.
-3. Viết `clip.toml` với `version = 1` và từng `[[clip]]`: `ma` duy nhất, `ung_vien` (số thứ tự trong báo cáo) hoặc `tu`/`den` tự chọn.
+3. Viết `clip.toml` với `version = 1` và từng `[[clip]]`: `ma` duy nhất, `ung_vien` (số thứ tự trong báo cáo) hoặc `tu`/`den` tự chọn. Ưu tiên `tu`/`den` để không phụ thuộc thứ tự ứng viên; nếu quét lại đổi `ung-vien.json`, kiểm tra lại mọi `ung_vien`.
    Giữ clip 10–120 giây. Chạy `cat-dai dung <slug> --style <style>` để cắt nguồn và đưa clip qua dây chuyền dựng.
 4. Clip quan trọng thì sửa `thanh-pham/<slug-clip>/work/edit_plan.json` theo Luồng 1 rồi chạy lại quy trình dựng.
 

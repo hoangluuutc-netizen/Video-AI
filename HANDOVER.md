@@ -1,11 +1,12 @@
 # HANDOVER — Tạo video AI
 
 ## Bàn giao Codex — GD3-CAT-VIDEO-DAI (15/12/2026)
-- **Trạng thái:** Đã viết A–E trên `task/GD3-CAT-VIDEO-DAI`; không commit/push/merge/đổi nhánh, không đụng dữ liệu video hoặc mô hình bị cấm.
-- **Đã thêm:** quét nhanh có chia khối, fingerprint/resume và ASR `large-v3-turbo`; chọn ứng viên theo cụm từ với cảnh báo riêng tư/giá; kiểm `clip.toml`, cắt FFmpeg có cache và chuyển clip cũ, gọi `tu_dong.process_once`; CLI, cấu hình, batch, skill và tài liệu GD3.
-- **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` → **314 passed, 2 deselected**; `git diff --check` sạch (Git chỉ cảnh báo chuẩn hóa LF→CRLF cho `dung-video/docs/HIEN_TRANG.md`).
-- **Khác TASK:** không có thay đổi phạm vi đáng kể; `ung-vien.md` giới hạn dưới 20 KB theo yêu cầu và phần đầy đủ vẫn nằm trong JSON lời thô.
-- **Rủi ro/tiếp nhận:** chưa chạy nhận dạng hoặc `process_once` với video dài thật/mô hình thật; thư mục mô hình không được kiểm tra theo giới hạn TASK. Claude cần nghiệm thu thời gian, kết quả nghe và gói đăng trên fixture được phép.
+- **Trạng thái:** Vòng sửa 1 đã xử lý đủ mục 1–10 trên `task/GD3-CAT-VIDEO-DAI`; giữ nhánh, không commit/push/merge, không đọc vùng cấm hay chạy mô hình/video thật.
+- **Đã sửa:** dựng tiếp cả clip đã cắt bằng một lần `process_once`; nhận dạng từ kèm khoảng lặng thích nghi và chỉ đọc lát WAV; biên cắt theo mép im lặng; cảnh báo quảng cáo/giá/tên khách và kiểm riêng tư; mở rộng từ khóa; dùng mốc thời gian cho clip tự động, sắp theo điểm; tiến độ, cảnh báo chỉ mục, thống kê vùng lặp, slug/batch và hiện trạng; kẹp khung cuối/QC.
+- **TDD:** test hồi quy mới được chạy FAIL trước sửa, rồi PASS; test cũ không nới. `[gia_tri_so]`/`_number_spans` và `process_once` dùng lại hiện có; `_load_model` đã có khóa cache theo luồng/kiểu tính toán, `media.normalize` đã nhận `start`/`duration`, nên giữ nguyên.
+- **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` → **338 passed, 2 deselected**; `git diff --check` → sạch sau khi bỏ dòng trắng cuối TOML (Git còn cảnh báo chuẩn hóa LF→CRLF).
+- **Khác TASK:** không có mục làm khác; chưa chạy nghiệm thu trên video/mô hình thật theo giới hạn task.
+- **Rủi ro/tiếp nhận:** cần nghiệm thu thời gian, nghe đầu/cuối clip và gói đăng trên fixture được phép; dữ liệu mô hình cục bộ và thời gian ASR thật chưa xác minh.
 
 ## GĐ 2 ĐÃ GỘP `main` + ĐẨY (15/12/2026) — biến thể quảng cáo Facebook
 - Claude viết `thanh-pham/<slug>/work/bien_the.toml` (skill Luồng 5, 2–5 biến thể) → `kvai bien-the <slug>` kiểm chữ (số/giá phải có trong lời nói, cụm CHẶN, câu trích phải có thật) → `thanh-pham/<slug>/bien-the/`: mỗi biến thể 9:16 + 4:5, `quang-cao.csv` (tên quảng cáo cho Ads Manager), `kiem-tra.md`. Lỗi chữ → mã 2, thư mục cũ nguyên. Máy không tự chạy quảng cáo.

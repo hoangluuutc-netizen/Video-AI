@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import statistics
 from pathlib import Path
 
@@ -28,6 +29,17 @@ def _project_path(value: str, root: Path) -> str:
         return str(resolved.relative_to(root.resolve()))
     except ValueError:
         return str(resolved)
+
+
+def _cap_source_end(segments: list[Segment], source_duration: float, fps: int) -> list[Segment]:
+    """Keep a final quantized segment on the last complete source frame."""
+    if not segments or fps <= 0:
+        return segments
+    last = segments[-1]
+    if last.src_end <= source_duration or last.src_end - source_duration > 1 / fps + 1e-9:
+        return segments
+    cap = math.floor(source_duration * fps + 1e-9) / fps
+    return [*segments[:-1], last.model_copy(update={"src_end": max(last.src_start, min(last.src_end, cap))})]
 
 
 def _face_in_output(face, crop: Rect, src_w: int, src_h: int) -> Rect | None:
@@ -109,6 +121,7 @@ def build_timeline(prep, resolved, dna, cfg, catalog=None) -> Timeline:
         "src_start": round(segment.src_start * fps) / fps,
         "src_end": round(segment.src_end * fps) / fps,
     }) for segment in split_segments]
+    segments = _cap_source_end(segments, prep.duration, fps)
     # Reframe split pieces with the same source crop; mark emphasis halves for a bounded push-in.
     for i, segment in enumerate(segments):
         should_push = (i < len(push_flags) and push_flags[i]) or any(

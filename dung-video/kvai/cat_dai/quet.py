@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import time
+import wave
 
 from kvai import asr, ffmpeg
 from kvai.cat_dai import VERSION
@@ -46,18 +47,57 @@ def _extract_audio(source: Path, destination: Path) -> None:
 
 
 def _find_silences(wav: Path, duration: float) -> list[tuple[float, float]]:
-    result = ffmpeg.run(["-i", str(wav), "-af", "silencedetect=noise=-35dB:d=0.25", "-f", "null", "-"])
-    intervals = []
-    open_start = None
-    for value in re.finditer(r"silence_(start|end): ([\d.]+)", result.stderr):
-        if value.group(1) == "start":
-            open_start = float(value.group(2))
-        elif open_start is not None:
-            intervals.append((open_start, float(value.group(2))))
-            open_start = None
-    if open_start is not None:
-        intervals.append((open_start, duration))
-    return [(max(0.0, a), min(duration, b)) for a, b in intervals if b > a]
+    import numpy as np
+
+    frame_s, window_s = 0.02, 30.0
+    with wave.open(str(wav), "rb") as stream:
+        rate, channels, width = stream.getframerate(), stream.getnchannels(), stream.getsampwidth()
+        frames = stream.getnframes()
+        if width != 2:
+            raise ValueError("Quét khoảng lặng yêu cầu WAV PCM 16-bit.")
+        frame_samples = max(1, round(rate * frame_s))
+        frame_s = frame_samples / rate
+        total_frames = (frames + frame_samples - 1) // frame_samples
+        per_window = max(1, round(window_s / frame_s))
+        levels = np.empty(total_frames, dtype=np.float32)
+        for left in range(0, total_frames, per_window):
+            right = min(total_frames, left + per_window)
+            read_left = max(0, left - per_window)
+            read_right = min(total_frames, right + per_window)
+            stream.setpos(min(frames, read_left * frame_samples))
+            raw = stream.readframes(min(frames, read_right * frame_samples) - read_left * frame_samples)
+            samples = np.frombuffer(raw, dtype="<i2").astype(np.float32).reshape(-1, channels) / 32768.0
+            count = (len(samples) + frame_samples - 1) // frame_samples
+            padded = np.zeros((count * frame_samples, channels), dtype=np.float32)
+            padded[:len(samples)] = samples
+            rms = np.sqrt(np.mean(padded.reshape(count, frame_samples, channels) ** 2, axis=(1, 2)))
+            db = 20 * np.log10(np.maximum(rms, 1e-7))
+            local_left, local_right = left - read_left, right - read_left
+            neighborhood = db[max(0, local_left - per_window):min(len(db), local_right + per_window)]
+            voiced_floor = neighborhood[neighborhood > -130]
+            p10, p90 = np.percentile(voiced_floor, [10, 90]) if len(voiced_floor) else (-140, -140)
+            if p90 < -130:
+                levels[left:right] = -1.0
+            elif p90 - p10 < 8:
+                levels[left:right] = np.inf
+            else:
+                threshold = p10 + .3 * (p90 - p10)
+                local_db = db[local_left:local_right]
+                levels[left:right] = np.where(local_db <= -130, -1.0, local_db - threshold)
+    quiet = levels < 0
+    minimum = max(1, int(np.ceil(.25 / frame_s)))
+    padded = np.r_[False, quiet, False].astype(np.int8)
+    changes = np.diff(padded)
+    starts, ends = np.flatnonzero(changes == 1), np.flatnonzero(changes == -1)
+    intervals = [(float(a * frame_s), float(min(duration, b * frame_s)))
+                 for a, b in zip(starts, ends) if b - a >= minimum]
+    merged = []
+    for a, b in intervals:
+        if merged and a <= merged[-1][1] + frame_s:
+            merged[-1] = (merged[-1][0], b)
+        else:
+            merged.append((a, b))
+    return merged
 
 
 def make_chunks(duration: float, chunk_s: float = 600,
@@ -92,16 +132,21 @@ def _load_fast_model(model_id: str, cfg, cpu_threads: int = 8, compute_type: str
 
 
 def _transcribe_chunk(model, wav: Path, start: float, end: float):
-    # Whisper large-v3-turbo có sẵn trên máy; không dùng mốc của nó để cắt clip.
-    from faster_whisper import decode_audio
-    audio = decode_audio(str(wav), sampling_rate=SR)
-    first = int(seconds_to_sample(start, SR))
-    last = int(seconds_to_sample(end, SR))
-    samples = audio[first:last]
+    # Đọc đúng lát WAV của khối, không giải mã/nạp cả video dài cho từng khối.
+    import numpy as np
+    first = int(np.floor(seconds_to_sample(start, SR)))
+    last = int(np.ceil(seconds_to_sample(end, SR)))
+    with wave.open(str(wav), "rb") as stream:
+        stream.setpos(first)
+        raw = stream.readframes(max(0, last - first))
+        samples = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
     segments, _ = model.transcribe(samples, language="vi", beam_size=1, vad_filter=True,
-                                   condition_on_previous_text=False, word_timestamps=False)
+                                   vad_parameters={"min_silence_duration_ms": 700, "speech_pad_ms": 200},
+                                   condition_on_previous_text=False, word_timestamps=True)
     return [{"start": float(item.start), "end": float(item.end), "text": str(item.text).strip(),
-             "compression_ratio": float(getattr(item, "compression_ratio", 0.0) or 0.0)}
+             "compression_ratio": float(getattr(item, "compression_ratio", 0.0) or 0.0),
+             "words": [{"start": float(word.start), "end": float(word.end), "text": str(word.word)}
+                       for word in (getattr(item, "words", None) or []) if word.start is not None and word.end is not None]}
             for item in segments]
 
 
@@ -147,10 +192,13 @@ def scan(source: Path, work: Path, cfg, san_pham: str | None = None,
         _atomic_json(work / "audio-source.json", {"fingerprint": [stat.st_size, stat.st_mtime_ns]})
     silences = _find_silences(audio, duration)
     chunks = make_chunks(duration, chunk_s, silences)
+    print(f"Bắt đầu quét {len(chunks)} khối; ước khoảng {duration * .6 / 60:.0f} phút (0,6 lần thời lượng video).")
     model = None
     cached_seconds = 0.0
     started = time.monotonic()
     elapsed_samples: list[float] = []
+    transcribed_seconds = 0.0
+    cached_indexes: set[int] = set()
     all_segments: list[dict] = []
     for index, (start, end) in enumerate(chunks):
         destination = work / "loi" / f"khoi-{index:03d}.json"
@@ -162,6 +210,7 @@ def scan(source: Path, work: Path, cfg, san_pham: str | None = None,
         if cached and cached.get("fingerprint") == fingerprint:
             rows = cached.get("segments", [])
             cached_seconds += end - start
+            cached_indexes.add(index)
         else:
             if model is None:
                 try:
@@ -171,6 +220,7 @@ def scan(source: Path, work: Path, cfg, san_pham: str | None = None,
             tick = time.monotonic()
             rows = _transcribe_chunk(model, audio, start, end)
             elapsed_samples.append(max(0.001, time.monotonic() - tick))
+            transcribed_seconds += end - start
             _atomic_json(destination, {"fingerprint": fingerprint, "start": start, "end": end,
                                        "segments": rows})
         for row in rows:
@@ -178,15 +228,18 @@ def scan(source: Path, work: Path, cfg, san_pham: str | None = None,
             absolute_end = start + float(row["end"])
             if absolute_end > duration or absolute_start >= duration:
                 continue
+            row = dict(row)
             row["start"], row["end"] = absolute_start, min(duration, absolute_end)
+            row["words"] = [{**word, "start": start + float(word["start"]),
+                             "end": start + float(word["end"])} for word in row.get("words", [])]
             if float(row.get("compression_ratio", 0)) > 2.4:
                 continue
             all_segments.append(row)
         elapsed_done = sum(b - a for a, b in chunks[:index + 1])
-        if elapsed_samples:
-            rate = sum(elapsed_samples) / len(elapsed_samples)
-            remaining = max(0, len(chunks) - index - 1) * rate
-            print(f"Khối {index + 1}/{len(chunks)} · đã nghe {elapsed_done / 60:.0f}/{duration / 60:.0f} phút · còn khoảng {remaining / 60:.0f} phút")
+        pending = sum(b - a for j, (a, b) in enumerate(chunks[index + 1:], index + 1)
+                      if j not in cached_indexes)
+        remaining = pending * sum(elapsed_samples) / max(.001, transcribed_seconds) if elapsed_samples else 0
+        print(f"Khối {index + 1}/{len(chunks)} · đã nghe {elapsed_done / 60:.0f}/{duration / 60:.0f} phút · còn khoảng {remaining / 60:.0f} phút")
     config = selection_config if selection_config is not None else _load_selection_config(Path(cfg.root), san_pham)
     ignored = config.get("bo_qua", {}).get("cum", [])
     all_segments = [row for row in all_segments if not any(match_phrase(row["text"], phrase) for phrase in ignored)]
@@ -201,8 +254,22 @@ def scan(source: Path, work: Path, cfg, san_pham: str | None = None,
     product_names, dictionary = _load_product_words(Path(cfg.root), san_pham)
     result = select_candidates(segments, duration, int(settings.get("so_clip", 8)),
                                float(settings.get("tho_min_s", 20)), float(settings.get("tho_max_s", 75)),
-                               config, product_names=[*product_names, *dictionary])
+                               config, product_names=[*product_names, *dictionary], silences=silences)
+    if len(result.candidates) < int(settings.get("so_clip", 8)):
+        print(f"Chỉ tìm được {len(result.candidates)} đoạn khác ý nhau.")
+    old_candidates = _load_old_candidates(work / "ung-vien.json")
+    clip_file = work / "clip.toml"
+    current_candidates = [item.model_dump() for item in result.candidates]
+    if old_candidates != current_candidates and clip_file.is_file():
+        try:
+            import tomllib
+            clip_config = tomllib.loads(clip_file.read_text(encoding="utf-8"))
+            if any("ung_vien" in item for item in clip_config.get("clip", [])):
+                print("CẢNH BÁO: ung-vien.json đã thay đổi; clip.toml dùng số ung_vien có thể trỏ sang đoạn khác. Hãy kiểm tra lại clip.toml.")
+        except (OSError, ValueError):
+            pass
     _atomic_json(work / "ung-vien.json", {"thoi_luong": duration, "discarded_repeated": result.discarded_repeated,
+                                          "discarded_repeated_regions": result.repeated_regions,
                                           "discarded_private": result.discarded_private,
                                           "candidates": [item.model_dump() for item in result.candidates]})
     _write_candidates_md(work / "ung-vien.md", duration, result)
@@ -217,7 +284,12 @@ def _load_selection_config(root: Path, san_pham: str | None = None) -> dict:
     if not path.is_file():
         return {}
     with path.open("rb") as stream:
-        return tomllib.load(stream)
+        config = tomllib.load(stream)
+    ad_path = root / "mau-dang" / "tu-quang-cao.toml"
+    if ad_path.is_file():
+        with ad_path.open("rb") as stream:
+            config["ad"] = tomllib.load(stream)
+    return config
 
 
 def _load_product_words(root: Path, san_pham: str | None) -> tuple[list[str], list[str]]:
@@ -243,7 +315,8 @@ def _write_candidates_md(path: Path, duration: float, result) -> None:
     def stamp(value: float) -> str:
         minutes, seconds = divmod(max(0.0, value), 60)
         return f"{int(minutes):02d}:{seconds:05.2f}"
-    lines = [f"Video dài {duration:.1f} giây · {len(result.candidates)} đoạn · bỏ {result.discarded_repeated} đoạn lặp, {result.discarded_private} đoạn riêng tư",
+    repeated_regions = getattr(result, "repeated_regions", result.discarded_repeated)
+    lines = [f"Video dài {duration:.1f} giây · {len(result.candidates)} đoạn · bỏ {repeated_regions} vùng lặp, {result.discarded_private} đoạn riêng tư",
              "Lời thô do máy nghe nhanh, có thể sai chữ", ""]
     for index, item in enumerate(result.candidates, 1):
         fixed = [f"## {index}. {stamp(item.start)}–{stamp(item.end)} · {item.duration:.1f} giây · {item.score:.1f} điểm",
@@ -257,3 +330,10 @@ def _write_candidates_md(path: Path, duration: float, result) -> None:
         speech = item.text.encode("utf-8")[:text_budget].decode("utf-8", errors="ignore")
         lines.extend([*fixed, speech, ""])
     path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def _load_old_candidates(path: Path) -> list[dict]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("candidates", [])
+    except (OSError, ValueError):
+        return []

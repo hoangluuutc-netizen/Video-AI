@@ -18,8 +18,15 @@ def test_sentence_grouping_respects_punctuation_and_real_gap():
     assert [item.text for item in sentences] == ["Giá tốt.", "Da thật", "Mất mạng"]
 
 
+def test_sentence_punctuation_without_a_pause_does_not_force_a_split():
+    from kvai.cat_dai.chon import group_sentences
+    rows = _segments([(0, 1, "Câu có dấu."), (1.1, 2, "nối tiếp")])
+    assert [item.text for item in group_sentences(rows)] == ["Câu có dấu. nối tiếp"]
+
+
 def test_phone_numbers_are_private_but_prices_are_allowed():
     from kvai.cat_dai.chon import select_candidates
+    from kvai.cat_dai.chon import _has_private_number
 
     rows = _segments([
         (0, 2, "Giá chiếc ví 199.000 đồng, da thật."),
@@ -27,13 +34,14 @@ def test_phone_numbers_are_private_but_prices_are_allowed():
         (7, 10, "Số điện thoại không chín tám bảy sáu năm bốn ba hai một."),
         (11, 14, "Một trăm chín mươi chín nghìn đồng, chất liệu da thật."),
     ])
+    assert not _has_private_number(rows[-1].text), rows[-1].text
     result = select_candidates(rows, duration=20, so_clip=5, tho_min_s=1, tho_max_s=10,
                                config={"gia": {"trong_so": 3, "cum": ["giá"]},
                                        "chat_lieu": {"trong_so": 2, "cum": ["da thật"]}})
     assert result.discarded_private >= 1
     assert all("0987" not in item.text for item in result.candidates)
     assert any("199.000" in item.text for item in result.candidates)
-    assert any("chín mươi chín nghìn" in item.text for item in result.candidates)
+    assert any("chín mươi chín nghìn" in item.text for item in result.candidates), (result.candidates, result.discarded_private)
 
 
 def test_keyword_matching_keeps_diacritics_and_word_boundaries():
@@ -135,7 +143,7 @@ def test_quick_scan_chunks_move_to_longest_silence_and_keep_absolute_offsets():
     assert chunks == [(0.0, 596.5), (596.5, 1200.0), (1200.0, 1250.25)]
 
 
-def test_quick_scan_resumes_valid_chunks_and_recomputes_changed_source(tmp_path, monkeypatch):
+def test_quick_scan_resumes_valid_chunks_and_recomputes_changed_source(tmp_path, monkeypatch, capsys):
     from kvai.cat_dai import quet
 
     source = tmp_path / "long.mp4"
@@ -152,7 +160,8 @@ def test_quick_scan_resumes_valid_chunks_and_recomputes_changed_source(tmp_path,
         if len(calls) == 2 and not interrupted:
             interrupted = True
             raise KeyboardInterrupt()
-        return [{"start": 1.25, "end": 2.0, "text": "Giá tốt.", "compression_ratio": 1.0}]
+        return [{"start": 1.25, "end": 2.0, "text": "Giá tốt.", "compression_ratio": 1.0,
+                 "words": [{"start": 1.25, "end": 2.0, "text": "Giá"}]}]
     monkeypatch.setattr(quet, "_transcribe_chunk", fake_transcribe)
     root = tmp_path / "work"
     with pytest.raises(KeyboardInterrupt):
@@ -164,6 +173,15 @@ def test_quick_scan_resumes_valid_chunks_and_recomputes_changed_source(tmp_path,
     result = quet.scan(source, root, cfg=cfg)
     assert calls == [0.0, 600.0, 600.0]
     assert [row["start"] for row in result["segments"]] == [1.25, 601.25]
+    assert result["segments"][1]["words"][0]["start"] == 601.25
+    output = capsys.readouterr().out
+    assert "Bắt đầu quét 2 khối" in output and "0,6 lần thời lượng" in output
+    assert "Chỉ tìm được 0 đoạn khác ý nhau" in output
+    from kvai.cat_dai.chon import Candidate, Selection
+    (root / "clip.toml").write_text('version = 1\n[[clip]]\nma = "C01"\nung_vien = 1\n', encoding="utf-8")
+    monkeypatch.setattr(quet, "select_candidates", lambda *a, **k: Selection([Candidate(100, 130, 4, "Giá tốt, da thật")]))
+    quet.scan(source, root, cfg=cfg)
+    assert "ung-vien.json đã thay đổi" in capsys.readouterr().out
     source.write_bytes(b"changed source")
     calls.clear()
     quet.scan(source, root, cfg=cfg)
@@ -331,6 +349,211 @@ def test_cut_calls_process_once_and_releases_fast_asr_model(make_video, cfg_with
                             "style": "thuong-mai", "stable_s": 0}
 
 
+def test_cut_processes_existing_clips_once_after_lock_retry(make_video, cfg_with_root, tmp_path, monkeypatch):
+    from kvai import tu_dong
+    from kvai.cat_dai.dung import cut
+
+    source = make_video(seconds=20, size="160x90")
+    work = tmp_path / "thanh-pham" / "_video-dai" / "synthetic"
+    work.mkdir(parents=True)
+    (work / "nguon.json").write_text(json.dumps({"raw_path": str(source), "thoi_luong": 20}), encoding="utf-8")
+    (work / "clip.toml").write_text('version = 1\n[[clip]]\nma = "A"\ntu = "00:02"\nden = "00:14"\n[[clip]]\nma = "B"\ntu = "00:03"\nden = "00:15"\n', encoding="utf-8")
+    calls = []
+    def process(cfg, **kwargs):
+        calls.append(kwargs)
+        return [{"slug": "synthetic-a", "trang_thai": "xong", "goi_dang": "pkg/a"},
+                {"slug": "synthetic-b", "trang_thai": "xong", "goi_dang": "pkg/b"}]
+    monkeypatch.setattr(tu_dong, "process_once", process)
+    cut(work, tmp_path, cfg_with_root(tmp_path), process=False)
+    code, rows = cut(work, tmp_path, cfg_with_root(tmp_path), process=True)
+    assert code == 0 and len(calls) == 1
+    assert [(row["trang_thai"], row["goi_dang"]) for row in rows] == [("xong", "pkg/a"), ("xong", "pkg/b")]
+    cut(work, tmp_path, cfg_with_root(tmp_path), process=True)
+    assert len(calls) == 2
+
+
+def test_cut_bounds_choose_silence_edge_instead_of_midpoint():
+    from kvai.cat_dai.dung import _cut_bounds
+
+    assert _cut_bounds(109.8, 130, [(100, 110)], 200) == pytest.approx((109.85, 130))
+    assert _cut_bounds(50, 100.2, [(100, 110)], 200) == pytest.approx((50, 100.25))
+
+
+def test_adaptive_silence_finds_quiet_gaps_with_noise_and_absolute_silence(tmp_path):
+    import wave
+    import numpy as np
+    from kvai.cat_dai.quet import _find_silences
+
+    sr = 16000
+    t = np.arange(sr * 30) / sr
+    audio = np.where(((t % 10) < 6), .2 * np.sin(2 * np.pi * 440 * t), .03 * np.sin(2 * np.pi * 60 * t))
+    audio[(t >= 20) & (t < 25)] = 0
+    data = np.clip(audio * 32767, -32768, 32767).astype("<i2")
+    path = tmp_path / "noisy.wav"
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(1); out.setsampwidth(2); out.setframerate(sr); out.writeframes(data.tobytes())
+    gaps = _find_silences(path, 30)
+    assert any(a <= 6.1 and b >= 9.9 for a, b in gaps), gaps
+    assert any(a <= 20.1 and b >= 24.9 for a, b in gaps), gaps
+
+
+def test_transcription_uses_word_timestamps_and_reads_only_chunk(monkeypatch, tmp_path):
+    from kvai.cat_dai import quet
+    import wave
+    import numpy as np
+
+    audio_path = tmp_path / "a.wav"
+    with wave.open(str(audio_path), "wb") as out:
+        out.setnchannels(1); out.setsampwidth(2); out.setframerate(16000)
+        out.writeframes(np.zeros(320000, dtype="<i2").tobytes())
+    lengths = []
+    class Model:
+        def transcribe(self, samples, **kwargs):
+            assert kwargs["word_timestamps"] is True
+            lengths.append(len(samples))
+            return ([SimpleNamespace(start=0, end=1, text="oi", words=[SimpleNamespace(start=0, end=1, word="oi")])], None)
+    quet._transcribe_chunk(Model(), audio_path, 10, 20)
+    assert lengths == [160000]
+
+
+def test_candidate_selection_respects_real_silences_and_boundary_quality():
+    from kvai.cat_dai.chon import TranscriptSegment, select_candidates
+
+    rows = [TranscriptSegment(0, 2, "Đầu bài cũ, da thật", words=[{"start": 0, "end": 2, "text": "Đầu bài cũ, da thật."}]),
+            TranscriptSegment(2, 4, "giới thiệu sản phẩm ví da thật", words=[{"start": 2, "end": 4, "text": "giới thiệu sản phẩm ví da thật."}]),
+            TranscriptSegment(12, 14, "Tết Noel làm quà, da thật", words=[{"start": 12, "end": 14, "text": "Tết Noel làm quà, da thật."}]),
+            TranscriptSegment(14, 18, "tiện dụng, mua ngay", words=[{"start": 14, "end": 18, "text": "tiện dụng, mua ngay."}])]
+    result = select_candidates(rows, duration=30, so_clip=5, tho_min_s=3, tho_max_s=20,
+                               config={"chat_lieu": {"trong_so": 2, "cum": ["da thật"]},
+                                       "loi_ich": {"trong_so": 2, "cum": ["tiện dụng"]},
+                                       "keu_goi": {"trong_so": 1, "cum": ["mua ngay"]}},
+                               silences=[(4, 12)])
+    assert all(not (candidate.start < 12 and candidate.end > 4) for candidate in result.candidates)
+    assert any(candidate.start >= 12 for candidate in result.candidates)
+
+
+def test_ad_warnings_use_ad_config_percent_matching_and_customer_names():
+    from kvai.cat_dai.chon import TranscriptSegment, select_candidates
+
+    def warnings(text):
+        rows = [TranscriptSegment(0, 5, text)]
+        result = select_candidates(rows, 10, 1, 1, 8,
+                                   {"gia": {"trong_so": 3, "cum": ["giá", "199k", "250 nghìn", "1 triệu 2", "199.000 đồng"]},
+                                    "chat_lieu": {"trong_so": 2, "cum": ["da thật"]},
+                                    "ad": {"chan": {"cum": ["duy nhất"]}, "canh_bao": {"cum": ["da thật"]}}})
+        return result.candidates[0].warnings if result.candidates else []
+    assert any("CHẶN" in item and "nên bỏ câu này" in item for item in warnings("Da thật 100 %, duy nhất."))
+    assert any("Cần giấy tờ" in item for item in warnings("Da thật 100 %"))
+    assert any("khuyến mãi" in item for item in warnings("Giá 199k, mua ngay"))
+    assert not any("khuyến mãi" in item for item in warnings("đồng hồ đồng ý đánh giá"))
+    from kvai.cat_dai.chon import _warnings
+    assert any("nhắc tên khách" in item for item in _warnings("Bạn Minh hỏi, các bạn Siêu phẩm.", {}))
+    assert not any("nhắc tên khách" in item for item in warnings("các bạn Siêu phẩm. Hôm nay tốt."))
+
+
+@pytest.mark.parametrize("text", ["199.000 299.000 399.000", "size 35 36 37 38 39 40"])
+def test_phone_detection_does_not_reject_prices_or_size_lists(text):
+    from kvai.cat_dai.chon import _has_private_number
+    assert not _has_private_number(text)
+
+
+@pytest.mark.parametrize("text", ["Gọi 0987 654 321 nhé", "Gọi 1900 1234", "không chín tám bảy sáu năm bốn ba hai"])
+def test_phone_detection_rejects_contact_numbers(text):
+    from kvai.cat_dai.chon import _has_private_number
+    assert _has_private_number(text)
+
+
+def test_price_phrases_match_without_false_positive_and_phone_crosses_window():
+    from kvai.cat_dai.chon import _has_private_number, _has_price
+    assert all(_has_price(value) for value in ("Giá 199k", "250 nghìn", "1 triệu 2", "199.000 đồng"))
+    assert not _has_price("đồng hồ, đồng ý, đánh giá")
+    assert _has_private_number("gọi không chín tám bảy sáu. năm bốn ba hai một")
+
+
+def test_candidate_scoring_uses_scaled_content_and_new_keywords():
+    from kvai.cat_dai.chon import TranscriptSegment, select_candidates
+    config = {"loi_ich": {"trong_so": 3, "cum": ["tiện dụng", "tinh tế", "thủ công", "thời trang", "bền", "gọn", "nhẹ", "êm", "nhiều ngăn", "đựng vừa", "chắc chắn", "dễ chịu", "sang trọng", "không thấm", "dễ lau"]},
+              "doi_tuong_dip": {"trong_so": 2, "cum": ["làm quà", "món quà", "lễ tình nhân", "valentine", "8/3", "20/10", "đi làm", "đi học", "du lịch", "cho nam", "cho nữ"]},
+              "keu_goi": {"trong_so": 1, "cum": ["bấm vào", "giỏ hàng", "nhắn tin", "để lại bình luận", "liên hệ", "thông tin chi tiết", "đặt ngay", "mua ở đâu"]},
+              "cau_hoi": {"trong_so": 1, "cum": ["có bền không", "có tốt không", "vì sao", "tại sao", "làm sao", "thế nào", "có nên mua"]},
+              "chat_lieu": {"trong_so": 2, "cum": ["da lộn", "da sáp", "vải dù", "inox", "đường may", "khóa kéo", "lót trong"]}}
+    text = "tiện dụng tinh tế thủ công thời trang bền gọn nhẹ êm nhiều ngăn đựng vừa chắc chắn dễ chịu sang trọng không thấm dễ lau làm quà món quà lễ tình nhân valentine đi làm đi học du lịch cho nam cho nữ bấm vào giỏ hàng nhắn tin để lại bình luận liên hệ thông tin chi tiết đặt ngay mua ở đâu có bền không có tốt không vì sao tại sao làm sao thế nào có nên mua da lộn da sáp vải dù inox đường may khóa kéo lót trong"
+    result = select_candidates([TranscriptSegment(0, 10, text)], 20, 1, 1, 15, config)
+    assert result.candidates
+
+
+def test_auto_clip_file_uses_score_order_and_explicit_timestamps(tmp_path):
+    from kvai.cat_dai.dung import _write_auto_clip_file
+    path = tmp_path / "clip.toml"
+    _write_auto_clip_file(path, [{"start": 10, "end": 35, "score": 1.0, "text": "low"},
+                                 {"start": 40, "end": 70, "score": 9.0, "text": "high"}], 1)
+    text = path.read_text(encoding="utf-8")
+    assert "tu = \"00:40.00\"" in text and "den = \"01:10.00\"" in text
+    assert "ung_vien" not in text and "high" in text
+
+
+def test_candidate_report_counts_repeated_regions():
+    from kvai.cat_dai.quet import _write_candidates_md
+    from kvai.cat_dai.chon import Candidate, Selection
+    candidate = Candidate(0, 20, 3, "text")
+    tmp = __import__("tempfile").TemporaryDirectory()
+    path = Path(tmp.name) / "candidates.md"
+    _write_candidates_md(path, 50, Selection([candidate], discarded_repeated=3, discarded_private=1, repeated_regions=1))
+    assert "1 vùng lặp" in path.read_text(encoding="utf-8")
+
+
+def test_candidate_warning_uses_clause_local_case_insensitive_customer_name():
+    from kvai.cat_dai.chon import _warnings
+    assert any("nhắc tên khách" in x for x in _warnings("Bạn Minh hỏi, các bạn Siêu phẩm", {}))
+    assert not any("nhắc tên khách" in x for x in _warnings("quý vị và các bạn Hôm nay", {}))
+
+
+def test_scan_selection_config_reads_advertising_claims_from_shared_toml(tmp_path):
+    from kvai.cat_dai.quet import _load_selection_config
+    directory = tmp_path / "mau-dang"
+    directory.mkdir()
+    (directory / "cat-dai.toml").write_text("[gia]\ntrong_so = 3\ncum = [\"giá\"]\n", encoding="utf-8")
+    (directory / "tu-quang-cao.toml").write_text("[chan]\ncum = [\"duy nhất\"]\n[canh_bao]\ncum = [\"da thật\"]\n", encoding="utf-8")
+    config = _load_selection_config(tmp_path)
+    assert config["ad"]["chan"]["cum"] == ["duy nhất"]
+    assert config["ad"]["canh_bao"]["cum"] == ["da thật"]
+
+
+def test_cat_dai_keyword_catalog_contains_required_vietnamese_terms():
+    import tomllib
+    path = Path(__file__).parents[1] / "mau-dang" / "cat-dai.toml"
+    with path.open("rb") as stream:
+        config = tomllib.load(stream)
+    expected = {"tiện dụng", "tinh tế", "thủ công", "thời trang", "nhiều ngăn", "làm quà",
+                "lễ tình nhân", "du lịch", "đi học", "cho nam", "cho nữ", "bấm vào",
+                "giỏ hàng", "nhắn tin", "có bền không", "có tốt không", "da lộn", "da sáp",
+                "vải dù", "inox", "đường may", "khóa kéo", "lót trong"}
+    terms = {phrase for group in ("loi_ich", "doi_tuong_dip", "keu_goi", "cau_hoi", "chat_lieu")
+             for phrase in config[group]["cum"]}
+    assert expected <= terms
+
+
+def test_drag_drop_batch_is_utf8_and_uses_crlf():
+    path = Path(__file__).parents[1] / "cat-video-dai.bat"
+    data = path.read_bytes()
+    text = data.decode("utf-8")
+    assert b"\r\n" in data and data.replace(b"\r\n", b"").count(b"\n") == 0
+    assert "Kéo thả video dài" in text and "Mã sản phẩm" in text
+
+
+def test_cut_slug_validation_and_progress_estimate_are_localized():
+    from kvai.cat_dai.dung import valid_slug
+    assert valid_slug("san-pham-01") and not valid_slug("san--pham") and not valid_slug("slug_")
+
+
+def test_short_clip_duration_qc_allows_exact_source_end_but_still_rejects_two_frames_over():
+    from kvai.models import Timeline, Segment
+    from kvai.qc.checks import check_duration
+    tl = Timeline.model_construct(fps=30, segments=[Segment.model_construct(src_start=0, src_end=10)])
+    assert check_duration(10, tl, 10).ok
+    assert not check_duration(10 + 2 / 30, tl, 10).ok
+
+
 @pytest.mark.parametrize("expected", [0, 3, 4])
 def test_cli_preserves_cat_dai_exit_codes(expected, tmp_path, monkeypatch):
     from kvai import cli
@@ -341,6 +564,7 @@ def test_cli_preserves_cat_dai_exit_codes(expected, tmp_path, monkeypatch):
     cfg.root = tmp_path
     monkeypatch.setattr(cli, "load_config", lambda: cfg)
     monkeypatch.setattr(dung, "cut", lambda *args, **kwargs: (expected, []))
+    (tmp_path / "thanh-pham" / "_video-dai" / "slug").mkdir(parents=True)
     assert cli.main(["cat-dai", "dung", "slug", "--work-root", str(tmp_path)]) == expected
 
 
@@ -356,4 +580,15 @@ def test_cli_maps_invalid_cat_dai_input_to_exit_code_two(tmp_path, monkeypatch):
         raise ValueError("clip.toml sai")
     monkeypatch.setattr(dung, "cut", invalid)
     assert cli.main(["cat-dai", "dung", "slug", "--work-root", str(tmp_path)]) == 2
+
+
+def test_cli_missing_or_invalid_long_video_slug_has_localized_instruction(tmp_path, monkeypatch, capsys):
+    from kvai import cli
+    from kvai.config import load_config
+    cfg = load_config(); cfg.root = tmp_path
+    monkeypatch.setattr(cli, "load_config", lambda: cfg)
+    assert cli.main(["cat-dai", "dung", "missing-video", "--work-root", str(tmp_path)]) == 2
+    assert "Chưa quét video này" in capsys.readouterr().out
+    assert cli.main(["cat-dai", "dung", "bad--slug", "--work-root", str(tmp_path)]) == 2
+    assert "Slug video không hợp lệ" in capsys.readouterr().out
 

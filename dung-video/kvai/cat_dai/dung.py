@@ -23,6 +23,7 @@ class ClipItem(BaseModel):
     ung_vien: int | None = None
     tu: str | None = None
     den: str | None = None
+    ghi_chu: str | None = None
 
 
 class ClipFile(BaseModel):
@@ -122,11 +123,12 @@ def _atomic_json(path: Path, data: dict) -> None:
 
 def _cut_bounds(start: float, end: float, silences: list[tuple[float, float]], duration: float) -> tuple[float, float]:
     def nearest(value: float, is_start: bool) -> float:
-        intervals = [(a, b) for a, b in silences if abs((a + b) / 2 - value) <= 0.8]
+        intervals = [(a, b) for a, b in silences
+                     if (value - 1.0 <= b <= value + .3 if is_start else value - .3 <= a <= value + 1.0)]
         if not intervals:
             return value
-        a, b = min(intervals, key=lambda pair: (abs((sum(pair) / 2) - value), pair[0]))
-        return b - 0.15 if is_start else a + 0.25
+        a, b = min(intervals, key=lambda pair: (abs((pair[1] if is_start else pair[0]) - value), pair[0]))
+        return max(a, b - .15) if is_start else min(b, a + .25)
     adjusted_start = max(0.0, nearest(start, True))
     adjusted_end = min(duration, nearest(end, False))
     if adjusted_end <= adjusted_start:
@@ -159,11 +161,20 @@ def _read_candidates(work: Path) -> list[dict]:
 
 
 def _write_auto_clip_file(path: Path, candidates: list[dict], count: int) -> None:
-    items = candidates[:count]
+    items = sorted(candidates, key=lambda item: (-float(item.get("score", 0)), float(item["start"])))[:count]
     rows = ["version = 1", ""]
     for index, item in enumerate(items, 1):
-        rows.extend(["[[clip]]", f'ma = "C{index:02d}"', f"ung_vien = {index}", ""])
+        def stamp(seconds: float) -> str:
+            minutes, remainder = divmod(float(seconds), 60)
+            return f"{int(minutes):02d}:{remainder:05.2f}"
+        note = str(item.get("text", "")).replace("\r", " ").replace("\n", " ")[:120]
+        rows.extend(["[[clip]]", f'ma = "C{index:02d}"', f'tu = "{stamp(item["start"])}"',
+                     f'den = "{stamp(item["end"])}"', f"ghi_chu = {json.dumps(note, ensure_ascii=False)}", ""])
     path.write_text("\n".join(rows), encoding="utf-8")
+
+
+def valid_slug(value: str) -> bool:
+    return bool(re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", str(value)))
 
 
 def _load_clip_data(path: Path) -> dict:
@@ -177,6 +188,8 @@ def _load_clip_data(path: Path) -> dict:
 def cut(work: Path, root: Path, cfg, style: str | None = None,
         process: bool = True) -> tuple[int, list[dict]]:
     work, root = Path(work).resolve(), Path(root).resolve()
+    if not valid_slug(work.name):
+        raise ValueError("Slug video không hợp lệ; chỉ dùng chữ thường a-z, số và dấu gạch ngang đơn.")
     source_data = json.loads((work / "nguon.json").read_text(encoding="utf-8"))
     source = Path(source_data["raw_path"])
     duration = float(source_data["thoi_luong"])
@@ -258,23 +271,22 @@ def cut(work: Path, root: Path, cfg, style: str | None = None,
             old_meta = old.with_suffix(".json")
             if old_meta.exists():
                 old_meta.replace(destination.with_suffix(".json"))
-    if process:
-        for row in rows:
-            if row["trang_thai"] in {"đã có", "loi"}:
-                continue
-            try:
-                asr._MODEL_CACHE.clear()
-                from kvai.tu_dong import process_once
-                records = process_once(cfg, thu_muc=clip_root, work_root=root, style=style, stable_s=0)
-                clip_slug = row["slug"]
-                matching = [record for record in records if record.get("slug") == clip_slug]
-                row["trang_thai"] = matching[-1].get("trang_thai", "đã cắt") if matching else "đã cắt"
+    if process and any(row["trang_thai"] != "loi" for row in rows):
+        try:
+            asr._MODEL_CACHE.clear()
+            from kvai.tu_dong import process_once
+            records = process_once(cfg, thu_muc=clip_root, work_root=root, style=style, stable_s=0)
+            for row in rows:
+                if row["trang_thai"] == "loi":
+                    continue
+                matching = [record for record in records if record.get("slug") == row["slug"]]
+                row["trang_thai"] = matching[-1].get("trang_thai", row["trang_thai"]) if matching else row["trang_thai"]
                 row["goi_dang"] = matching[-1].get("goi_dang") if matching else None
-            except RuntimeError as exc:
-                if any(word in str(exc).lower() for word in ("khóa", "khoa", "đang chạy", "dang chay")):
-                    print("Thư mục tự động đang chạy. Đóng cửa sổ đó rồi chạy lại lệnh này; các clip đã cắt được giữ nguyên.")
-                    return 4, rows
-                raise
+        except RuntimeError as exc:
+            if any(word in str(exc).lower() for word in ("khóa", "khoa", "đang chạy", "dang chay")):
+                print("Thư mục tự động đang chạy. Đóng cửa sổ đó rồi chạy lại lệnh này; các clip đã cắt được giữ nguyên.")
+                return 4, rows
+            raise
         print("Mã | Trạng thái | Giây | Gói đăng")
         for row in rows:
             print(f"{row['ma']} | {row['trang_thai']} | {row['giay']:.1f} | {row.get('goi_dang') or '—'}")
