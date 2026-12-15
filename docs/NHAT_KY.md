@@ -521,3 +521,8 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 ## 2026-12-15 — Claude: nghiệm thu GĐ 1b (GD1B-DA-TI-LE), gộp main (chưa đẩy)
 - Gói đăng thêm 4:5, 1:1, bản web 720×900 + poster, ảnh bìa 4:5; cắt dọc cố định theo mặt, phụ đề theo vùng an toàn, dùng lại đoạn hình đã dựng, có đệm. Vòng sửa 1: tệp tạm `cover-4x5.ass` ra khỏi gói; giữ khoảng trống đỉnh đầu (phân vị 10%).
 - Kiểm: unit 207/207, pytest 266 + 1 dựng thật, e2e 20/20, smoke + validate + typecheck đạt. Thật: dựng thêm 68 s cho video 73 s, chạy lại 14 s, mặt trong khung 100%, web 6,3 MB.
+
+## 2026-12-15 — Claude: nghiệm thu GĐ 2 (GD2-BIEN-THE-QC), gộp main (chưa đẩy)
+- `kvai bien-the`: 2–5 biến thể quảng cáo Facebook từ một video đã dựng (hook, câu mở đầu trích lời thật, cắt phần kết, thẻ cuối CTA), CSV tên quảng cáo, phiếu kiểm; Dashboard có số biến thể + liên kết.
+- Codex 2 vòng sửa: phụ đề mở đầu lẫn chữ ngoài câu trích, 1.8 s lặng đầu, nhầm đơn vị khung mẫu/giây, dời cả câu. Hết 2 vòng còn lỗi làm tròn chặn nhầm 227/471 câu → chủ dự án cho Claude sửa (kẹp mốc + test).
+- Kiểm: unit 208/208, pytest 291/291 (gồm slow), e2e 20/20, smoke + validate + typecheck đạt. Thật: 6 video 134 s; "50%", "199k", "duy nhất" bị chặn, bảng và phiếu cũ giữ nguyên.

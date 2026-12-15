@@ -162,6 +162,16 @@ def test_coalesce_keeps_absolute_audio_time_for_nonzero_start(tmp_path):
     assert 10 <= start <= end <= 15
 
 
+@pytest.mark.parametrize("start,end", [(12.379999999999995, 14.559999999999995), (1 / 3, 3.1), (0.56, 2.58)])
+def test_coalesce_accepts_phrase_with_sound_from_the_first_sample(tmp_path, start, end):
+    """Mốc từ không tròn mẫu + có tiếng ngay từ đầu: không được báo nhầm là nằm ngoài câu trích."""
+    audio = tmp_path / "audio.wav"
+    _write_pcm(audio, 20, 0, 20)
+    result = coalesce_to_sound(audio, start, end)
+    assert start <= result[0] < result[1] <= end
+    assert result == pytest.approx((start, end), abs=.02)
+
+
 def test_coalesced_opening_beyond_body_is_rejected(tmp_path):
     audio = tmp_path / "audio.wav"
     _write_pcm(audio, 12, 10, 12)

@@ -1,27 +1,16 @@
 # HANDOVER — Tạo video AI
 
-## GD2 — Biến thể quảng cáo Facebook (15/12/2026, task/GD2-BIEN-THE-QC)
-- **Làm tiếp (Claude, 15/12):** còn 1 lỗi ở `coalesce_to_sound` — chặn nhầm câu mở đầu có tiếng ngay từ đầu (227/471 câu thử) do làm tròn mẫu; cách sửa 1 dòng + test ghi cuối `D:\AI\_DIEU_PHOI\TASK_GD2-BIEN-THE-QC.md`. Chưa chạy đủ bộ kiểm tra, chưa gộp `main`.
-- **Đã viết:** Pipeline Python `kvai bien-the` (TOML nghiêm ngặt, kiểm số/giá và cụm CHẶN dùng chung với GD1A2, khớp cụm từ theo thời gian `_word_times`, dựng 9:16/4:5 từ video/tiếng đã dựng, biến đổi phụ đề/nhãn/cảnh phụ, thẻ CTA cuối, CSV BOM, phiếu kiểm và cache). Thêm endpoint/thẻ Dashboard chỉ đọc, Luồng 5 skill, tài liệu và test.
-- **Kiểm tra:** pytest not-slow 276 passed; test dựng FFmpeg slow 1 passed; `npm.cmd test` 207/207; Playwright e2e tự động 1/1; validate-assets, smoke-test và diff-check chờ ghi số ở bản bàn giao cuối sau khi chạy.
-- **Trạng thái:** Chưa commit/push/merge. Bản dựng chờ chủ dự án xem/nghe theo kịch bản nghiệm thu trong TASK.
-
-### GD2 — Vòng sửa 2 (15/12/2026)
-- Sửa quy đổi frame WAV sang giây, chặn span vượt audio/thân video, kẹp từ phụ đề mở đầu vào khoảng tiếng thực, và báo `BienTheError` rõ khi thiếu WAV.
-- Test: pytest mục tiêu **46 passed** (có test slow); `npm.cmd test` **208/208**; `git diff --check` sạch (Git báo quy đổi LF→CRLF).
-- Rủi ro: chưa dựng/xem lại video mẫu thật ở vòng này; không commit/push/merge.
-
-### GD2 — Vòng sửa 1 (15/12/2026)
-- Đã sửa: phụ đề mở đầu/cắt câu bám từ lời nói; co khoảng lặng WAV trước khi kiểm thời lượng; Dashboard đếm CSV nhiều dòng đúng; cảnh báo theo trường biến thể; title 4:5 y=90 và CTA tự co vừa vùng an toàn.
-- Kiểm tra: pytest mục tiêu **73 passed** (kèm render slow); `npm.cmd test` **208/208**; e2e tự động **1/1**; `git diff --check` sạch (Git báo quy đổi LF→CRLF).
-- Rủi ro: chưa nghiệm thu hình/tiếng trên fixture quảng cáo thật; không chạy cả bộ pytest hoặc validate-assets theo phạm vi vòng sửa. Không commit/push/merge.
+## GĐ 2 ĐÃ GỘP `main` (15/12/2026, chưa đẩy) — biến thể quảng cáo Facebook
+- Claude viết `thanh-pham/<slug>/work/bien_the.toml` (skill Luồng 5, 2–5 biến thể) → `kvai bien-the <slug>` kiểm chữ (số/giá phải có trong lời nói, cụm CHẶN, câu trích phải có thật) → `thanh-pham/<slug>/bien-the/`: mỗi biến thể 9:16 + 4:5, `quang-cao.csv` (tên quảng cáo cho Ads Manager), `kiem-tra.md`. Lỗi chữ → mã 2, thư mục cũ nguyên. Máy không tự chạy quảng cáo.
+- Mỗi biến thể: chữ hook 2–3.5 s; tùy chọn `mo_dau` (câu đã nói đưa lên đầu, 1.5–6 s, tự bỏ khoảng lặng); tùy chọn `cat_tu` (bỏ phần kết, trong 30% cuối); thẻ cuối 2 s có CTA.
+- Nghiệm thu thật (video 73 s, 3 biến thể = 6 video): 134 s. Giới hạn đã biết: chạy lại với `--ti-le 9x16` sẽ thay cả thư mục `bien-the/` (mất bản 4:5 cũ, dựng lại được).
 
 ## 0. GĐ 1b ĐÃ GỘP `main` + ĐẨY (15/12/2026) — đa tỉ lệ cho Facebook
 - `kvai goi-dang` (và thư mục tự động) xuất thêm `video-4x5.mp4` (bảng tin/quảng cáo FB), `video-1x1.mp4`, `video-web.mp4` 720×900 + `poster-web.jpg` (landing page), `anh-bia-4x5.png`; chọn bằng `--ti-le 4x5,1x1,web` / `khong`, mặc định trong `kvai.toml [goi_dang]`. Dùng lại đoạn hình đã dựng (`work/segments`), cắt dọc cố định theo mặt (`kvai/render/ti_le.py`), phụ đề đặt lại theo vùng an toàn; có bộ nhớ đệm.
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.
 
 - **Ngày:** 2026-12-01
-- **Agent:** không có thợ đang ghi — GĐ 2 dừng sau vòng sửa 2, chờ chủ dự án quyết (15/12/2026)
+- **Agent:** Claude (không có thợ đang ghi)
 - **Mã task:** — (chu trình tối ưu 5 vòng đã đóng)
 - **Nhánh:** `main`
 - **Trạng thái:** Vòng 1–5 đã gộp + đẩy (mới nhất P10 footage quay thật rõ nét). Chu trình tối ưu đóng.

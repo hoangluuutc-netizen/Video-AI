@@ -149,7 +149,9 @@ def coalesce_to_sound(audio_path: Path, start: float, end: float) -> tuple[float
         raise BienTheError([f"mo_dau toàn khoảng lặng (ngưỡng {SILENCE_THRESHOLD_DBFS:g} dBFS, cửa sổ {SILENCE_WINDOW_MS} ms)."])
     result = (first / rate + active[0][0] / channels / rate,
               first / rate + active[-1][1] / channels / rate)
-    if result[0] < start or result[1] > end:
+    # Mốc khung mẫu bị làm tròn xuống nên có thể lệch dưới 1 mẫu so với câu trích; kẹp lại trước khi kiểm.
+    result = (max(start, result[0]), min(end, result[1]))
+    if result[1] <= result[0]:
         raise BienTheError(["Khoảng tiếng mở đầu tính được nằm ngoài câu trích."])
     return result
 
