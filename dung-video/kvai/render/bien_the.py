@@ -3,20 +3,24 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 
 from kvai import ffmpeg
-from kvai.models import LabelEvent, Timeline, TitleEvent
+from kvai.models import CaptionEvent, LabelEvent, Timeline, TitleEvent, Token
 from kvai.render import ass
 from kvai.render.ti_le import KHUNG, _concat_source
 
 CARD_S = 2.0
 JOIN_S = .020
+CAPTION_WORDS = 4
+CTA_MAX_WIDTH = 960
+CTA_GLYPH_WIDTH = .58
 
 
 def transform_timeline(tl: Timeline, a: float | None, b: float | None, c: float,
-                       hook: str, cta: str) -> tuple[Timeline, float, float]:
+                       hook: str, cta: str, opening_words=None, spoken_words=None) -> tuple[Timeline, float, float]:
     """Return shifted/clipped overlay events, open duration and expected total duration."""
     body = sum(seg.src_end - seg.src_start for seg in tl.segments)
     cut = min(body, max(0.0, c))
@@ -25,14 +29,19 @@ def transform_timeline(tl: Timeline, a: float | None, b: float | None, c: float,
     open_len = max(0.0, open_end - open_start) if open_start is not None else 0.0
     captions = []
     if open_start is not None:
-        for event in tl.captions:
-            start, end = max(event.start, a), min(event.end, b)
-            if end > start:
-                captions.append(event.model_copy(update={"start": start - open_start, "end": end - open_start}))
+        if opening_words:
+            captions.extend(_opening_captions(tl, opening_words, a, open_start, open_len))
+        else:
+            for event in tl.captions:
+                start, end = max(event.start, a), min(event.end, b)
+                if end > start:
+                    captions.append(event.model_copy(update={"start": start - open_start, "end": end - open_start}))
     for event in tl.captions:
         start, end = max(0.0, event.start), min(cut, event.end)
         if end > start:
-            captions.append(event.model_copy(update={"start": start + open_len, "end": end + open_len}))
+            clipped = _clip_caption_at(event, spoken_words or [], cut)
+            if clipped is not None:
+                captions.append(clipped.model_copy(update={"start": start + open_len, "end": end + open_len}))
     title_duration = max(2.0, min(3.5, open_len)) if open_len else 3.0
     title = TitleEvent(text=hook, start=0, end=title_duration)
     labels = []
@@ -47,6 +56,86 @@ def transform_timeline(tl: Timeline, a: float | None, b: float | None, c: float,
             broll.append(event.model_copy(update={"out_start": start + open_len, "out_end": end + open_len}))
     result = tl.model_copy(update={"captions": captions, "title": title, "labels": labels, "broll": broll})
     return result, open_len, open_len + cut + CARD_S
+
+
+def _fold_caption(text: str) -> list[str]:
+    import unicodedata
+    value = "".join(ch for ch in unicodedata.normalize("NFD", text.lower())
+                    if unicodedata.category(ch) != "Mn").replace("đ", "d")
+    return re.findall(r"[a-z0-9]+", value)
+
+
+def _opening_captions(tl: Timeline, words, phrase_start: float, open_start: float, open_len: float):
+    """Build cold-open captions only from matched spoken words, preserving inferred highlights."""
+    if not words:
+        return []
+    highlighted = set()
+    for event in tl.captions:
+        for line in event.lines:
+            for token in line:
+                if token.highlight:
+                    highlighted.update(_fold_caption(token.text))
+    y_center = next((event.y_center for event in tl.captions
+                     if event.start <= phrase_start <= event.end),
+                    round(sum(event.y_center for event in tl.captions) / len(tl.captions)) if tl.captions else 1450)
+    result = []
+    for offset in range(0, len(words), CAPTION_WORDS):
+        group = words[offset:offset + CAPTION_WORDS]
+        lines = [[Token(text=word.text, highlight=any(token in highlighted for token in _fold_caption(word.text)))
+                  for word in group]]
+        start, end = group[0].start - open_start, min(open_len, group[-1].end - open_start)
+        if end > start:
+            result.append(CaptionEvent(start=max(0.0, start), end=end, lines=lines, y_center=y_center))
+    return result
+
+
+def _clip_caption_at(event: CaptionEvent, words, cut: float):
+    """Drop tokens whose mapped spoken word is at or after the body cut."""
+    if not words or event.end <= cut:
+        return event
+    remaining = [word for word in words if word.end <= cut and word.end > event.start and word.start < event.end]
+    available = [token for line in event.lines for token in line]
+    kept = []
+    cursor = 0
+    for word in remaining:
+        folded = _fold_caption(word.text)
+        match = None
+        for index in range(cursor, len(available)):
+            if _fold_caption(available[index].text) == folded:
+                match = index
+                break
+        if match is not None:
+            kept.append(available[match]); cursor = match + 1
+    if not kept:
+        return None
+    lines = []
+    cursor = 0
+    for line in event.lines:
+        row = []
+        for token in line:
+            if cursor < len(kept) and token is kept[cursor]:
+                row.append(token); cursor += 1
+        if row:
+            lines.append(row)
+    return event.model_copy(update={"end": min(event.end, cut), "lines": lines})
+
+
+def _cta_layout(cta: str, font_size: int) -> tuple[int, str]:
+    """Use ~1.5x Title by default, shrinking only as needed to fit two safe-width lines."""
+    from kvai.goi_dang import _cover_line
+    size = max(1, round(font_size * 1.5))
+    while size > 1:
+        limit = max(1, int(CTA_MAX_WIDTH / (size * CTA_GLYPH_WIDTH)))
+        text = _cover_line(cta, limit=limit)
+        lines = text.split(r"\N")
+        if len(lines) <= 2 and all(len(line) * size * CTA_GLYPH_WIDTH <= CTA_MAX_WIDTH for line in lines):
+            return size, text
+        size -= 1
+    return size, _cover_line(cta, limit=max(1, int(CTA_MAX_WIDTH / CTA_GLYPH_WIDTH)))
+
+
+def _title_y(ratio: str) -> int:
+    return 250 if ratio == "9x16" else 90
 
 
 def build_video_filter(open_span: tuple[float, float] | None, cut: float, total_body: float,
@@ -114,12 +203,13 @@ def render(tl: Timeline, work: Path, out: Path, ratio: str, y: int,
     title = tl.title.model_copy(update={"text": _cover_line(safe_hook)}) if tl.title else None
     ass.write(ass_path, tl.caption_style, tl.captions, title,
               labels=tl.labels, label_style=tl.text_style, canvas_h=height, y_offset=y,
-              title_y=round(250 * height / 1920))
+              title_y=_title_y(ratio))
     # Centered CTA, faded in for the first 200 ms of the silent end card.
-    safe_cta = _cover_line(cta.replace("\\", "").replace("{", "(").replace("}", ")"))
+    cta_size, safe_cta = _cta_layout(cta.replace("\\", "").replace("{", "(").replace("}", ")"),
+                                      round(tl.caption_style.font_size * 1.3))
     with ass_path.open("a", encoding="utf-8") as stream:
         stream.write(f"Dialogue: 2,{ass._time(expected- CARD_S)},{ass._time(expected)},Title,,0,0,0,,"
-                     f"{{\\fad(200,0)\\an5\\pos(540,{height//2})}}{safe_cta}\n")
+                     f"{{\\fad(200,0)\\fs{cta_size}\\an5\\pos(540,{height//2})}}{safe_cta}\n")
     body = (open_span[1] - open_span[0] if open_span else 0.0) + cut
     project_root = Path(__file__).resolve().parents[2]
     graph, _ = build_video_filter(open_span, cut, body, ratio, y, ass_path,

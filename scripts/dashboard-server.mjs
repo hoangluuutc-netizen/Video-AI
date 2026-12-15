@@ -32,6 +32,7 @@ import {
 import { normalizeToolChoices } from './lib/tool-choices.mjs';
 import { getLocalToolsStatus } from './lib/local-tools-status.mjs';
 import { analyzeSpeechTrack } from './lib/video-analyzer.mjs';
+import { countVariantCodes } from './lib/csv-records.mjs';
 import { prepareForHeavyPhase } from './lib/resource-gate.mjs';
 import { normalizeReelRow } from './lib/reel-sheet.mjs';
 import { createJobQueue } from './lib/job-queue.mjs';
@@ -403,9 +404,7 @@ const server = http.createServer(async (req, res) => {
       row.so_bien_the = 0;
       if (variantsFile && variantsFile.startsWith(expected) && fs.existsSync(variantsFile) && fs.statSync(variantsFile).isFile()) {
         try {
-          const lines = fs.readFileSync(variantsFile, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).slice(1);
-          const codes = new Set(lines.filter(Boolean).map((line) => line.split(',')[3]?.replace(/^"|"$/g, '')).filter(Boolean));
-          row.so_bien_the = codes.size;
+          row.so_bien_the = countVariantCodes(fs.readFileSync(variantsFile, 'utf8'));
         } catch { row.so_bien_the = 0; }
       }
       return row;

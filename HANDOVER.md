@@ -5,6 +5,11 @@
 - **Kiểm tra:** pytest not-slow 276 passed; test dựng FFmpeg slow 1 passed; `npm.cmd test` 207/207; Playwright e2e tự động 1/1; validate-assets, smoke-test và diff-check chờ ghi số ở bản bàn giao cuối sau khi chạy.
 - **Trạng thái:** Chưa commit/push/merge. Bản dựng chờ chủ dự án xem/nghe theo kịch bản nghiệm thu trong TASK.
 
+### GD2 — Vòng sửa 1 (15/12/2026)
+- Đã sửa: phụ đề mở đầu/cắt câu bám từ lời nói; co khoảng lặng WAV trước khi kiểm thời lượng; Dashboard đếm CSV nhiều dòng đúng; cảnh báo theo trường biến thể; title 4:5 y=90 và CTA tự co vừa vùng an toàn.
+- Kiểm tra: pytest mục tiêu **73 passed** (kèm render slow); `npm.cmd test` **208/208**; e2e tự động **1/1**; `git diff --check` sạch (Git báo quy đổi LF→CRLF).
+- Rủi ro: chưa nghiệm thu hình/tiếng trên fixture quảng cáo thật; không chạy cả bộ pytest hoặc validate-assets theo phạm vi vòng sửa. Không commit/push/merge.
+
 ## 0. GĐ 1b ĐÃ GỘP `main` + ĐẨY (15/12/2026) — đa tỉ lệ cho Facebook
 - `kvai goi-dang` (và thư mục tự động) xuất thêm `video-4x5.mp4` (bảng tin/quảng cáo FB), `video-1x1.mp4`, `video-web.mp4` 720×900 + `poster-web.jpg` (landing page), `anh-bia-4x5.png`; chọn bằng `--ti-le 4x5,1x1,web` / `khong`, mặc định trong `kvai.toml [goi_dang]`. Dùng lại đoạn hình đã dựng (`work/segments`), cắt dọc cố định theo mặt (`kvai/render/ti_le.py`), phụ đề đặt lại theo vùng an toàn; có bộ nhớ đệm.
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.

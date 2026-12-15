@@ -5,10 +5,12 @@ import csv
 import json
 import os
 import re
+import struct
 import shutil
 import tempfile
 import tomllib
 import unicodedata
+import wave
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -19,6 +21,9 @@ from kvai.models import ResolvedPlan, Timeline, Word
 from kvai.pipeline import _word_times
 from kvai.render import bien_the as renderer
 from kvai.render.ti_le import KHUNG, chon_y, source_geometry
+
+SILENCE_THRESHOLD_DBFS = -40.0
+SILENCE_WINDOW_MS = 20
 
 
 class BienThe(BaseModel):
@@ -94,6 +99,11 @@ def _fold_words(text: str) -> list[str]:
 
 
 def find_phrase(words: list[Word], phrase: str) -> tuple[float, float]:
+    selected = _phrase_words(words, phrase)
+    return selected[0].start, selected[-1].end
+
+
+def _phrase_words(words: list[Word], phrase: str) -> list[Word]:
     target = _fold_words(phrase)
     tokens = []
     for word in words:
@@ -102,12 +112,56 @@ def find_phrase(words: list[Word], phrase: str) -> tuple[float, float]:
     for start in range(len(tokens) - len(target) + 1):
         if [token for token, _ in tokens[start:start + len(target)]] == target:
             selected = [word for _, word in tokens[start:start + len(target)]]
-            matches.append((selected[0].start, selected[-1].end))
+            matches.append((start, start + len(target), selected))
     if not matches:
         raise ValueError(f'cụm "{phrase}" không tìm thấy; thêm từ đầu/cuối để xác định rõ hơn.')
     if len(matches) > 1:
         raise ValueError(f'cụm "{phrase}" xuất hiện {len(matches)} lần; thêm từ đầu/cuối để phân biệt.')
-    return matches[0]
+    _, _, matched = matches[0]
+    selected, seen = [], set()
+    for word in matched:
+        if id(word) not in seen:
+            selected.append(word); seen.add(id(word))
+    return selected
+
+
+def coalesce_to_sound(audio_path: Path, start: float, end: float) -> tuple[float, float]:
+    """Trim leading/trailing silence with a named RMS threshold and window."""
+    with wave.open(str(audio_path), "rb") as wav:
+        rate, channels, width = wav.getframerate(), wav.getnchannels(), wav.getsampwidth()
+        if wav.getcomptype() != "NONE" or width not in (1, 2, 3, 4):
+            raise BienTheError(["work/audio_final.wav có định dạng không hỗ trợ để kiểm tra khoảng lặng."])
+        first = max(0, int(start * rate)); last = min(wav.getnframes(), int(end * rate))
+        if last <= first:
+            raise BienTheError(["mo_dau không có khung âm thanh để kiểm tra."])
+        wav.setpos(first); data = wav.readframes(last - first)
+    samples = _pcm_samples(data, width)
+    frame_n = max(1, round(rate * SILENCE_WINDOW_MS / 1000))
+    window_samples = frame_n * channels
+    peak = {1: 128, 2: 32768, 3: 8388608, 4: 2147483648}[width]
+    threshold = peak * 10 ** (SILENCE_THRESHOLD_DBFS / 20)
+    active = []
+    for offset in range(0, len(samples), window_samples):
+        chunk = samples[offset:offset + window_samples]
+        if chunk and (sum(value * value for value in chunk) / len(chunk)) ** .5 >= threshold:
+            active.append((offset, min(offset + len(chunk), len(samples))))
+    if not active:
+        raise BienTheError([f"mo_dau toàn khoảng lặng (ngưỡng {SILENCE_THRESHOLD_DBFS:g} dBFS, cửa sổ {SILENCE_WINDOW_MS} ms)."])
+    return first + active[0][0] / channels / rate, first + active[-1][1] / channels / rate
+
+
+def _pcm_samples(data: bytes, width: int) -> list[int]:
+    if width == 1:
+        return [value - 128 for value in data]
+    if width == 2:
+        return list(struct.unpack("<" + "h" * (len(data) // 2), data))
+    if width == 3:
+        values = []
+        for index in range(0, len(data) - 2, 3):
+            value = int.from_bytes(data[index:index + 3], "little")
+            values.append(value - (1 << 24) if value & (1 << 23) else value)
+        return values
+    return list(struct.unpack("<" + "i" * (len(data) // 4), data))
 
 
 def _load_spoken(work: Path, tl: Timeline):
@@ -119,7 +173,7 @@ def _load_spoken(work: Path, tl: Timeline):
 
 
 def validate_variants(items: BienTheFile, words: list[Word], terms: dict,
-                      duration: float | None = None) -> dict[str, tuple[float | None, float | None, float]]:
+                      duration: float | None = None, audio_path: Path | None = None) -> dict[str, tuple[float | None, float | None, float]]:
     errors = []
     spoken = " ".join(word.text for word in words)
     ranges = {}
@@ -134,6 +188,8 @@ def validate_variants(items: BienTheFile, words: list[Word], terms: dict,
             a = b = None
             if item.mo_dau:
                 a, b = find_phrase(words, item.mo_dau)
+                if audio_path is not None:
+                    a, b = coalesce_to_sound(audio_path, a, b)
                 if not 1.5 <= b - a <= 6.0:
                     errors.append(f"{item.ma}.mo_dau phải dài 1.5–6 giây; hiện {b-a:.3f}s.")
             cut = duration if duration is not None else max((word.end for word in words), default=0.0)
@@ -144,6 +200,8 @@ def validate_variants(items: BienTheFile, words: list[Word], terms: dict,
                 if cut < full * .70:
                     errors.append(f"{item.ma}.cat_tu phải nằm trong 30% cuối video (mốc {cut:.3f}s / {full:.3f}s).")
             ranges[item.ma] = (a, b, float(cut))
+        except BienTheError as exc:
+            errors.extend(f"{item.ma}.mo_dau: {line}" for line in exc.errors)
         except ValueError as exc:
             field = "mo_dau" if item.mo_dau and str(item.mo_dau) in str(exc) else "cat_tu"
             errors.append(f"{item.ma}.{field}: {exc}")
@@ -152,11 +210,20 @@ def validate_variants(items: BienTheFile, words: list[Word], terms: dict,
     return ranges
 
 
-def _read_old_report(path: Path) -> list[str]:
-    if not path.is_file():
-        return []
-    return [line for line in path.read_text(encoding="utf-8").splitlines()
-            if "CẢNH BÁO" in line and line.lstrip().startswith("-")]
+def _variant_warnings(items: BienTheFile, terms: dict) -> list[str]:
+    phrases = terms.get("canh_bao", {}).get("cum", [])
+    found = []
+    for item in items.bien_the:
+        for field in ("hook", "mo_dau", "cta", "tieu_de", "van_ban"):
+            value = getattr(item, field)
+            if not value:
+                continue
+            for phrase in phrases:
+                if phrase and phrase.casefold() in value.casefold():
+                    row = f'- CẢNH BÁO: "{phrase}" — {item.ma}.{field}'
+                    if row not in found:
+                        found.append(row)
+    return found
 
 
 def create(slug: str, work_root: Path | None = None, ti_le: list[str] | None = None,
@@ -175,7 +242,9 @@ def create(slug: str, work_root: Path | None = None, ti_le: list[str] | None = N
     words, resolved = _load_spoken(work, tl)
     term_path = Path(__file__).resolve().parent.parent / "mau-dang" / "tu-quang-cao.toml"
     terms = tomllib.loads(term_path.read_text(encoding="utf-8")) if term_path.is_file() else {"chan": {"cum": []}}
-    ranges = validate_variants(variants, words, terms, duration=sum(s.src_end-s.src_start for s in tl.segments))  # all text is checked before output mutation
+    audio_path = work / "audio_final.wav"
+    ranges = validate_variants(variants, words, terms, duration=sum(s.src_end-s.src_start for s in tl.segments),
+                               audio_path=audio_path)  # validate before output mutation
     ratios = list(dict.fromkeys(ti_le or cfg.__dict__.get("bien_the", {}).get("ti_le", ["9x16", "4x5"])))
     if not ratios or any(ratio not in {"9x16", "4x5"} for ratio in ratios):
         raise BienTheError(["Tỉ lệ không hợp lệ. Chọn 9x16, 4x5 hoặc cả hai."])
@@ -184,7 +253,7 @@ def create(slug: str, work_root: Path | None = None, ti_le: list[str] | None = N
     style = style or _style_for(folder, slug)
     source_916 = folder / f"{slug}__{style}.mp4" if style else None
     cache_inputs = [source_toml, work / "timeline.json", source_916] if source_916 else [source_toml, work / "timeline.json"]
-    warnings = _read_old_report(work.parent / "goi-dang" / "kiem-tra.md")
+    warnings = _variant_warnings(variants, terms)
     csv_rows, report_rows = [], []
     render_fn = renderer_fn or renderer.render
     try:
@@ -208,7 +277,15 @@ def create(slug: str, work_root: Path | None = None, ti_le: list[str] | None = N
                     shutil.copy2(cached_from, out)
                 else:
                     try:
-                        shifted, _, _ = renderer.transform_timeline(tl, a, b, cut, item.hook, item.cta)
+                        opening_words = _phrase_words(words, item.mo_dau) if item.mo_dau else []
+                        if opening_words and a is not None:
+                            shift = a - opening_words[0].start
+                            opening_words = [word.model_copy(update={"start": word.start + shift,
+                                                                     "end": word.end + shift})
+                                             for word in opening_words]
+                        shifted, _, _ = renderer.transform_timeline(tl, a, b, cut, item.hook, item.cta,
+                                                                   opening_words=opening_words,
+                                                                   spoken_words=words)
                         render_fn(shifted, work, out, ratio, y45 if ratio == "4x5" else 0,
                                   span, cut, item.hook, item.cta, expected,
                                   cfg.render.get("encoder", "auto"))

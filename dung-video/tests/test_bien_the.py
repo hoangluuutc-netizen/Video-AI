@@ -1,9 +1,10 @@
 import pytest
 
-from kvai.bien_the import BienTheError, BienTheFile, find_phrase, validate_variants
+from kvai.bien_the import (BienTheError, BienTheFile, coalesce_to_sound, find_phrase,
+                           validate_variants, _variant_warnings)
 from kvai.models import (AudioPlan, BrollOverlay, CaptionEvent, ColorParams, LabelEvent,
                          Rect, Segment, Timeline, Token, Word)
-from kvai.render.bien_the import build_video_filter, transform_timeline
+from kvai.render.bien_the import build_video_filter, transform_timeline, _cta_layout, _title_y
 
 
 def _item(code="A", **extra):
@@ -108,6 +109,66 @@ def test_pure_timeline_shift_cut_hook_broll_and_total(caption_style):
     assert result.broll[0].out_start == pytest.approx(open_len + 2)
     assert result.labels[0].start == pytest.approx(open_len + 3)
     assert total == pytest.approx(open_len + 8 + 2)
+
+
+def test_opening_subtitles_use_only_matched_quote_and_cut_drops_removed_words(caption_style):
+    tl = _timeline(caption_style)
+    tl.captions = [CaptionEvent(start=1, end=3, lines=[[Token(text="outside"), Token(text="trăm", highlight=True)]],
+                                y_center=1200),
+                   CaptionEvent(start=7, end=9, lines=[[Token(text="kept"), Token(text="removed")]], y_center=1200)]
+    opening = [Word(id=i, start=5.2 + i * .2, end=5.35 + i * .2,
+                    text=text, prob=1) for i, text in enumerate(["Da", "thật", "da", "bò", "một", "trăm"])]
+    spoken = [Word(id=20, start=7.4, end=7.8, text="kept", prob=1),
+              Word(id=21, start=7.8, end=8.2, text="removed", prob=1)]
+    result, _, _ = transform_timeline(tl, 5.2, 6.4, 8, "Hook", "CTA", opening, spoken)
+    opening_events = [event for event in result.captions if event.start < 1]
+    assert [token.text for event in opening_events for line in event.lines for token in line] == [
+        "Da", "thật", "da", "bò", "một", "trăm"]
+    assert sum(token.highlight for event in opening_events for line in event.lines for token in line) == 1
+    body = next(event for event in result.captions
+                if any(token.text == "kept" for line in event.lines for token in line))
+    assert [token.text for line in body.lines for token in line] == ["kept"]
+
+
+def _write_pcm(path, seconds, active_start=None, active_end=None, rate=1000):
+    import math
+    import wave
+    with wave.open(str(path), "wb") as wav:
+        wav.setnchannels(1); wav.setsampwidth(2); wav.setframerate(rate)
+        samples = []
+        for index in range(round(seconds * rate)):
+            t = index / rate
+            value = round(10000 * math.sin(2 * math.pi * 100 * t)) if active_start <= t < active_end else 0
+            samples.append(value)
+        wav.writeframes(__import__("struct").pack("<" + "h" * len(samples), *samples))
+
+
+def test_opening_coalesces_silence_and_checks_duration_after_coalescing(tmp_path):
+    audio = tmp_path / "audio.wav"
+    _write_pcm(audio, 5, 1.8, 3.8)
+    assert coalesce_to_sound(audio, 0, 5) == pytest.approx((1.8, 3.8), abs=.02)
+    words = [Word(id=1, start=0, end=5, text="da that da bo mot tram", prob=1)]
+    result = validate_variants(_file(_item("A", mo_dau="da that da bo mot tram"), _item("B")),
+                               words, {"chan": {"cum": []}}, duration=10, audio_path=audio)
+    assert result["A"][:2] == pytest.approx((1.8, 3.8), abs=.02)
+
+
+def test_all_silent_opening_is_a_clear_error(tmp_path):
+    audio = tmp_path / "silent.wav"
+    _write_pcm(audio, 4, 5, 6)
+    with pytest.raises(BienTheError, match="toàn khoảng lặng"):
+        coalesce_to_sound(audio, 0, 4)
+
+
+def test_variant_warnings_and_hook_cta_layout_are_scoped_and_safe():
+    variants = _file(_item("DA-BO", tieu_de="Da thật 100%"), _item("KHAC"))
+    warnings = _variant_warnings(variants, {"canh_bao": {"cum": ["100%", "da thật"]}})
+    assert warnings == ['- CẢNH BÁO: "100%" — DA-BO.tieu_de',
+                        '- CẢNH BÁO: "da thật" — DA-BO.tieu_de']
+    size, text = _cta_layout("Nhắn tin để được tư vấn lựa chọn sản phẩm phù hợp nhất", 90)
+    assert size >= 90 and len(text.split(r"\N")) <= 2
+    assert all(len(line) * size * .58 <= 960 for line in text.split(r"\N"))
+    assert _title_y("4x5") == 90 and _title_y("9x16") == 250
 
 
 def test_pure_filter_graph_contains_trim_concat_fade_blur_and_crop(tmp_path):

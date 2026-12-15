@@ -284,3 +284,8 @@
 - **Kiểm tra:** pytest not-slow 276 passed; test dựng FFmpeg slow 1 passed; Node 207/207; Playwright e2e tự động 1/1. Validator/smoke-test/diff-check sẽ được ghi sau lượt cuối.
 - **Đầu ra thật:** Chưa tạo trên video thật; chỉ fixture nhỏ cho test dựng. Không gọi mạng/API, không phát sinh chi phí, không đăng quảng cáo.
 - **Rủi ro:** Chờ chủ dự án xem/nghe 3 giây đầu và thẻ CTA ở hai tỉ lệ, kiểm chỗ nối tiếng trên bản dựng được phép. Không commit/push/merge.
+
+### GD2 — Vòng sửa 1 (15/12/2026)
+- Đã sửa phụ đề/cắt chữ, co lặng WAV, đếm CSV chuẩn, cảnh báo theo biến thể, vị trí hook 4:5 và cỡ CTA.
+- Kiểm tra: pytest mục tiêu 73 passed; Node 208/208; e2e 1/1; diff-check sạch (cảnh báo Git LF→CRLF).
+- Rủi ro: chưa xem/nghe fixture quảng cáo thật; không chạy full pytest.
