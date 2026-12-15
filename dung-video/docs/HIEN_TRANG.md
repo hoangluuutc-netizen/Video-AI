@@ -1,5 +1,9 @@
 # Hiện trạng — Kho Video AI
 
+## GD2 — Biến thể quảng cáo Facebook (15/12/2026)
+- Đã viết pipeline `kvai bien-the`: đọc `work/bien_the.toml`, dùng chung chốt chữ GD1A2, khớp câu mở/cắt theo `_word_times`, tạo video 9:16/4:5, CSV BOM và phiếu kiểm; Dashboard chỉ đọc báo cáo/CSV, không tự tạo quảng cáo.
+- Đã thêm Luồng 5 cho skill và test đơn vị + test dựng FFmpeg. Trạng thái nghiệm thu cập nhật trong `HANDOVER.md` sau khi chạy đủ lệnh TASK.
+
 ## GĐ 1b — Đa tỉ lệ Facebook (15/12/2026)
 - Đã viết trên `task/GD1B-DA-TI-LE`: gói đăng 4:5, 1:1, web, ảnh bìa/poster; chọn Y theo trung vị mặt có trọng số thời lượng, phụ đề theo canvas, Dashboard hiển thị tỷ lệ có thật.
 - Kiểm đạt: pytest not slow 263 passed; FFmpeg thật 4:5 1 passed; `npm.cmd test` 207/207; e2e tự động 1/1; validate-assets, smoke-test, diff-check đạt.

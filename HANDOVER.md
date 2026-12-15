@@ -1,5 +1,10 @@
 # HANDOVER — Tạo video AI
 
+## GD2 — Biến thể quảng cáo Facebook (15/12/2026, task/GD2-BIEN-THE-QC)
+- **Đã viết:** Pipeline Python `kvai bien-the` (TOML nghiêm ngặt, kiểm số/giá và cụm CHẶN dùng chung với GD1A2, khớp cụm từ theo thời gian `_word_times`, dựng 9:16/4:5 từ video/tiếng đã dựng, biến đổi phụ đề/nhãn/cảnh phụ, thẻ CTA cuối, CSV BOM, phiếu kiểm và cache). Thêm endpoint/thẻ Dashboard chỉ đọc, Luồng 5 skill, tài liệu và test.
+- **Kiểm tra:** pytest not-slow 276 passed; test dựng FFmpeg slow 1 passed; `npm.cmd test` 207/207; Playwright e2e tự động 1/1; validate-assets, smoke-test và diff-check chờ ghi số ở bản bàn giao cuối sau khi chạy.
+- **Trạng thái:** Chưa commit/push/merge. Bản dựng chờ chủ dự án xem/nghe theo kịch bản nghiệm thu trong TASK.
+
 ## 0. GĐ 1b ĐÃ GỘP `main` + ĐẨY (15/12/2026) — đa tỉ lệ cho Facebook
 - `kvai goi-dang` (và thư mục tự động) xuất thêm `video-4x5.mp4` (bảng tin/quảng cáo FB), `video-1x1.mp4`, `video-web.mp4` 720×900 + `poster-web.jpg` (landing page), `anh-bia-4x5.png`; chọn bằng `--ti-le 4x5,1x1,web` / `khong`, mặc định trong `kvai.toml [goi_dang]`. Dùng lại đoạn hình đã dựng (`work/segments`), cắt dọc cố định theo mặt (`kvai/render/ti_le.py`), phụ đề đặt lại theo vùng an toàn; có bộ nhớ đệm.
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.

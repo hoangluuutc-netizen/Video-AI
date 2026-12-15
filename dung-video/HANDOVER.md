@@ -277,3 +277,10 @@
 - **Đã thêm:** Gói `kvai/capcut/` (`spec.py`, `policy.py`, `builder.py`, `from_timeline.py`), 3 lệnh CLI (`kvai capcut`, `kvai capcut-tu-spec`, `kvai capcut-status`) và test `tests/test_capcut_export.py`.
 - **An toàn Pro-Only:** `policy.assert_pro_only` kiểm duyệt 100% JSON trước khi ghi đĩa, khóa cứng toàn bộ cờ AIGC/AI Credits/Smart Cutout/URL từ xa; cập nhật `root_meta_info.json` luôn sao lưu `.bak` và ghi nguyên tử.
 - **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` **215 passed** (gồm 4 test mới trong `tests/test_capcut_export.py`). Không thay đổi video nguồn hay dữ liệu CapCut thật trên máy; chưa commit/push.
+
+### Bàn giao — GD2-BIEN-THE-QC (15/12/2026)
+- **Đã viết:** A–F: TOML 2–5 biến thể; chốt chữ dùng chung; khớp `mo_dau`/`cat_tu` bằng `_word_times`; renderer tạo 9:16 + 4:5 từ video không phụ đề và `audio_final.wav`, dời/cắt phụ đề/nhãn/cảnh phụ, hook và CTA; CSV BOM + phiếu kiểm + cache + cô lập lỗi; CLI, Dashboard API/thẻ, skill Luồng 5 và tài liệu.
+- **Tệp:** `kvai/bien_the.py`, `kvai/render/bien_the.py`, `kvai/chu_dang.py`, `kvai/cli.py`, `kvai/config.py`, `kvai.toml`, `kvai/render/ass.py`, `tests/test_bien_the.py`, `scripts/dashboard-server.mjs`, `dashboard/app.js`, `tests/e2e/luong-chinh.spec.ts`, skill `auto-style-video-editor`, `docs/HIEN_TRANG.md`, `docs/NHAT_KY.md`, hai HANDOVER.
+- **Kiểm tra:** pytest not-slow 276 passed; test dựng FFmpeg slow 1 passed; Node 207/207; Playwright e2e tự động 1/1. Validator/smoke-test/diff-check sẽ được ghi sau lượt cuối.
+- **Đầu ra thật:** Chưa tạo trên video thật; chỉ fixture nhỏ cho test dựng. Không gọi mạng/API, không phát sinh chi phí, không đăng quảng cáo.
+- **Rủi ro:** Chờ chủ dự án xem/nghe 3 giây đầu và thẻ CTA ở hai tỉ lệ, kiểm chỗ nối tiếng trên bản dựng được phép. Không commit/push/merge.

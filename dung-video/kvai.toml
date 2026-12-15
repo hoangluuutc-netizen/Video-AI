@@ -76,6 +76,9 @@ duoi = [".mp4", ".mov", ".m4v"]
 [goi_dang]
 ti_le = ["4x5", "1x1", "web"]
 
+[bien_the]
+ti_le = ["9x16", "4x5"]
+
 [nhip_noi]
 pause = [0.15, 0.25, 0.40]
 shot_len_mo_dau = [1.2, 1.8, 2.5]
