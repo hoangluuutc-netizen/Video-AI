@@ -147,7 +147,21 @@ def coalesce_to_sound(audio_path: Path, start: float, end: float) -> tuple[float
             active.append((offset, min(offset + len(chunk), len(samples))))
     if not active:
         raise BienTheError([f"mo_dau toàn khoảng lặng (ngưỡng {SILENCE_THRESHOLD_DBFS:g} dBFS, cửa sổ {SILENCE_WINDOW_MS} ms)."])
-    return first + active[0][0] / channels / rate, first + active[-1][1] / channels / rate
+    result = (first / rate + active[0][0] / channels / rate,
+              first / rate + active[-1][1] / channels / rate)
+    if result[0] < start or result[1] > end:
+        raise BienTheError(["Khoảng tiếng mở đầu tính được nằm ngoài câu trích."])
+    return result
+
+
+def _clip_words_to_span(words: list[Word], start: float, end: float) -> list[Word]:
+    """Clip each transcript word to an audio span without shifting its timeline."""
+    clipped = []
+    for word in words:
+        word_start, word_end = max(start, word.start), min(end, word.end)
+        if word_end > word_start:
+            clipped.append(word.model_copy(update={"start": word_start, "end": word_end}))
+    return clipped
 
 
 def _pcm_samples(data: bytes, width: int) -> list[int]:
@@ -190,6 +204,8 @@ def validate_variants(items: BienTheFile, words: list[Word], terms: dict,
                 a, b = find_phrase(words, item.mo_dau)
                 if audio_path is not None:
                     a, b = coalesce_to_sound(audio_path, a, b)
+                if duration is not None and (a < 0 or b > duration):
+                    raise BienTheError([f"{item.ma}.mo_dau vượt thời lượng thân video ({b:.3f}s / {duration:.3f}s)."])
                 if not 1.5 <= b - a <= 6.0:
                     errors.append(f"{item.ma}.mo_dau phải dài 1.5–6 giây; hiện {b-a:.3f}s.")
             cut = duration if duration is not None else max((word.end for word in words), default=0.0)
@@ -243,6 +259,8 @@ def create(slug: str, work_root: Path | None = None, ti_le: list[str] | None = N
     term_path = Path(__file__).resolve().parent.parent / "mau-dang" / "tu-quang-cao.toml"
     terms = tomllib.loads(term_path.read_text(encoding="utf-8")) if term_path.is_file() else {"chan": {"cum": []}}
     audio_path = work / "audio_final.wav"
+    if not audio_path.is_file():
+        raise BienTheError(["Thiếu work/audio_final.wav — không thể kiểm tra khoảng lặng của câu mở đầu."])
     ranges = validate_variants(variants, words, terms, duration=sum(s.src_end-s.src_start for s in tl.segments),
                                audio_path=audio_path)  # validate before output mutation
     ratios = list(dict.fromkeys(ti_le or cfg.__dict__.get("bien_the", {}).get("ti_le", ["9x16", "4x5"])))
@@ -279,10 +297,7 @@ def create(slug: str, work_root: Path | None = None, ti_le: list[str] | None = N
                     try:
                         opening_words = _phrase_words(words, item.mo_dau) if item.mo_dau else []
                         if opening_words and a is not None:
-                            shift = a - opening_words[0].start
-                            opening_words = [word.model_copy(update={"start": word.start + shift,
-                                                                     "end": word.end + shift})
-                                             for word in opening_words]
+                            opening_words = _clip_words_to_span(opening_words, a, b)
                         shifted, _, _ = renderer.transform_timeline(tl, a, b, cut, item.hook, item.cta,
                                                                    opening_words=opening_words,
                                                                    spoken_words=words)

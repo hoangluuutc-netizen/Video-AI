@@ -1,7 +1,7 @@
 import pytest
 
 from kvai.bien_the import (BienTheError, BienTheFile, coalesce_to_sound, find_phrase,
-                           validate_variants, _variant_warnings)
+                           validate_variants, _variant_warnings, _clip_words_to_span)
 from kvai.models import (AudioPlan, BrollOverlay, CaptionEvent, ColorParams, LabelEvent,
                          Rect, Segment, Timeline, Token, Word)
 from kvai.render.bien_the import build_video_filter, transform_timeline, _cta_layout, _title_y
@@ -153,6 +153,33 @@ def test_opening_coalesces_silence_and_checks_duration_after_coalescing(tmp_path
     assert result["A"][:2] == pytest.approx((1.8, 3.8), abs=.02)
 
 
+def test_coalesce_keeps_absolute_audio_time_for_nonzero_start(tmp_path):
+    audio = tmp_path / "audio.wav"
+    _write_pcm(audio, 20, 10.5, 12.5)
+    start, end = coalesce_to_sound(audio, 10, 15)
+    assert start == pytest.approx(10.5, abs=.02)
+    assert end == pytest.approx(12.5, abs=.02)
+    assert 10 <= start <= end <= 15
+
+
+def test_coalesced_opening_beyond_body_is_rejected(tmp_path):
+    audio = tmp_path / "audio.wav"
+    _write_pcm(audio, 12, 10, 12)
+    words = [Word(id=1, start=8, end=12, text="da that da bo mot tram", prob=1)]
+    with pytest.raises(BienTheError, match="vượt thời lượng thân video"):
+        validate_variants(_file(_item("A", mo_dau="da that da bo mot tram"), _item("B")),
+                          words, {"chan": {"cum": []}}, duration=10, audio_path=audio)
+
+
+def test_clip_words_to_span_preserves_absolute_times_and_drops_disjoint_words():
+    words = [Word(id=1, start=4, end=5.9, text="các", prob=1),
+             Word(id=2, start=6, end=6.2, text="đường", prob=1),
+             Word(id=3, start=8.1, end=8.3, text="ngoài", prob=1)]
+    clipped = _clip_words_to_span(words, 5.8, 8)
+    assert [(word.text, word.start, word.end) for word in clipped] == [
+        ("các", 5.8, 5.9), ("đường", 6, 6.2)]
+
+
 def test_all_silent_opening_is_a_clear_error(tmp_path):
     audio = tmp_path / "silent.wav"
     _write_pcm(audio, 4, 5, 6)
@@ -197,11 +224,75 @@ def _create_fixture(tmp_path, caption_style):
     from kvai.models import ResolvedPlan
     (work / "resolved_plan.json").write_text(ResolvedPlan(removed=set(), fixes=[], keywords=set(),
         emphasis=[], title=None, music=None, number_warnings=[]).model_dump_json(), encoding="utf-8")
+    _write_pcm(work / "audio_final.wav", 10, 0, 10)
     (work / "bien_the.toml").write_text('version=1\n' + ''.join(
         f'[[bien_the]]\nma="{code}"\nhook="Quà {code}"\ncta="Nhắn tin xem"\ntieu_de="Ví may tay"\nvan_ban="Ví da."\n'
         for code in ("A", "B")), encoding="utf-8")
     (folder / "clip__thuong-mai.mp4").write_bytes(b"source")
     return folder, work, tl
+
+
+def test_create_full_flow_clips_mid_video_opening_to_audio_span(tmp_path, monkeypatch, caption_style):
+    from kvai.bien_the import create
+    from kvai.config import load_config
+
+    folder, work, tl = _create_fixture(tmp_path, caption_style)
+    phrase = ["các", "đường", "may", "phải", "nói", "là", "tinh", "tế"]
+    starts = [4, 6, 6.25, 6.5, 6.75, 7, 7.25, 7.5]
+    ends = [6, 6.25, 6.5, 6.75, 7, 7.25, 7.5, 8]
+    words = [Word(id=i, start=start, end=end, text=text, prob=1)
+             for i, (text, start, end) in enumerate(zip(phrase, starts, ends))]
+    # ASR places the first word 1.8 s before its actual audio; the matching text is mid-video.
+    _write_pcm(work / "audio_final.wav", 10, 5.8, 8.0)
+    tl.captions = [CaptionEvent(start=4, end=8, lines=[[Token(text="sai"),
+                    *[Token(text=text, highlight=(text == "tinh")) for text in phrase]]], y_center=1100)]
+    (work / "timeline.json").write_text(tl.model_dump_json(), encoding="utf-8")
+    (work / "bien_the.toml").write_text(
+        'version=1\n[[bien_the]]\nma="OPEN"\nhook="Hook"\n'
+        'mo_dau="các đường may phải nói là tinh tế"\ncta="Nhắn tin xem"\n'
+        'tieu_de="Ví may tay"\nvan_ban="Ví da."\n'
+        '[[bien_the]]\nma="BODY"\nhook="Hook"\ncta="Nhắn tin xem"\n'
+        'tieu_de="Ví may tay"\nvan_ban="Ví da."\n', encoding="utf-8")
+    cfg = load_config(); cfg.root = tmp_path; cfg.bien_the = {"ti_le": ["9x16"]}
+    monkeypatch.setattr("kvai.bien_the._load_spoken", lambda *_: (words, None))
+    monkeypatch.setattr("kvai.bien_the.source_geometry", lambda *_: (1080, 1920, []))
+    rendered = {}
+    expected_by_path = {}
+
+    def probe(path):
+        return {"format": {"duration": expected_by_path[str(path)]}, "streams": [
+            {"codec_type": "video", "width": 1080, "height": 1920}, {"codec_type": "audio"}]}
+
+    monkeypatch.setattr("kvai.bien_the.ffmpeg.probe", probe)
+
+    def renderer_fn(shifted, _work, out, _ratio, _y, span, _cut, _hook, _cta, expected, *_args):
+        expected_by_path[str(out)] = expected
+        if "_OPEN_" in out.name:
+            rendered["span"] = span
+            rendered["expected"] = expected
+            rendered["captions"] = shifted.captions
+        out.write_bytes(b"video")
+
+    create("clip", cfg=cfg, renderer_fn=renderer_fn, style="thuong-mai", ti_le=["9x16"])
+    assert rendered["span"] == pytest.approx((5.72, 8.12))
+    assert rendered["expected"] == pytest.approx(14.4)
+    opening = [event for event in rendered["captions"] if event.start < 2.4]
+    tokens = [token.text for event in opening for line in event.lines for token in line]
+    assert tokens == phrase
+    assert opening[0].start == pytest.approx(.08)
+    assert sum(token.highlight for event in opening for line in event.lines for token in line) == 1
+
+
+def test_create_missing_audio_raises_clear_bien_the_error(tmp_path, monkeypatch, caption_style):
+    from kvai.bien_the import create
+    from kvai.config import load_config
+
+    folder, work, _ = _create_fixture(tmp_path, caption_style)
+    (work / "audio_final.wav").unlink()
+    cfg = load_config(); cfg.root = tmp_path
+    monkeypatch.setattr("kvai.bien_the._load_spoken", lambda *_: ([], None))
+    with pytest.raises(BienTheError, match="Thiếu work/audio_final.wav"):
+        create("clip", cfg=cfg, renderer_fn=lambda *_: pytest.fail("must not render"), style="thuong-mai")
 
 
 def test_create_is_atomic_writes_bom_and_continues_after_single_render_error(tmp_path, monkeypatch, caption_style):

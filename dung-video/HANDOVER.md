@@ -1,5 +1,10 @@
 # HANDOVER — Kho Video AI
 
+## Bàn giao Codex — GD2 vòng sửa 2 (15/12/2026)
+- Sửa thời gian coalesce WAV, xác thực span theo audio/thân video, kẹp từng từ phụ đề mở đầu và lỗi tiếng Việt khi thiếu `audio_final.wav`; thêm test full-flow câu trích giữa video có 1,8 giây lặng đầu.
+- Kiểm tra: pytest mục tiêu **46 passed** (kèm slow); `npm.cmd test` **208/208**; `git diff --check` sạch (Git báo quy đổi LF→CRLF).
+- Không commit/push/merge; chưa dựng/xem lại video mẫu thật vòng này.
+
 ## Bàn giao Codex — GD1B-DA-TI-LE (15/12/2026)
 - **Vòng sửa 1:** ASS ảnh bìa 4:5 lưu trong `work/`, gói không còn `.ass`; `chon_y` dùng thêm phân vị đầu 10% có trọng số để giữ đỉnh tóc. Kiểm: pytest **266 passed**, Node **207/207**, `git diff --check` sạch; không có test slow riêng trong `test_ti_le.py`. Chưa xem hình trên fixture thật; không commit/push/merge.
 - Nhánh `task/GD1B-DA-TI-LE`, HEAD ban đầu `3cda8cf`; đang làm A–F theo TASK đã duyệt, không commit/push/merge.

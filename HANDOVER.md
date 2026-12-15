@@ -1,9 +1,15 @@
 # HANDOVER — Tạo video AI
 
 ## GD2 — Biến thể quảng cáo Facebook (15/12/2026, task/GD2-BIEN-THE-QC)
+- **Làm tiếp (Claude, 15/12):** còn 1 lỗi ở `coalesce_to_sound` — chặn nhầm câu mở đầu có tiếng ngay từ đầu (227/471 câu thử) do làm tròn mẫu; cách sửa 1 dòng + test ghi cuối `D:\AI\_DIEU_PHOI\TASK_GD2-BIEN-THE-QC.md`. Chưa chạy đủ bộ kiểm tra, chưa gộp `main`.
 - **Đã viết:** Pipeline Python `kvai bien-the` (TOML nghiêm ngặt, kiểm số/giá và cụm CHẶN dùng chung với GD1A2, khớp cụm từ theo thời gian `_word_times`, dựng 9:16/4:5 từ video/tiếng đã dựng, biến đổi phụ đề/nhãn/cảnh phụ, thẻ CTA cuối, CSV BOM, phiếu kiểm và cache). Thêm endpoint/thẻ Dashboard chỉ đọc, Luồng 5 skill, tài liệu và test.
 - **Kiểm tra:** pytest not-slow 276 passed; test dựng FFmpeg slow 1 passed; `npm.cmd test` 207/207; Playwright e2e tự động 1/1; validate-assets, smoke-test và diff-check chờ ghi số ở bản bàn giao cuối sau khi chạy.
 - **Trạng thái:** Chưa commit/push/merge. Bản dựng chờ chủ dự án xem/nghe theo kịch bản nghiệm thu trong TASK.
+
+### GD2 — Vòng sửa 2 (15/12/2026)
+- Sửa quy đổi frame WAV sang giây, chặn span vượt audio/thân video, kẹp từ phụ đề mở đầu vào khoảng tiếng thực, và báo `BienTheError` rõ khi thiếu WAV.
+- Test: pytest mục tiêu **46 passed** (có test slow); `npm.cmd test` **208/208**; `git diff --check` sạch (Git báo quy đổi LF→CRLF).
+- Rủi ro: chưa dựng/xem lại video mẫu thật ở vòng này; không commit/push/merge.
 
 ### GD2 — Vòng sửa 1 (15/12/2026)
 - Đã sửa: phụ đề mở đầu/cắt câu bám từ lời nói; co khoảng lặng WAV trước khi kiểm thời lượng; Dashboard đếm CSV nhiều dòng đúng; cảnh báo theo trường biến thể; title 4:5 y=90 và CTA tự co vừa vùng an toàn.
@@ -15,7 +21,7 @@
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.
 
 - **Ngày:** 2026-12-01
-- **Agent:** Codex — task/GD2-BIEN-THE-QC (biến thể quảng cáo Facebook), giao 15/12/2026
+- **Agent:** không có thợ đang ghi — GĐ 2 dừng sau vòng sửa 2, chờ chủ dự án quyết (15/12/2026)
 - **Mã task:** — (chu trình tối ưu 5 vòng đã đóng)
 - **Nhánh:** `main`
 - **Trạng thái:** Vòng 1–5 đã gộp + đẩy (mới nhất P10 footage quay thật rõ nét). Chu trình tối ưu đóng.
