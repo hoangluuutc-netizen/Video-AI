@@ -32,6 +32,7 @@ import {
 import { normalizeToolChoices } from './lib/tool-choices.mjs';
 import { getLocalToolsStatus } from './lib/local-tools-status.mjs';
 import { analyzeSpeechTrack } from './lib/video-analyzer.mjs';
+import { countVariantCodes } from './lib/csv-records.mjs';
 import { prepareForHeavyPhase } from './lib/resource-gate.mjs';
 import { normalizeReelRow } from './lib/reel-sheet.mjs';
 import { createJobQueue } from './lib/job-queue.mjs';
@@ -399,6 +400,13 @@ const server = http.createServer(async (req, res) => {
       row.co_anh_bia_4x5 = Boolean(safe && fs.existsSync(path.join(pack, 'anh-bia-4x5.png')));
       const copyFile = slug ? path.resolve(base, slug, 'work', 'chu_dang.toml') : '';
       row.chu_claude = Boolean(copyFile && copyFile.startsWith(expected) && fs.existsSync(copyFile) && fs.statSync(copyFile).isFile());
+      const variantsFile = slug ? path.resolve(base, slug, 'bien-the', 'quang-cao.csv') : '';
+      row.so_bien_the = 0;
+      if (variantsFile && variantsFile.startsWith(expected) && fs.existsSync(variantsFile) && fs.statSync(variantsFile).isFile()) {
+        try {
+          row.so_bien_the = countVariantCodes(fs.readFileSync(variantsFile, 'utf8'));
+        } catch { row.so_bien_the = 0; }
+      }
       return row;
     });
     return sendJson(res, 200, { viec, loi: null });
@@ -407,15 +415,19 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/tu-dong/tep') {
     const slug = url.searchParams.get('slug') || '';
     const name = url.searchParams.get('ten') || '';
-    const allow = new Set(['anh-bia.png', 'anh-bia-4x5.png', 'poster-web.jpg', 'caption-tiktok.txt', 'caption-facebook.txt', 'phu-de.srt', 'kiem-tra.md']);
+    const aliases = { 'bien-the-kiem-tra.md': ['bien-the', 'kiem-tra.md'], 'bien-the-quang-cao.csv': ['bien-the', 'quang-cao.csv'] };
+    const allow = new Set(['anh-bia.png', 'anh-bia-4x5.png', 'poster-web.jpg', 'caption-tiktok.txt', 'caption-facebook.txt', 'phu-de.srt', 'kiem-tra.md', ...Object.keys(aliases)]);
     if (!slug || safeSlug(slug) !== slug || !/^[a-z0-9-]+$/.test(slug) || !allow.has(name)) {
       return sendJson(res, 400, { ok: false, output: 'Yêu cầu không hợp lệ' });
     }
-    const base = path.resolve(ROOT, 'dung-video', 'thanh-pham', slug, 'goi-dang');
-    const target = path.resolve(base, name);
+    const packageName = aliases[name] ? 'bien-the' : 'goi-dang';
+    const fileName = aliases[name] ? aliases[name][1] : name;
+    const base = path.resolve(ROOT, 'dung-video', 'thanh-pham', slug, packageName);
+    const target = path.resolve(base, fileName);
     if (!target.startsWith(base + path.sep)) return sendJson(res, 400, { ok: false, output: 'Yêu cầu không hợp lệ' });
     if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return sendJson(res, 404, { ok: false, output: 'Chưa có tệp' });
-    const type = name.endsWith('.png') ? 'image/png' : name.endsWith('.jpg') ? 'image/jpeg' : name === 'kiem-tra.md' ? 'text/markdown; charset=utf-8' : 'text/plain; charset=utf-8';
+    const type = name.endsWith('.png') ? 'image/png' : name.endsWith('.jpg') ? 'image/jpeg' :
+      name.endsWith('.csv') ? 'text/csv; charset=utf-8' : name.endsWith('.md') ? 'text/markdown; charset=utf-8' : 'text/plain; charset=utf-8';
     res.writeHead(200, { 'Content-Type': type, 'Content-Length': fs.statSync(target).size, 'Cache-Control': 'no-store' });
     return fs.createReadStream(target).pipe(res);
   }

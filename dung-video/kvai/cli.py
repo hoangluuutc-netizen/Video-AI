@@ -211,6 +211,12 @@ def build_parser() -> argparse.ArgumentParser:
     post_parser.add_argument("--san-pham", help="Mã sản phẩm trong kho cảnh")
     post_parser.add_argument("--work-root", type=Path, help="Gốc đầu ra biệt lập")
     post_parser.add_argument("--ti-le", help="Danh sách tỉ lệ bổ sung, phân cách bằng dấu phẩy; 'khong' chỉ xuất 9:16")
+    variant_parser = commands.add_parser("bien-the", help="Tạo biến thể quảng cáo Facebook từ video đã dựng")
+    variant_parser.add_argument("slug", help="Mã video trong thanh-pham")
+    variant_parser.add_argument("--style", help="Phong cách DNA (bỏ trống để suy từ video đã dựng)")
+    variant_parser.add_argument("--san-pham", help="Mã sản phẩm trong kho cảnh")
+    variant_parser.add_argument("--work-root", type=Path, help="Gốc đầu ra biệt lập")
+    variant_parser.add_argument("--ti-le", help="9x16,4x5 hoặc 9x16")
     capcut_parser = commands.add_parser("capcut", help="Xuất timeline đã dựng sang bản nháp CapCut Pro (0 AI Credits)")
     capcut_parser.add_argument("slug", help="Mã video trong thanh-pham")
     capcut_parser.add_argument("--ten", help="Tên dự án hiển thị trong CapCut")
@@ -316,6 +322,40 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         except ValueError as exc:
             print(str(exc))
+            return 2
+        return 0
+    if args.command == "bien-the":
+        from kvai.bien_the import BienTheError, create
+        import re as _re
+        cfg = load_config()
+        root = Path(args.work_root) if args.work_root else Path(cfg.root)
+        if not _re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", args.slug):
+            print("slug không hợp lệ.")
+            return 2
+        if not (root / "thanh-pham" / args.slug / "work" / "bien_the.toml").is_file():
+            print('Thiếu work/bien_the.toml — nhờ Claude viết biến thể quảng cáo trước.')
+            return 2
+        style = args.style
+        if not style:
+            folder = root / "thanh-pham" / args.slug
+            candidates = sorted(path for path in folder.glob(f"{args.slug}__*.mp4")
+                                if not path.stem.endswith("-preview"))
+            if len(candidates) != 1:
+                print("Không tìm thấy video đã dựng để suy ra --style." if not candidates else
+                      "Có nhiều video đã dựng; hãy chỉ rõ --style.")
+                return 2
+            style = candidates[0].stem[len(args.slug) + 2:]
+        ratios = None
+        if args.ti_le is not None:
+            ratios = [item.strip() for item in args.ti_le.split(",")]
+            if not ratios or any(item not in {"9x16", "4x5"} for item in ratios):
+                print("Tỉ lệ không hợp lệ. Chọn 9x16, 4x5 hoặc cả hai.")
+                return 2
+        try:
+            print(create(args.slug, args.work_root, ratios, cfg=cfg, style=style))
+        except BienTheError as exc:
+            for error in exc.errors:
+                print(error)
             return 2
         return 0
     if args.command == "capcut":

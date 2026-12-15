@@ -392,10 +392,12 @@ test('L — Thẻ video tự động trên bản sao', async ({ page, request })
   const taskDir = path.join(dataRoot, 'dung-video', 'thanh-pham', '_tu-dong');
   const slug = 'e2e-video-tu-dong';
   const packDir = path.join(dataRoot, 'dung-video', 'thanh-pham', slug, 'goi-dang');
+  const variantsDir = path.join(dataRoot, 'dung-video', 'thanh-pham', slug, 'bien-the');
   const workDir = path.join(dataRoot, 'dung-video', 'thanh-pham', slug, 'work');
   const ledger = path.join(taskDir, 'so-viec.json');
   fs.mkdirSync(packDir, { recursive: true });
   fs.mkdirSync(workDir, { recursive: true });
+  fs.mkdirSync(variantsDir, { recursive: true });
   fs.mkdirSync(taskDir, { recursive: true });
   const original = fs.existsSync(ledger) ? fs.readFileSync(ledger) : null;
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XioAAAAASUVORK5CYII=', 'base64');
@@ -409,6 +411,8 @@ test('L — Thẻ video tự động trên bản sao', async ({ page, request })
     fs.writeFileSync(path.join(packDir, 'caption-tiktok.txt'), 'Hook xác thực');
     fs.writeFileSync(path.join(packDir, 'caption-facebook.txt'), 'Tóm tắt xác thực');
     fs.writeFileSync(path.join(packDir, 'kiem-tra.md'), '# Phiếu kiểm');
+    fs.writeFileSync(path.join(variantsDir, 'kiem-tra.md'), '# Phiếu biến thể');
+    fs.writeFileSync(path.join(variantsDir, 'quang-cao.csv'), '\uFEFFten_quang_cao,tep,ti_le,ma\nA,a.mp4,9x16,NOEL\nB,b.mp4,4x5,NOEL\nC,c.mp4,9x16,CHAT-LIEU\n');
     fs.writeFileSync(ledger, JSON.stringify({ version: 1, viec: [{ id: 'e2e1', nguon: 'clip.mp4', san_pham: null,
       phong_cach: 'thuong-mai', slug, trang_thai: 'xong', canh_bao: [], thong_diep: '', tao_luc: '2026-12-10T10:00:00+07:00',
       giay: 12, goi_dang: `thanh-pham/${slug}/goi-dang` }] }));
@@ -417,6 +421,7 @@ test('L — Thẻ video tự động trên bản sao', async ({ page, request })
     expect((await response.json()).viec[0].co_goi).toBe(true);
     expect((await response.json()).viec[0].chu_claude).toBe(false);
     expect((await response.json()).viec[0].ti_le).toEqual(['9x16', '4x5', 'web']);
+    expect((await response.json()).viec[0].so_bien_the).toBe(2);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await page.locator('#tu-dong-panel summary').click();
@@ -424,6 +429,8 @@ test('L — Thẻ video tự động trên bản sao', async ({ page, request })
     await expect(page.getByTestId('tu-dong-viec-e2e1')).toContainText('viết caption cho video e2e-video-tu-dong');
     await expect(page.getByTestId('tu-dong-viec-e2e1')).toContainText('Tỉ lệ: 9:16 · 4:5 · Web');
     await expect(page.getByTestId('tu-dong-viec-e2e1').getByRole('link', { name: 'Ảnh bìa 4:5' })).toBeVisible();
+    await expect(page.getByTestId('tu-dong-viec-e2e1')).toContainText('2 biến thể quảng cáo');
+    await expect(page.getByTestId('tu-dong-viec-e2e1').getByRole('link', { name: 'CSV quảng cáo' })).toBeVisible();
     await page.getByTestId('tu-dong-viec-e2e1').evaluate((row) => row.setAttribute('data-e2e-keep-node', 'yes'));
     await page.locator('#tu-dong-panel summary').click();
     await page.locator('#tu-dong-panel summary').click();
@@ -431,6 +438,9 @@ test('L — Thẻ video tự động trên bản sao', async ({ page, request })
     expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=anh-bia.png`)).status()).toBe(200);
     expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=anh-bia-4x5.png`)).status()).toBe(200);
     expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=poster-web.jpg`)).status()).toBe(200);
+    expect(await (await request.get(`/api/tu-dong/tep?slug=${slug}&ten=bien-the-kiem-tra.md`)).text()).toContain('Phiếu biến thể');
+    expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=bien-the-quang-cao.csv`)).status()).toBe(200);
+    expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=bien-the%2Fquang-cao.csv`)).status()).toBe(400);
     expect((await request.get('/api/tu-dong/tep?slug=../x&ten=kiem-tra.md')).status()).toBe(400);
     expect((await request.get(`/api/tu-dong/tep?slug=${slug}&ten=video-9x16.mp4`)).status()).toBe(400);
     expect((await request.get('/api/tu-dong/tep?slug=slug-khong-co&ten=kiem-tra.md')).status()).toBe(404);

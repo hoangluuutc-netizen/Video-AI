@@ -88,6 +88,25 @@ Phong cách mẫu là TVC (không người nói): nhịp nói lấy từ `kvai.t
    `chat_luong` `tot|rung|mo`; xóa cảnh hỏng/không phải sản phẩm. Hỏi chủ dự án nếu không chắc là cùng sản phẩm.
 3. `kho-canh duyet <mã>` (gộp theo mã cảnh), kiểm bằng `kho-canh xem <mã>`.
 
+## Luồng 5 — Viết biến thể quảng cáo Facebook
+Chỉ đọc `transcript_for_claude.md`, `goi-dang/kiem-tra.md` và `mau-dang/san-pham.toml`. Không mở video hay nguồn dữ liệu khác.
+Chọn 2–5 góc hook khác nhau (dịp/quà tặng, chất liệu/tay nghề, đối tượng, tò mò), mỗi góc có một `ma` duy nhất.
+`mo_dau` là nguyên văn một câu người nói đã nói và có nghĩa trọn khi đứng riêng. `cta` phải khớp nơi đến quảng cáo (nhắn tin, xem trang, mua trên sàn); không hứa ưu đãi chưa được nói. Dùng `cat_tu` nếu lời kết nhắc “giỏ hàng”.
+
+Chép mẫu TOML này vào `thanh-pham/<slug>/work/bien_the.toml`, rồi điền 2–5 khối `[[bien_the]]`:
+```toml
+version = 1
+[[bien_the]]
+ma = "QUA-NOEL"
+hook = "Quà Noel cho người mê đồ da"
+mo_dau = "da thật da bò một trăm phần trăm"
+cat_tu = "mời các bạn bấm vào"
+cta = "Nhắn tin để xem mẫu ví"
+tieu_de = "Ví da bò may thủ công"
+van_ban = "…"
+```
+Mã theo mẫu `[A-Z0-9-]{1,12}`; hook/CTA tối đa 42 ký tự, tiêu đề 40, văn bản 500. Chạy `.venv\Scripts\python -m kvai bien-the <slug>`. Mã 2: sửa đúng dòng lỗi. Mở `bien-the/kiem-tra.md` và nghe lại câu mở đầu trước khi dùng quảng cáo.
+
 ## Tinh chỉnh và bảo trì
 - Nhịp nói, khung hình, phụ đề mặc định, âm lượng (−14 LUFS, đỉnh −2 dBTP), nhạc, luật cảnh phụ: `kvai.toml [nhip_noi]`.
   Thông số đo/dựng: `[params]`. Mô hình nhận dạng giọng: `[asr]` (PhoWhisper, CPU int8).

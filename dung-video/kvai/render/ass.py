@@ -104,7 +104,7 @@ def _caption_text(event: CaptionEvent, style: CaptionStyle) -> str:
 def write(path: Path, style: CaptionStyle, events: list[CaptionEvent],
           title: TitleEvent | None, labels: list[LabelEvent] | None = None,
           label_style: TextStyle | None = None, canvas_h: int = 1920,
-          y_offset: int = 0) -> Path:
+          y_offset: int = 0, title_y: int | None = None) -> Path:
     """Write caption, title, and optional feature-label events in ASS format."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -131,9 +131,9 @@ def write(path: Path, style: CaptionStyle, events: list[CaptionEvent],
 
     if title is not None:
         title_text = _safe_text(title.text)
-        title_y = round(120 * canvas_h / 1920) if canvas_h != 1920 else 120
+        actual_title_y = title_y if title_y is not None else (round(120 * canvas_h / 1920) if canvas_h != 1920 else 120)
         output.append(f"Dialogue: 0,{_time(title.start)},{_time(title.end)},Title,,0,0,0,,"
-                      f"{{\\an8\\pos(540,{title_y})}}{title_text}\n")
+                      f"{{\\an8\\pos(540,{actual_title_y})}}{title_text}\n")
     for event in events:
         text = _caption_text(event, style)
         y = adjusted_y(event.y_center, len(event.lines), style.font_size, style.outline_px)

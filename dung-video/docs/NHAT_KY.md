@@ -29,3 +29,6 @@
 - **M4C** (Codex, Claude nghiệm thu): sửa chọn điểm cắt (dùng khoảng từ khi ranh giới câu quá xa; cắt đúng khung giữa hai từ), ảnh soát 12 mốc trải đều, màu nới dải sáng/tương phản + sàn Y toàn khung 95 và luma mặt 90. Điểm khớp: `toi-gian` 84,6 → 92,9%, `dien-anh` 84,6 → 92,9%, `thuong-mai` 92,9 → **100%**. Claude lưu lại golden `thuong-mai`. `pytest` 186 passed. `pause` của `toi-gian` vẫn 0 (giọng nguồn nói liền, không có khoảng lặng để giữ) — chấp nhận.
 - **M4D** (Antigravity soát ảnh, lần đầu dùng cho dự án này): mặt `dien-anh` hơi tối/xỉn → nâng sàn mặt ~100; phụ đề và nhãn "da bò" đè ví trong cảnh phụ → giao KVAI-M4E.
 - **Gộp vào dự án tạo video AI** (chủ dự án yêu cầu): dự án nay ở `D:\AI\tạo video AI\dung-video` (subtree, giữ lịch sử); video/mô hình/`.venv` dời theo. MediaPipe nạp mô hình bằng bộ đệm (đường dẫn có dấu). Repo chung có remote GitHub — không push khi chưa duyệt.
+
+## 2026-12-15
+- **GD2-BIEN-THE-QC:** thêm `kvai bien-the` để tạo biến thể FB 9:16/4:5 trên video đã dựng; dùng chung chốt số/giá + CHẶN GD1A2, khớp câu qua thời gian từ thực; xuất CSV BOM/phiếu kiểm, CLI và liên kết Dashboard chỉ đọc. Thêm Luồng 5 skill và test Python/Node/e2e. Không tạo quảng cáo trên video thật, không đăng hay gọi dịch vụ ngoài.

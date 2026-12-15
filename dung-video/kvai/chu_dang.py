@@ -140,6 +140,35 @@ def _matches(text: str, phrase: str) -> bool:
     return bool(re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", text, re.I))
 
 
+def kiem_cac_truong(chu: list[tuple[str, str, int]], spoken_text: str, terms: dict) -> list[str]:
+    """Shared length, spoken-number, and restricted-claim checks for user-authored copy."""
+    errors: list[str] = []
+    for name, text, limit in chu:
+        if len(text) > limit:
+            errors.append(f"{name} ({text}) dài quá {limit} ký tự.")
+    spoken_values = set()
+    from kvai.goi_dang import _number_spans
+    for start, end in _number_spans(spoken_text):
+        parsed = gia_tri_so(spoken_text[start:end])
+        if parsed:
+            spoken_values.add(parsed)
+    for name, text, _ in chu:
+        for start, end in _number_spans(text):
+            phrase = text[start:end]
+            parsed = gia_tri_so(phrase)
+            matches_spoken = parsed is not None and any(
+                value == parsed[0] and ((kind == "phan_tram") == (parsed[1] == "phan_tram"))
+                for value, kind in spoken_values
+            )
+            if not matches_spoken:
+                errors.append(f'Số "{phrase}" ({name}) không có trong lời nói — chỉ dùng số/giá người nói đã đọc.')
+    for name, text, _ in chu:
+        for term in terms.get("chan", {}).get("cum", []):
+            if _matches(text, str(term)):
+                errors.append(f'"{term}" ({name}) là khẳng định tuyệt đối bị Luật Quảng cáo hạn chế — bỏ khỏi chữ đăng bài.')
+    return errors
+
+
 def kiem_chu_dang(chu: ChuDang, spoken_text: str, terms: dict) -> list[str]:
     errors: list[str] = []
     fields = [("chu_bia", chu.chu_bia), ("hook", chu.hook), ("tom_tat", chu.tom_tat),
@@ -153,27 +182,11 @@ def kiem_chu_dang(chu: ChuDang, spoken_text: str, terms: dict) -> list[str]:
     if len(lines) > 2 or " ".join(lines) != " ".join(chu.chu_bia.split()):
         errors.append(f"chu_bia ({chu.chu_bia}) không vừa tối đa 2 dòng bìa, không rơi chữ.")
 
-    spoken_values = set()
-    for start, end in _number_spans(spoken_text):
-        parsed = gia_tri_so(spoken_text[start:end])
-        if parsed:
-            spoken_values.add(parsed)
-    for name, text in fields:
-        for start, end in _number_spans(text):
-            phrase = text[start:end]
-            parsed = gia_tri_so(phrase)
-            matches_spoken = parsed is not None and any(
-                value == parsed[0] and ((kind == "phan_tram") == (parsed[1] == "phan_tram"))
-                for value, kind in spoken_values
-            )
-            if not matches_spoken:
-                errors.append(f'Số "{phrase}" ({name}) không có trong lời nói — chỉ dùng số/giá người nói đã đọc.')
-
-    all_fields = [*fields, ("hashtag", " ".join(chu.hashtag))]
-    for name, text in all_fields:
-        for term in terms.get("chan", {}).get("cum", []):
-            if _matches(text, str(term)):
-                errors.append(f'"{term}" ({name}) là khẳng định tuyệt đối bị Luật Quảng cáo hạn chế — bỏ khỏi chữ đăng bài.')
+    # Length was already reported above to keep legacy error order and wording unchanged.
+    errors.extend(kiem_cac_truong([(name, text, len(text)) for name, text in fields], spoken_text, terms))
+    for term in terms.get("chan", {}).get("cum", []):
+        if _matches(" ".join(chu.hashtag), str(term)):
+            errors.append(f'"{term}" (hashtag) là khẳng định tuyệt đối bị Luật Quảng cáo hạn chế — bỏ khỏi chữ đăng bài.')
     if len(chu.hashtag) > 10:
         errors.append(f"hashtag (có {len(chu.hashtag)} mục) vượt quá 10 mục.")
     for tag in chu.hashtag:

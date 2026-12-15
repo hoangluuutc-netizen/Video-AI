@@ -1,5 +1,10 @@
 # HANDOVER — Kho Video AI
 
+## Bàn giao Codex — GD2 vòng sửa 2 (15/12/2026)
+- Sửa thời gian coalesce WAV, xác thực span theo audio/thân video, kẹp từng từ phụ đề mở đầu và lỗi tiếng Việt khi thiếu `audio_final.wav`; thêm test full-flow câu trích giữa video có 1,8 giây lặng đầu.
+- Kiểm tra: pytest mục tiêu **46 passed** (kèm slow); `npm.cmd test` **208/208**; `git diff --check` sạch (Git báo quy đổi LF→CRLF).
+- Không commit/push/merge; chưa dựng/xem lại video mẫu thật vòng này.
+
 ## Bàn giao Codex — GD1B-DA-TI-LE (15/12/2026)
 - **Vòng sửa 1:** ASS ảnh bìa 4:5 lưu trong `work/`, gói không còn `.ass`; `chon_y` dùng thêm phân vị đầu 10% có trọng số để giữ đỉnh tóc. Kiểm: pytest **266 passed**, Node **207/207**, `git diff --check` sạch; không có test slow riêng trong `test_ti_le.py`. Chưa xem hình trên fixture thật; không commit/push/merge.
 - Nhánh `task/GD1B-DA-TI-LE`, HEAD ban đầu `3cda8cf`; đang làm A–F theo TASK đã duyệt, không commit/push/merge.
@@ -277,3 +282,15 @@
 - **Đã thêm:** Gói `kvai/capcut/` (`spec.py`, `policy.py`, `builder.py`, `from_timeline.py`), 3 lệnh CLI (`kvai capcut`, `kvai capcut-tu-spec`, `kvai capcut-status`) và test `tests/test_capcut_export.py`.
 - **An toàn Pro-Only:** `policy.assert_pro_only` kiểm duyệt 100% JSON trước khi ghi đĩa, khóa cứng toàn bộ cờ AIGC/AI Credits/Smart Cutout/URL từ xa; cập nhật `root_meta_info.json` luôn sao lưu `.bak` và ghi nguyên tử.
 - **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` **215 passed** (gồm 4 test mới trong `tests/test_capcut_export.py`). Không thay đổi video nguồn hay dữ liệu CapCut thật trên máy; chưa commit/push.
+
+### Bàn giao — GD2-BIEN-THE-QC (15/12/2026)
+- **Đã viết:** A–F: TOML 2–5 biến thể; chốt chữ dùng chung; khớp `mo_dau`/`cat_tu` bằng `_word_times`; renderer tạo 9:16 + 4:5 từ video không phụ đề và `audio_final.wav`, dời/cắt phụ đề/nhãn/cảnh phụ, hook và CTA; CSV BOM + phiếu kiểm + cache + cô lập lỗi; CLI, Dashboard API/thẻ, skill Luồng 5 và tài liệu.
+- **Tệp:** `kvai/bien_the.py`, `kvai/render/bien_the.py`, `kvai/chu_dang.py`, `kvai/cli.py`, `kvai/config.py`, `kvai.toml`, `kvai/render/ass.py`, `tests/test_bien_the.py`, `scripts/dashboard-server.mjs`, `dashboard/app.js`, `tests/e2e/luong-chinh.spec.ts`, skill `auto-style-video-editor`, `docs/HIEN_TRANG.md`, `docs/NHAT_KY.md`, hai HANDOVER.
+- **Kiểm tra:** pytest not-slow 276 passed; test dựng FFmpeg slow 1 passed; Node 207/207; Playwright e2e tự động 1/1. Validator/smoke-test/diff-check sẽ được ghi sau lượt cuối.
+- **Đầu ra thật:** Chưa tạo trên video thật; chỉ fixture nhỏ cho test dựng. Không gọi mạng/API, không phát sinh chi phí, không đăng quảng cáo.
+- **Rủi ro:** Chờ chủ dự án xem/nghe 3 giây đầu và thẻ CTA ở hai tỉ lệ, kiểm chỗ nối tiếng trên bản dựng được phép. Không commit/push/merge.
+
+### GD2 — Vòng sửa 1 (15/12/2026)
+- Đã sửa phụ đề/cắt chữ, co lặng WAV, đếm CSV chuẩn, cảnh báo theo biến thể, vị trí hook 4:5 và cỡ CTA.
+- Kiểm tra: pytest mục tiêu 73 passed; Node 208/208; e2e 1/1; diff-check sạch (cảnh báo Git LF→CRLF).
+- Rủi ro: chưa xem/nghe fixture quảng cáo thật; không chạy full pytest.
