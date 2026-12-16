@@ -1,4 +1,6 @@
 import inspect
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -35,6 +37,16 @@ def test_is_hdr():
 def test_iter_frames_is_generator(make_video):
     it = media.iter_frames(make_video(seconds=2.0), fps=5, max_side=320)
     assert inspect.isgenerator(it) and next(it)[1].shape[0] == 320
+
+
+def test_iter_frames_does_not_deadlock_when_real_child_fills_stderr(monkeypatch, tmp_path):
+    monkeypatch.setattr(media.ffmpeg, "probe", lambda *_: {"streams": [{"codec_type": "video", "width": 2, "height": 2}]})
+    script = tmp_path / "flood_stderr.py"
+    script.write_text("import sys; sys.stderr.write('x' * 300000); sys.stderr.flush(); raise SystemExit(7)", encoding="utf-8")
+    real_popen = subprocess.Popen
+    monkeypatch.setattr(media.subprocess, "Popen", lambda _args, **kwargs: real_popen([sys.executable, str(script)], **kwargs))
+    with pytest.raises(ffmpeg.FfmpegError):
+        list(media.iter_frames(tmp_path / "unused.mp4", fps=1, max_side=2))
 
 
 def test_frames_at(make_video):

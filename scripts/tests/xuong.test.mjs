@@ -6,6 +6,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { spawn } from 'node:child_process';
 import { createXuongService, handleXuongRequest, slugXuong } from '../lib/xuong.mjs';
 
 async function fixture(t, options = {}) {
@@ -175,6 +176,45 @@ test('runner filters secret-looking environment variables and stops after three 
   assert.match((await service.getJobs()).loi, /đã dừng nhiều lần/);
 });
 
+test('runner uses one real child for close starts, writes its code to log and resumes queued work on exit', async (t) => {
+  const prev = process.env.DASHBOARD_KHONG_CHAY_KVAI; delete process.env.DASHBOARD_KHONG_CHAY_KVAI;
+  t.after(() => { if (prev === undefined) delete process.env.DASHBOARD_KHONG_CHAY_KVAI; else process.env.DASHBOARD_KHONG_CHAY_KVAI = prev; });
+  const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'gd5-real-runner-'));
+  t.after(() => fs.promises.rm(root, { recursive: true, force: true }));
+  const kvaiRoot = path.join(root, 'dung-video');
+  const fakePython = path.join(kvaiRoot, '.venv', 'Scripts', 'python.exe');
+  await fs.promises.mkdir(path.dirname(fakePython), { recursive: true }); await fs.promises.writeFile(fakePython, 'fake runner marker');
+  let spawns = 0; const children = [];
+  const childScript = "process.stdout.write('runner ' + process.env.KVAI_XUONG + '\\n'); setTimeout(() => process.exit(0), 700)";
+  const service = createXuongService({ root, kvaiRoot, spawnProcess: (_file, args, options) => { spawns++; const child = spawn(process.execPath, ['-e', childScript], options); children.push(child); return child; } });
+  const first = await service.start(); const second = await service.start();
+  assert.equal(first.pid, second.pid); assert.equal(spawns, 1);
+  const owner = JSON.parse(await fs.promises.readFile(path.join(service.storeDir, 'xuong-chay.json'), 'utf8'));
+  assert.match(owner.ma, /^[a-f0-9]{32}$/);
+  const logPath = path.join(service.storeDir, 'xuong.log');
+  const deadline = Date.now() + 4000;
+  while (Date.now() < deadline && !(await fs.promises.readFile(logPath, 'utf8').catch(() => '')).includes(owner.ma)) await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.match(await fs.promises.readFile(logPath, 'utf8'), new RegExp(owner.ma));
+  await fs.promises.mkdir(service.inbox, { recursive: true }); await fs.promises.writeFile(path.join(service.inbox, 'queued.mp4'), 'queued');
+  while (Date.now() < deadline && spawns < 2) await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(spawns, 2, 'tiến trình mới tiếp tục hàng chờ sau khi tiến trình trước thoát');
+  await fs.promises.rm(path.join(service.inbox, 'queued.mp4'), { force: true });
+  await Promise.all(children.map((child) => child.exitCode === null ? new Promise((resolve) => child.once('exit', resolve)) : Promise.resolve()));
+  const lines = (await fs.promises.readFile(logPath, 'utf8')).trim().split(/\r?\n/);
+  assert.equal(lines.filter((line) => line === `runner ${owner.ma}`).length, 2, 'mã chủ được giữ nguyên qua lượt khởi động lại');
+});
+
+test('job book survives concurrent real Python atomic writes and Node reads', async (t) => {
+  const { service } = await fixture(t);
+  await fs.promises.mkdir(service.storeDir, { recursive: true });
+  const python = path.resolve('dung-video/.venv/Scripts/python.exe');
+  const writer = spawn(python, ['-c', "import sys,time; from pathlib import Path; from kvai.tu_dong import _atomic; p=Path(sys.argv[1]); [_atomic(p, {'version':1,'viec':[{'id':str(i)}]}) for i in range(500)]", path.join(service.storeDir, 'so-viec.json')], { cwd: path.resolve('dung-video'), windowsHide: true, stdio: 'ignore' });
+  let readErrors = 0;
+  while (writer.exitCode === null) { const state = await service.getJobs(); if (state.loi) readErrors++; }
+  assert.equal(writer.exitCode, 0);
+  assert.equal(readErrors, 0);
+});
+
 test('GET choices reads approved styles, sample availability and product scenes', async (t) => {
   const { kvaiRoot, service } = await fixture(t);
   await fs.promises.mkdir(path.join(kvaiRoot, 'dna', 'dien-anh'), { recursive: true });
@@ -218,6 +258,91 @@ test('upload sanitizes traversal and reserved Windows filename before saving', a
   assert.equal(await fs.promises.readFile(path.join(kvaiRoot, 'dau-vao', 'tu-dong', 'video-con.mp4'), 'utf8'), 'fixture');
 });
 
+test('external KVAI installation keeps all working data under project dung-video', async (t) => {
+  const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'gd5-external-kvai-'));
+  t.after(() => fs.promises.rm(root, { recursive: true, force: true }));
+  const kvaiRoot = path.join(root, 'python-install');
+  await fs.promises.mkdir(path.join(kvaiRoot, 'dna', 'thuong-mai'), { recursive: true });
+  await fs.promises.writeFile(path.join(kvaiRoot, 'dna', 'thuong-mai', 'current.txt'), 'v1');
+  const service = createXuongService({ root, kvaiRoot, freeBytes: async () => 100_000_000_000, probeVideo: async () => ({ video: true, audio: true, duration: 1 }), startRunner: async () => ({ chay: 'bat' }) });
+  const server = http.createServer((req, res) => void handleXuongRequest(req, res, { service }));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve)); t.after(() => new Promise((resolve) => server.close(resolve)));
+  const result = await postUpload(server.address().port, 'data.mp4');
+  assert.equal(result.status, 200);
+  assert.equal(service.inbox, path.join(root, 'dung-video', 'dau-vao', 'tu-dong'));
+  assert.ok(fs.existsSync(path.join(service.inbox, 'data.mp4')));
+});
+
+test('slug conflicts compare normalized names and runner failure keeps accepted upload', async (t) => {
+  const failure = await fixture(t, { startRunner: async () => { throw new Error('spawn ENOENT at D:\\path'); } });
+  const first = await postUpload(failure.port, 'Ví Nữ 01.mp4');
+  const second = await postUpload(failure.port, 'vi-nu-01.mp4');
+  assert.equal(first.body.slug, 'vi-nu-01'); assert.equal(second.body.slug, 'vi-nu-01-2');
+  assert.match(first.body.thong_diep, /Đã nhận video/);
+  const inbox = path.join(failure.root, 'dung-video', 'dau-vao', 'tu-dong');
+  assert.equal(await fs.promises.readFile(path.join(inbox, 'vi-nu-01.mp4'), 'utf8'), 'fixture');
+  assert.ok(await fs.promises.readFile(path.join(inbox, 'vi-nu-01.mp4.kvai.json'), 'utf8'));
+});
+
+test('job state describes active work and only completed outputs count as video or package', async (t) => {
+  const { service, root } = await fixture(t);
+  await fs.promises.mkdir(service.storeDir, { recursive: true });
+  await fs.promises.writeFile(path.join(service.storeDir, 'so-viec.json'), JSON.stringify({ version: 1, viec: [
+    { id: 'a', nguon: 'source.mp4', slug: 'source', phong_cach: 'thuong-mai', trang_thai: 'dang-chuan-bi', buoc: 'chuan-bi' },
+    { id: 'b', nguon: 'render.mp4', slug: 'render', phong_cach: 'thuong-mai', trang_thai: 'dang-dung', buoc: 'goi-dang' },
+    { id: 'c', nguon: 'done.mp4', slug: 'done', phong_cach: 'thuong-mai', trang_thai: 'xong' }
+  ] }));
+  await fs.promises.writeFile(path.join(service.storeDir, 'nhip.json'), JSON.stringify({ pid: process.pid, luc: new Date().toISOString(), ma: 'test-runner' }));
+  await fs.promises.writeFile(path.join(service.storeDir, 'xuong-chay.json'), JSON.stringify({ ma: 'test-runner' }));
+  await fs.promises.mkdir(service.inbox, { recursive: true });
+  for (const name of ['source.mp4', 'render.mp4', 'done.mp4']) await fs.promises.writeFile(path.join(service.inbox, name), 'raw');
+  const out = path.join(root, 'dung-video', 'thanh-pham');
+  await fs.promises.mkdir(path.join(out, 'done', 'goi-dang'), { recursive: true });
+  await fs.promises.writeFile(path.join(out, 'done', 'done__thuong-mai.mp4'), 'rendered');
+  await fs.promises.writeFile(path.join(out, 'done', 'goi-dang', 'video-9x16.mp4'), 'rendered');
+  const state = await service.getJobs();
+  const prep = state.viec.find((x) => x.id === 'a'); const pack = state.viec.find((x) => x.id === 'b'); const done = state.viec.find((x) => x.id === 'c');
+  assert.equal(prep.chu_tinh_trang, 'Đang nghe lời nói'); assert.equal(prep.buoc_chu, null); assert.equal(prep.co_video, false);
+  assert.equal(pack.chu_tinh_trang, 'Đang tạo gói đăng');
+  assert.equal(done.co_video, true); assert.equal(done.co_goi, false);
+  await fs.promises.writeFile(path.join(out, 'done', 'goi-dang', 'kiem-tra.md'), 'ok');
+  assert.equal((await service.getJobs()).viec.find((x) => x.id === 'c').co_goi, true);
+});
+
+test('choices shorten style notes, prettify fallback product names and rounded duration warns above 300 sec', async (t) => {
+  const env = await fixture(t, { probeVideo: async () => ({ video: true, audio: true, duration: 330 }) });
+  await fs.promises.mkdir(path.join(env.kvaiRoot, 'dna', 'thuong-mai', 'v1'), { recursive: true });
+  await fs.promises.writeFile(path.join(env.kvaiRoot, 'dna', 'thuong-mai', 'v1', 'rules.md'), `Chất: **${'phong cách rất dài, '.repeat(10)}kết thúc. tiếp theo**`);
+  await fs.promises.writeFile(path.join(env.kvaiRoot, 'dna', 'thuong-mai', 'current.txt'), 'v1');
+  await fs.promises.mkdir(path.join(env.kvaiRoot, 'kho-canh', 'vi-nu-den'), { recursive: true });
+  await fs.promises.writeFile(path.join(env.kvaiRoot, 'kho-canh', 'vi-nu-den', 'danh-muc.json'), JSON.stringify({ scenes: [{}] }));
+  const choices = await env.service.choices();
+  const desc = choices.phong_cach.find((x) => x.ma === 'thuong-mai').mo_ta;
+  assert.ok(desc.length <= 90); assert.doesNotMatch(desc, /\*\*/); assert.match(choices.san_pham[0].ten, /Vi Nu Den/);
+  const uploaded = await postUpload(env.port, 'long.mp4');
+  assert.equal(uploaded.body.canh_bao[0].startsWith('Video dài 6 phút'), true);
+});
+
+test('open selects only rendered output and stopped jobs get the specific response', async (t) => {
+  const opened = [];
+  const { port, service } = await fixture(t, { openFile: (arg) => opened.push(arg) });
+  await fs.promises.mkdir(service.inbox, { recursive: true });
+  await fs.promises.writeFile(path.join(service.inbox, 'raw.mp4'), 'raw');
+  await fs.promises.mkdir(service.storeDir, { recursive: true });
+  await fs.promises.writeFile(path.join(service.storeDir, 'so-viec.json'), JSON.stringify({ version: 1, viec: [
+    { id: 'rawid', nguon: 'raw.mp4', slug: 'raw', phong_cach: 'thuong-mai', trang_thai: 'xong' },
+    { id: 'idle', nguon: 'gone.mp4', slug: 'idle', trang_thai: 'xong' }
+  ] }));
+  const noRendered = await postJson(port, '/api/xuong/mo', { slug: 'raw' });
+  assert.equal(noRendered.status, 404); assert.deepEqual(opened, []);
+  const rendered = path.join(service.output, 'raw', 'goi-dang', 'video-9x16.mp4');
+  await fs.promises.mkdir(path.dirname(rendered), { recursive: true }); await fs.promises.writeFile(rendered, 'done');
+  const ok = await postJson(port, '/api/xuong/mo', { slug: 'raw' });
+  assert.equal(ok.status, 200); assert.equal(opened[0], `/select,"${rendered}"`);
+  const stop = await postJson(port, '/api/xuong/dung', { id: 'idle' });
+  assert.equal(stop.status, 409); assert.equal(stop.body.output, 'Việc này không còn chạy.');
+});
+
 test('stop and retry APIs only act when heartbeat ownership and job state match', async (t) => {
   const stops = [];
   const { port, service } = await fixture(t, { stopRunner: async (pid) => stops.push(pid) });
@@ -236,6 +361,9 @@ test('stop and retry APIs only act when heartbeat ownership and job state match'
   const retried = await postJson(port, '/api/xuong/lai', { id: 'bbbbbbbbbbbb' });
   assert.equal(retried.status, 200);
   assert.equal((await fs.promises.readdir(path.join(service.storeDir, 'lenh'))).length, 1);
+  const queued = await service.getJobs();
+  assert.equal(queued.cho_chay, true); assert.equal(queued.viec.find((x) => x.id === 'bbbbbbbbbbbb').tinh_trang, 'cho');
+  assert.equal(queued.viec.find((x) => x.id === 'bbbbbbbbbbbb').chay_lai_duoc, false);
   await fs.promises.writeFile(path.join(service.storeDir, 'xuong-chay.json'), JSON.stringify({ ma: 'node-owned' }));
   const stopped = await postJson(port, '/api/xuong/dung', { id: 'aaaaaaaaaaaa' });
   assert.equal(stopped.status, 200); assert.deepEqual(stops, [process.pid]);

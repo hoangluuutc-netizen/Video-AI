@@ -1,11 +1,11 @@
 # HANDOVER — Kho Video AI
 
 ## Bàn giao Codex — GD5-XUONG-DOT1, PHẦN A (16/12/2026)
-- **Trạng thái:** A1–A9 đã viết theo TASK trên `task/GD5-XUONG-DOT1`; chờ Claude nghiệm thu. Không làm phần B/đợt 2, không commit/push/merge/đổi nhánh.
-- **Đã làm:** sidecar phong cách từng video và bước/tên gốc; khôi phục việc bị ngắt, lệnh chạy lại, `--den-het`; kiểm thời điểm tạo tiến trình khóa và heartbeat; cờ cửa sổ ẩn dùng chung; module Node `scripts/lib/xuong.mjs` với upload streaming, lựa chọn, việc, preview Range, chạy/dừng/chạy lại/mở và giới hạn retry; bảo vệ octet-stream đúng endpoint; sandbox tắt tiến trình KVAI.
-- **Kiểm tra:** pytest not-slow **358 passed, 2 deselected** (test `test_tu_dong.py`: **22 passed**); npm test **248 passed**; validate-assets mã 0 với 3 cảnh báo PNG có trước; diff-check mã 0, cảnh báo chuẩn hóa LF→CRLF.
+- **Trạng thái:** PHẦN A + VÒNG SỬA 1 (15 mục) đã sửa; chờ Claude nghiệm thu. Không làm phần B/đợt 2, không commit/push/merge/đổi nhánh.
+- **Đã làm vòng sửa:** khóa byte OS `.khoa.giu` dùng chung (`msvcrt`/`flock`), retry ghi sổ, đọc Node chịu lỗi chia sẻ tạm, `start()` single-flight và tiếp tục hàng chờ, giữ upload sau lỗi khởi động, đặt mọi dữ liệu dưới `ROOT/dung-video`, mở video dựng; nhãn tiến độ, retry command, lỗi tiếng Việt + traceback, drain `stderr`, xác thực đầu ra hoàn tất, slug/duration/stability/description.
+- **Kiểm tra vòng sửa cuối:** pytest not-slow **361 passed, 2 deselected** (894.82 giây); Node **255/255 passed**; validate-assets mã 0 (3 cảnh báo PNG đã có); diff-check mã 0 (cảnh báo chuẩn hóa LF→CRLF). Khóa OS với 8 tiến trình × 10 vòng + kill tiến trình Python con thật và lấy lại đạt; sidecar bỏ chờ ổn định; `stderr` thật >200 KB không treo; runner Node thật single-flight, giữ mã nhật ký và tiếp tục hàng chờ; Node đọc khi Python ghi sổ 500 lần, 0 lỗi.
 - **Khác TASK:** Không dùng nội dung mục 8 thiết kế cũ về `--mot-lan`, `cho_sua`, các lệnh `dung-lai/chay-tiep/thu-lai`; TASK đợt 1 quy định `--den-het`, sidecar `version/phong_cach/ten_goc`, lệnh duy nhất `chay-lai`. Phần B/UI không thuộc lượt này. Không cập nhật `docs/NHAT_KY.md` do TASK giới hạn danh sách tệp được sửa.
-- **Rủi ro:** Chưa chạy e2e, chưa dùng video thật, chưa mở tiến trình dựng từ máy chủ chạy thật; các kiểm tra upload/dừng/retry dùng thư mục và tiến trình giả trong temp.
+- **Rủi ro:** Chưa chạy e2e (TASK cấm), chưa dùng video/dữ liệu thật, chưa mở máy dựng thật từ máy chủ. Fixture và tiến trình tổng hợp chỉ ở thư mục temp.
 
 ## Bàn giao Codex — GD3-CAT-VIDEO-DAI (15/12/2026)
 - **Trạng thái:** Vòng sửa 1 và vòng sửa 2 (cuối) hoàn tất trên `task/GD3-CAT-VIDEO-DAI`; giữ nhánh, không commit/push/merge, không dùng video hay mô hình thật.

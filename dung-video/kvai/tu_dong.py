@@ -6,8 +6,10 @@ import os
 import re
 import sys
 import shutil
-import threading
+import errno
 import time
+import threading
+import traceback
 from datetime import datetime
 from pathlib import Path
 
@@ -21,10 +23,7 @@ def _now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def _process_started_before_lock(process_started: float | None, lock_created: float | None) -> bool:
-    if process_started is None or lock_created is None:
-        return True
-    return process_started <= lock_created + 2
+_HELD_LOCKS: dict[str, object] = {}
 
 
 def _slug(name: str) -> str:
@@ -36,84 +35,66 @@ def _atomic(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
-
-
-def _alive(pid: int) -> bool:
-    if pid <= 0:
-        return False
-    if sys.platform == "win32":
-        import ctypes
-        from ctypes import wintypes
-
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-        kernel32.OpenProcess.restype = wintypes.HANDLE
-        kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
-        kernel32.GetExitCodeProcess.restype = wintypes.BOOL
-        class FILETIME(ctypes.Structure):
-            _fields_ = [("low", wintypes.DWORD), ("high", wintypes.DWORD)]
-        kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE, ctypes.POINTER(FILETIME), ctypes.POINTER(FILETIME), ctypes.POINTER(FILETIME), ctypes.POINTER(FILETIME)]
-        kernel32.GetProcessTimes.restype = wintypes.BOOL
-        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-        handle = kernel32.OpenProcess(0x1000, False, pid)
-        if not handle:
-            return ctypes.get_last_error() == 5
+    deadline = time.monotonic() + 5
+    delay = 0.01
+    while True:
         try:
-            code = wintypes.DWORD()
-            if not (bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259):
-                return False
-            # Windows ctime is process creation time here; a reused PID must not own an old lock.
-            try:
-                lock_created = None
-                # The lock timestamp is supplied by _acquire through this short-lived module value.
-                lock_created = _LOCK_CREATED_AT
-                if lock_created is not None:
-                    created, exited, kernel, user = FILETIME(), FILETIME(), FILETIME(), FILETIME()
-                    if kernel32.GetProcessTimes(handle, ctypes.byref(created), ctypes.byref(exited), ctypes.byref(kernel), ctypes.byref(user)):
-                        ticks = (created.high << 32) | created.low
-                        process_created = ticks / 10_000_000 - 11644473600
-                        if not _process_started_before_lock(process_created, lock_created):
-                            return False
-            except (NameError, OSError, ValueError):
-                pass
-            return True
-        finally:
-            kernel32.CloseHandle(handle)
-    try:
-        os.kill(pid, 0)
-        return True
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(min(delay, max(0, deadline - time.monotonic())))
+            delay = min(delay * 1.7, 0.2)
 
 
 def _acquire(lock: Path) -> None:
-    global _LOCK_CREATED_AT
     lock.parent.mkdir(parents=True, exist_ok=True)
-    for _ in range(2):
+    key = str(lock.resolve())
+    if key in _HELD_LOCKS:
+        raise RuntimeError("Thư mục tự động đang chạy ở tiến trình hiện tại.")
+    guard = lock.with_name(lock.name + ".giu")
+    stream = guard.open("a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            stream.seek(0)
+            if not stream.read(1):
+                stream.seek(0); stream.write(b"0"); stream.flush()
+            stream.seek(0)
+            try:
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                if exc.errno in (errno.EACCES, errno.EDEADLK, errno.EAGAIN, 13, 36):
+                    raise RuntimeError("Thư mục tự động đang chạy.") from exc
+                raise
+        else:
+            import fcntl
+            try:
+                fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise RuntimeError("Thư mục tự động đang chạy.") from exc
+        lock.write_text(str(os.getpid()), encoding="ascii")
+        _HELD_LOCKS[key] = stream
+    except BaseException:
+        stream.close()
+        raise
+
+
+def _release(lock: Path) -> None:
+    key = str(lock.resolve())
+    stream = _HELD_LOCKS.pop(key, None)
+    if stream is not None:
         try:
-            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            with os.fdopen(fd, "w", encoding="ascii") as stream:
-                stream.write(str(os.getpid()))
-            return
-        except FileExistsError:
-            try:
-                pid = int(lock.read_text(encoding="ascii").strip())
-            except (OSError, ValueError):
-                pid = -1
-            try:
-                _LOCK_CREATED_AT = lock.stat().st_ctime
-            except OSError:
-                _LOCK_CREATED_AT = None
-            if _alive(pid):
-                raise RuntimeError(f"Thư mục tự động đang chạy ở tiến trình {pid}.")
-            lock.unlink(missing_ok=True)
-    raise RuntimeError("Không lấy được khóa thư mục tự động.")
-
-
-_LOCK_CREATED_AT: float | None = None
+            if os.name == "nt":
+                import msvcrt
+                stream.seek(0); msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+        finally:
+            stream.close()
+        lock.unlink(missing_ok=True)
 
 
 class _Heartbeat:
@@ -254,7 +235,8 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
             if not old or old.get("trang_thai") == "cho":
                 candidates.append(path)
         if stable_s > 0 and candidates:
-            first = {str(p): (p.stat().st_size, p.stat().st_mtime_ns) for p in candidates}
+            first = {str(p): (p.stat().st_size, p.stat().st_mtime_ns) for p in candidates
+                     if not p.with_name(p.name + ".kvai.json").is_file()}
             stable_since = clock()
             deadline = stable_since + stable_s + interval
             unchanged = set(first)
@@ -262,7 +244,7 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
                 sleep(min(interval, max(0, deadline - clock())))
                 unchanged = {key for key in unchanged if Path(key).exists() and
                              (Path(key).stat().st_size, Path(key).stat().st_mtime_ns) == first[key]}
-            candidates = [p for p in candidates if str(p) in unchanged]
+            candidates = [p for p in candidates if p.with_name(p.name + ".kvai.json").is_file() or str(p) in unchanged]
         for raw in candidates:
             st = raw.stat()
             rel = raw.relative_to(input_dir).as_posix()
@@ -341,24 +323,29 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
                 _atomic(store, {"version": 1, "viec": records})
                 _log(log_path, f"{item_id} bắt đầu dựng và kiểm tra")
                 code = pipeline.run(raw, chosen_style, cfg, cont=True, san_pham=product, work_root=root)
-                item["trang_thai"] = {0: "xong", 3: "can-xem"}.get(code, "loi")
+                final_status = {0: "xong", 3: "can-xem"}.get(code, "loi")
                 if code == 3:
                     item["thong_diep"] = "Trượt kiểm bắt buộc — xem work/qc_report.md"
                 elif code != 0:
                     item["thong_diep"] = f"Quy trình dựng trả mã {code}."
-                if item["trang_thai"] in {"xong", "can-xem"}:
+                if final_status in {"xong", "can-xem"}:
                     try:
                         item["buoc"] = "goi-dang"
+                        item["trang_thai"] = "dang-dung"
                         _atomic(store, {"version": 1, "viec": records})
                         from kvai.goi_dang import create
-                        pack = create(slug, chosen_style, product, root, cfg, item["canh_bao"], item["trang_thai"])
+                        pack = create(slug, chosen_style, product, root, cfg, item["canh_bao"], final_status)
                         item["goi_dang"] = pack.relative_to(root).as_posix()
                         _log(log_path, f"{item_id} tạo gói đăng {item['goi_dang']}")
                     except Exception as exc:
                         item["canh_bao"].append(f"Tạo gói đăng lỗi: {str(exc).splitlines()[0][:250]}")
+                item["trang_thai"] = final_status
             except Exception as exc:
                 item["trang_thai"] = "loi"
-                item["thong_diep"] = str(exc).splitlines()[0][:300]
+                detail = str(exc).splitlines()[0][:300]
+                _log(log_path, f"{item_id} lỗi: {type(exc).__name__}: {detail}\n{traceback.format_exc()}")
+                vietnamese = bool(re.match(r"^(?:Không|Video|Tệp|Trùng|Thiếu|Lỗi|Cần|Đã|Hãy|Sổ|Quy trình|Máy)\b", detail, re.IGNORECASE))
+                item["thong_diep"] = detail if vietnamese else "Máy gặp lỗi khi dựng video này. Bấm Thử lại; nếu vẫn lỗi, nhờ Claude xem nhật ký."
             finally:
                 item["ket_thuc"] = _now()
                 item["giay"] = round(time.monotonic() - started, 3)
@@ -370,7 +357,7 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
         if beat:
             beat.__exit__()
         if not _lock_owned:
-            lock.unlink(missing_ok=True)
+            _release(lock)
 
 
 def watch(cfg: Config, once: bool = False, thu_muc: Path | None = None,
@@ -422,4 +409,4 @@ def watch(cfg: Config, once: bool = False, thu_muc: Path | None = None,
                 return 1
     finally:
         (root / "thanh-pham" / "_tu-dong" / "nhip.json").unlink(missing_ok=True)
-        lock.unlink(missing_ok=True)
+        _release(lock)

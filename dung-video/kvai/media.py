@@ -1,5 +1,6 @@
 from pathlib import Path
 import subprocess
+import threading
 from typing import Iterator
 
 import numpy as np
@@ -143,6 +144,16 @@ def iter_frames(src: Path, fps: float, max_side: int, crop: Rect | None = None) 
     proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=CREATE_NO_WINDOW)
     index = 0
     frame_bytes = width * height * 3
+    stderr_data = bytearray()
+    def drain_stderr():
+        if proc.stderr:
+            while True:
+                chunk = proc.stderr.read(65536)
+                if not chunk:
+                    break
+                stderr_data.extend(chunk)
+    stderr_thread = threading.Thread(target=drain_stderr, daemon=True)
+    stderr_thread.start()
     try:
         assert proc.stdout is not None
         while True:
@@ -151,13 +162,15 @@ def iter_frames(src: Path, fps: float, max_side: int, crop: Rect | None = None) 
                 break
             yield index / fps, np.frombuffer(data, dtype=np.uint8).reshape(height, width, 3).copy()
             index += 1
-        stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
+        stderr_thread.join()
+        stderr = bytes(stderr_data).decode("utf-8", errors="replace")
         if proc.wait() != 0:
             raise ffmpeg.FfmpegError(stderr)
     finally:
         if proc.poll() is None:
             proc.kill()
             proc.wait()
+        stderr_thread.join(timeout=1)
         if proc.stdout:
             proc.stdout.close()
         if proc.stderr:

@@ -1,6 +1,8 @@
 import hashlib
 import json
 import os
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -52,30 +54,83 @@ def test_once_processes_without_touching_source_or_overwriting_plan(tmp_path, mo
     assert raw.exists()
 
 
-def test_lock_live_pid_exits_and_stale_pid_is_replaced(tmp_path, monkeypatch):
+def test_lock_uses_operating_system_owner_not_pid_text(tmp_path):
     lock = tmp_path / "lock"; lock.write_text("123", encoding="ascii")
-    monkeypatch.setattr(tu_dong, "_alive", lambda pid: True)
-    try:
-        tu_dong._acquire(lock)
-        assert False
-    except RuntimeError as exc:
-        assert "123" in str(exc)
-    monkeypatch.setattr(tu_dong, "_alive", lambda pid: False)
     tu_dong._acquire(lock)
     assert lock.read_text(encoding="ascii") == str(os.getpid())
+    with pytest.raises(RuntimeError, match="đang chạy"):
+        tu_dong._acquire(lock)
+    tu_dong._release(lock)
 
 
-def test_reused_pid_that_started_after_lock_is_not_considered_owner():
-    assert tu_dong._process_started_before_lock(100.0, 101.0) is True
-    assert tu_dong._process_started_before_lock(104.0, 101.0) is False
-    assert tu_dong._process_started_before_lock(None, 101.0) is True
+def test_real_processes_contend_for_os_lock_and_release_after_kill(tmp_path):
+    """Exercise the lock across independent Python interpreters, not mocks."""
+    lock = tmp_path / "store" / ".khoa"
+    code = """import sys,time
+from pathlib import Path
+from kvai.tu_dong import _acquire
+p=Path(sys.argv[1]); p.parent.mkdir(parents=True,exist_ok=True); ready=p.parent / ('ready-' + sys.argv[2])
+ready.touch()
+deadline=time.monotonic()+30
+while len(list(p.parent.glob('ready-*'))) < 8 and time.monotonic() < deadline: time.sleep(.01)
+try:
+ _acquire(p); print('WIN', flush=True); time.sleep(.75)
+except RuntimeError:
+ print('BUSY', flush=True)
+"""
+    wins = 0
+    for _ in range(10):
+        for ready in lock.parent.glob("ready-*"): ready.unlink(missing_ok=True)
+        children = [subprocess.Popen([sys.executable, "-c", code, str(lock), str(i)], stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, text=True, cwd=Path(__file__).parents[1]) for i in range(8)]
+        results = []
+        for child in children:
+            try:
+                results.append(child.communicate(timeout=30)[0].strip())
+            except subprocess.TimeoutExpired:
+                child.kill(); results.append(child.communicate(timeout=3)[0].strip() + "|" + child.stderr.read())
+        wins += results.count("WIN")
+        for child in children:
+            if child.poll() is None:
+                child.kill(); child.wait(timeout=5)
+        assert results.count("WIN") == 1, results
+        lock.unlink(missing_ok=True)
+        lock.with_name(lock.name + ".giu").unlink(missing_ok=True)
+    assert wins == 10
+
+    single_code = "import os,sys,time; from pathlib import Path; from kvai.tu_dong import _acquire; _acquire(Path(sys.argv[1])); print('WIN', os.getpid(), flush=True); time.sleep(30)"
+    holder = subprocess.Popen([sys.executable, "-c", single_code, str(lock)], stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True, cwd=Path(__file__).parents[1])
+    line = holder.stdout.readline().strip()
+    assert line.startswith("WIN "), line
+    holder_pid = int(line.split()[1])
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(holder_pid), "/T", "/F"], capture_output=True, timeout=10, check=False)
+    holder.kill()
+    holder.wait(timeout=10)
+    contender = subprocess.run([sys.executable, "-c", single_code.replace("time.sleep(30)", "time.sleep(.05)"), str(lock)],
+                               capture_output=True, text=True, timeout=60, cwd=Path(__file__).parents[1])
+    assert contender.stdout.strip().startswith("WIN ")
+    lock.write_text(str(os.getpid()), encoding="ascii")
+    tu_dong._acquire(lock)  # Old PID text is informational; the OS lock decides.
+    tu_dong._release(lock)
 
 
-@pytest.mark.skipif(os.name != "nt", reason="Kiểm thử OpenProcess riêng cho Windows")
-def test_windows_alive_uses_process_query_without_sending_ctrl_c(monkeypatch):
-    monkeypatch.setattr(tu_dong.sys, "platform", "win32")
-    assert tu_dong._alive(os.getpid()) is True
-    assert tu_dong._alive(2**22 + 7) is False
+def test_atomic_retries_windows_sharing_violation(tmp_path, monkeypatch):
+    target = tmp_path / "store.json"
+    real_replace = tu_dong.os.replace
+    attempts = 0
+    def flaky(src, dst):
+        nonlocal attempts
+        attempts += 1
+        if attempts < 4:
+            raise PermissionError("file is open by reader")
+        return real_replace(src, dst)
+    monkeypatch.setattr(tu_dong.os, "replace", flaky)
+    monkeypatch.setattr(tu_dong.time, "sleep", lambda _: None)
+    tu_dong._atomic(target, {"ok": True})
+    assert json.loads(target.read_text(encoding="utf-8")) == {"ok": True}
+    assert attempts == 4
 
 
 def test_watch_holds_one_lock_for_its_lifetime(tmp_path, monkeypatch):
@@ -117,7 +172,7 @@ def test_watch_once_reports_busy_lock_and_returns_one(tmp_path, capsys):
         assert tu_dong.watch(cfg, once=True, work_root=root) == 1
         assert "đang chạy" in capsys.readouterr().out
     finally:
-        lock.unlink(missing_ok=True)
+        tu_dong._release(lock)
 
 
 def test_resolved_jobs_are_removed_before_stability_wait(tmp_path, monkeypatch):
@@ -162,10 +217,11 @@ def test_repeat_is_skipped_and_changed_input_gets_new_job(tmp_path, monkeypatch)
 def test_pipeline_exception_is_recorded_and_does_not_escape(tmp_path, monkeypatch):
     cfg = make_cfg(tmp_path / "project"); inbox = tmp_path / "inbox"; inbox.mkdir()
     (inbox / "clip.mp4").write_bytes(b"video")
-    monkeypatch.setattr(tu_dong.pipeline, "run", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("root failure\nsecond line")))
+    monkeypatch.setattr(tu_dong.pipeline, "run", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("root failure [WinError 32] D:\\AI\\tạo video AI\\clip.mp4\nsecond line")))
     rows = tu_dong.process_once(cfg, inbox, tmp_path / "work", stable_s=0)
     assert rows[0]["trang_thai"] == "loi"
-    assert rows[0]["thong_diep"] == "root failure"
+    assert rows[0]["thong_diep"].startswith("Máy gặp lỗi khi dựng video này.")
+    assert "root failure [WinError 32]" in (tmp_path / "work" / "thanh-pham" / "_tu-dong" / "nhat-ky.txt").read_text(encoding="utf-8")
 
 
 def test_same_slug_from_different_source_is_rejected(tmp_path, monkeypatch):
@@ -219,6 +275,26 @@ def test_sidecar_selects_style_per_video_and_keeps_original_name(tmp_path, monke
         ("hai.mp4", "toi-gian"), ("one.mp4", "dien-anh")]
     assert next(row for row in rows if row["nguon"] == "one.mp4")["ten_goc"] == "Tên gốc.MP4"
     assert all(row["buoc"] is None for row in rows)
+
+
+def test_uploaded_sidecar_skips_ten_second_stability_wait(tmp_path, monkeypatch):
+    cfg = make_cfg(tmp_path / "project"); inbox = tmp_path / "inbox"; inbox.mkdir()
+    raw = inbox / "upload.mp4"; raw.write_bytes(b"complete")
+    raw.with_name(raw.name + ".kvai.json").write_text(json.dumps({"version": 1, "phong_cach": "thuong-mai", "ten_goc": "Upload.mp4"}), encoding="utf-8")
+    dna = cfg.root / "dna" / "thuong-mai"; dna.mkdir(parents=True); (dna / "current.txt").write_text("v1", encoding="utf-8")
+    calls = []
+    def fake_run(_raw, _style, _cfg, cont=False, **kwargs):
+        calls.append(cont)
+        if not cont:
+            work = kwargs["work_root"] / "thanh-pham" / "upload" / "work"
+            work.mkdir(parents=True, exist_ok=True); (work / "edit_plan.draft.json").write_text("{}", encoding="utf-8")
+        return 0
+    monkeypatch.setattr(tu_dong.pipeline, "run", fake_run)
+    monkeypatch.setattr("kvai.goi_dang.create", lambda *a, **k: tmp_path / "work" / "thanh-pham" / "upload" / "goi-dang")
+    monkeypatch.setattr(tu_dong.time, "sleep", lambda *_: pytest.fail("video đã có sidecar xưởng hoàn chỉnh"))
+    rows = tu_dong.process_once(cfg, inbox, tmp_path / "work", stable_s=10)
+    assert calls == [False, True]
+    assert rows[0]["trang_thai"] == "xong"
 
 
 @pytest.mark.parametrize("sidecar", ["{", '{"version":1,"phong_cach":"khong-co"}'])
