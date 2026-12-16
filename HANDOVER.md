@@ -1,5 +1,12 @@
 # HANDOVER — Tạo video AI
 
+## GĐ 4 ĐÃ GỘP `main` (16/12/2026, chưa đẩy) — bàn duyệt và lịch đăng
+- Dashboard có thẻ **🗓️ Lịch đăng** (`dashboard/lich-dang.js`): lịch theo ngày giờ VN, phiếu duyệt có video + ô xác nhận, nút Đăng chép chữ + mở thư mục chọn sẵn tệp + mở trang chính thức. **Người dùng luôn là người bấm đăng**; máy không tự đánh dấu đã hẹn/đã đăng.
+- Lõi `scripts/lib/lich-dang.mjs`, API `/api/lich-dang*`; sổ `dung-video/thanh-pham/_lich-dang/lich.json` (+ `.bak`, không vào git). Trạng thái tính lúc đọc: video/chữ đổi sau duyệt → tự về chưa duyệt; cụm CHẶN bắt ghi giấy tờ chứng minh.
+- Kiểm: unit 234/234, e2e 27/27, smoke + validate + typecheck đạt; dùng thử 1366 px và 390 px trên bản sao. **Chưa thử với trang TikTok/Facebook thật** (cần đăng nhập) — địa chỉ ở hằng `PAGES` trong `lich-dang.mjs`.
+- TikTok không duyệt công cụ tự đăng lên tài khoản của chính mình → không làm API TikTok. Facebook tự đăng qua Graph API: để sau (TASK GD4 mục Điều tra).
+- Giới hạn: phiếu kiểm không quét lại chữ nếu sửa tay tệp caption (chỉ bắt duyệt lại).
+
 ## GĐ 3 ĐÃ GỘP `main` + ĐẨY (16/12/2026) — cắt video dài / livestream thành clip ngắn
 - `kvai cat-dai quet <video>` nghe nhanh bằng `large-v3-turbo` (~0,6 lần thời lượng, ngắt giữa chừng chạy tiếp được) → `thanh-pham/_video-dai/<slug>/ung-vien.md`; viết `clip.toml` (skill Luồng 6) → `cat-dai dung <slug>` cắt rồi đưa qua `tu_dong.process_once` (có gói đăng, hiện trên Dashboard). Làm trọn một lệnh: `cat-dai tu-dong` hoặc kéo thả vào `dung-video/cat-video-dai.bat`.
 - Chọn đoạn 20–75 s theo chỗ ngừng thật + từ khóa (`mau-dang/cat-dai.toml`); loại đoạn có số điện thoại, bỏ đoạn nói lặp; cảnh báo giá theo thời điểm, cụm CHẶN, tên khách, dài hơn 60 s.
@@ -15,11 +22,9 @@
 - `kvai goi-dang` (và thư mục tự động) xuất thêm `video-4x5.mp4` (bảng tin/quảng cáo FB), `video-1x1.mp4`, `video-web.mp4` 720×900 + `poster-web.jpg` (landing page), `anh-bia-4x5.png`; chọn bằng `--ti-le 4x5,1x1,web` / `khong`, mặc định trong `kvai.toml [goi_dang]`. Dùng lại đoạn hình đã dựng (`work/segments`), cắt dọc cố định theo mặt (`kvai/render/ti_le.py`), phụ đề đặt lại theo vùng an toàn; có bộ nhớ đệm.
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.
 
-- **Ngày:** 2026-12-01
+- **Ngày:** 2026-12-16
 - **Agent:** Claude (không có thợ đang ghi)
-- **Mã task:** — (chu trình tối ưu 5 vòng đã đóng)
 - **Nhánh:** `main`
-- **Trạng thái:** Vòng 1–5 đã gộp + đẩy (mới nhất P10 footage quay thật rõ nét). Chu trình tối ưu đóng.
 
 ## Mô-đun `dung-video/` (gộp 09/12/2026)
 

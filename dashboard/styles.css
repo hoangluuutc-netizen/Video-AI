@@ -65,6 +65,7 @@ body {
     "brand status stats actions"
     "nav nav nav nav"
     "tu-dong tu-dong tu-dong tu-dong"
+    "lich-dang lich-dang lich-dang lich-dang"
     "progress progress progress progress";
   align-items: center;
   gap: 8px 14px;
@@ -77,6 +78,7 @@ body {
 .command-bar .nav-actions { grid-area: actions; }
 .command-bar .nav-tabs { grid-area: nav; }
 .command-bar .tu-dong-panel { grid-area: tu-dong; min-width: 0; width: 100%; }
+.command-bar .lich-dang-panel { grid-area: lich-dang; min-width: 0; width: 100%; }
 .command-bar .progress-track { grid-area: progress; }
 
 .brand-pill {
@@ -212,6 +214,7 @@ body {
       "brand actions"
       "nav nav"
       "tu-dong tu-dong"
+      "lich-dang lich-dang"
       "status stats"
       "progress progress";
     gap: 6px 10px;
@@ -1804,4 +1807,845 @@ table.clean-table th {
 .qa-item.is-fail {
   border-color: #FCA5A5;
   background: #FEF2F2;
+}
+
+/* =========================================================
+   BÀN DUYỆT VÀ LỊCH ĐĂNG (TikTok + Facebook)
+========================================================= */
+.lich-dang-panel {
+  margin: 4px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-dark);
+  min-width: 0;
+}
+
+.lich-dang-panel > summary {
+  cursor: pointer;
+  font-weight: 700;
+  line-height: 1.4;
+  list-style-position: outside;
+}
+
+.lich-dang-panel :focus-visible,
+.lich-dang-phieu :focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.lich-dang-body {
+  margin-top: 12px;
+  display: grid;
+  gap: 14px;
+  max-height: 70vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+  min-width: 0;
+}
+
+#lich-dang-panel [hidden], .lich-dang-phieu [hidden] { display: none !important; }
+.lich-dang-banner {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-white);
+  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lich-dang-banner--loi {
+  border-color: #FCA5A5;
+  background: #FEF2F2;
+  color: var(--red);
+  font-weight: 600;
+}
+
+.lich-dang-banner--canh-bao {
+  border-color: #FCD34D;
+  background: #FFFBEB;
+  color: #92400E;
+  font-weight: 600;
+}
+
+.lich-dang-empty {
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-white);
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+
+/* Lịch đăng gom nhóm theo ngày giờ VN */
+.lich-dang-lich {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lich-dang-muc-tieu-de {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-dark);
+  margin: 0;
+}
+
+.lich-dang-nhom {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-white);
+  min-width: 0;
+}
+
+.lich-dang-nhom--qua-gio {
+  border-color: #FCA5A5;
+  border-left: 4px solid var(--red);
+  background: #FEF2F2;
+}
+
+.lich-dang-nhom-tieu-de {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-dark);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lich-dang-nhom--qua-gio .lich-dang-nhom-tieu-de {
+  color: var(--red);
+}
+
+.lich-dang-lich-dong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  font-size: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lich-dang-lich-dong--chon {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.lich-dang-lich-dong--chon:hover {
+  border-color: var(--orange);
+  background: var(--orange-soft);
+}
+
+.lich-dang-lich-thong-tin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.lich-dang-gio-nhan {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.lich-dang-kenh-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: var(--bg-white);
+  color: var(--text-dark);
+}
+
+.lich-dang-kenh-pill--tiktok {
+  border-color: #141414;
+  background: #141414;
+  color: #FFFFFF;
+}
+
+.lich-dang-kenh-pill--facebook {
+  border-color: #1D4ED8;
+  background: #EFF6FF;
+  color: #1E40AF;
+}
+
+.lich-dang-canh-bao-nho {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #FFFBEB;
+  border: 1px solid #FCD34D;
+  color: #92400E;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.lich-dang-canh-bao-do {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #FEF2F2;
+  border: 1px solid #FCA5A5;
+  color: var(--red);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* Bộ lọc */
+.lich-dang-bo-loc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.lich-dang-loc-btn {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: var(--bg-white);
+  color: var(--text-dark);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lich-dang-loc-btn[aria-pressed="true"] {
+  background: var(--text-dark);
+  color: #FFFFFF;
+  border-color: var(--text-dark);
+}
+
+/* Danh sách clip */
+.lich-dang-ds {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lich-dang-clip {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-white);
+  min-width: 0;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.lich-dang-clip--highlight {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px var(--orange-soft);
+}
+
+.lich-dang-bia {
+  width: 68px;
+  flex-shrink: 0;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.lich-dang-bia--trong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 4px;
+}
+
+.lich-dang-clip-noi-dung {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.lich-dang-clip-dau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.lich-dang-clip-ten {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-dark);
+}
+
+.lich-dang-clip-phu {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.lich-dang-kenh-dong {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lich-dang-kenh-hang {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.lich-dang-kenh-trai {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.lich-dang-trang-thai {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-dark);
+}
+
+.lich-dang-trang-thai--chua-duyet {
+  border-color: #CBD5E1;
+  background: #F8FAFC;
+  color: #334155;
+}
+
+.lich-dang-trang-thai--da-duyet {
+  border-color: var(--orange-border);
+  background: var(--orange-soft);
+  color: #9A3412;
+}
+
+.lich-dang-trang-thai--da-hen {
+  border-color: #93C5FD;
+  background: #EFF6FF;
+  color: #1E40AF;
+}
+
+.lich-dang-trang-thai--da-hen-cu {
+  border-color: #FCA5A5;
+  background: #FEF2F2;
+  color: var(--red);
+}
+
+.lich-dang-trang-thai--da-dang {
+  border-color: #86EFAC;
+  background: #F0FDF4;
+  color: var(--green);
+}
+
+.lich-dang-trang-thai--bo-qua {
+  border-color: var(--border);
+  background: var(--bg-card);
+  color: var(--text-muted);
+}
+
+.lich-dang-ghi-chu {
+  font-size: 12.5px;
+  color: var(--text-dark);
+}
+
+.lich-dang-ghi-chu--loi {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.lich-dang-ghi-chu--nhac {
+  color: #92400E;
+  font-weight: 600;
+}
+
+.lich-dang-hanh-dong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Nút bấm dùng chung cho lịch đăng */
+.lich-dang-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 11px;
+  background: var(--bg-card);
+  color: var(--text-dark);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  line-height: 1.25;
+}
+
+.lich-dang-btn:hover:not(:disabled) {
+  border-color: var(--orange);
+}
+
+.lich-dang-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.lich-dang-btn--primary {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #FFFFFF;
+}
+
+.lich-dang-btn--primary:hover:not(:disabled) {
+  background: #D94D1A;
+  border-color: #D94D1A;
+}
+
+.lich-dang-btn--xanh {
+  background: var(--green);
+  border-color: var(--green);
+  color: #FFFFFF;
+}
+
+.lich-dang-btn--xanh:hover:not(:disabled) {
+  background: #166534;
+  border-color: #166534;
+}
+
+.lich-dang-btn--phu {
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-white);
+  color: var(--text-muted);
+}
+
+.lich-dang-btn--phu:hover:not(:disabled) {
+  color: var(--text-dark);
+}
+
+/* Hộp nhập nhanh trong dòng kênh (đặt giờ / chọn tỉ lệ FB) */
+.lich-dang-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+
+.lich-dang-truong {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dark);
+  min-width: 0;
+}
+
+.lich-dang-truong input[type="date"],
+.lich-dang-truong input[type="time"],
+.lich-dang-truong input[type="url"],
+.lich-dang-truong input[type="text"],
+.lich-dang-truong textarea {
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-dark);
+  background: var(--bg-white);
+  max-width: 100%;
+}
+
+.lich-dang-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.lich-dang-radio-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+/* Khung 3 bước sau khi bấm Đăng */
+.lich-dang-buoc {
+  padding: 14px;
+  border: 2px solid var(--orange-border);
+  border-radius: var(--radius-md);
+  background: var(--orange-soft);
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lich-dang-buoc-dau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lich-dang-buoc-tieu-de {
+  font-size: 14px;
+  font-weight: 800;
+  color: #9A3412;
+}
+
+.lich-dang-buoc-list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.lich-dang-buoc-list li {
+  line-height: 1.5;
+}
+
+.lich-dang-buoc-chep {
+  margin-top: 6px;
+  display: grid;
+  gap: 6px;
+}
+
+.lich-dang-caption-fallback {
+  width: 100%;
+  min-height: 96px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-white);
+  color: var(--text-dark);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  resize: vertical;
+}
+
+.lich-dang-buoc-cuoi {
+  border-top: 1px solid var(--orange-border);
+  padding-top: 10px;
+  display: grid;
+  gap: 10px;
+}
+
+.lich-dang-buoc-nhom-lenh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.lich-dang-buoc-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.lich-dang-buoc-links a {
+  color: #9A3412;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* Phiếu duyệt (<dialog>) */
+.lich-dang-phieu {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  color: var(--text-dark);
+  width: min(1040px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.lich-dang-phieu[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.lich-dang-phieu::backdrop {
+  background: rgba(20, 20, 20, 0.65);
+}
+
+.lich-dang-phieu-dau {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-white);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.lich-dang-phieu-tieu-de {
+  font-size: 15px;
+  font-weight: 800;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lich-dang-phieu-than {
+  padding: 16px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.lich-dang-phieu-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.lich-dang-phieu-cot-video {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lich-dang-video {
+  width: 100%;
+  max-height: 62vh;
+  border-radius: var(--radius-md);
+  background: #141414;
+  display: block;
+}
+
+.lich-dang-ti-le-nut {
+  display: flex;
+  gap: 6px;
+}
+
+.lich-dang-phieu-cot-chu {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lich-dang-caption-hop {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-white);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.5;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  font-family: inherit;
+}
+
+.lich-dang-chan-box {
+  padding: 12px;
+  border: 1.5px solid #FCA5A5;
+  border-radius: var(--radius-md);
+  background: #FEF2F2;
+  color: var(--red);
+  display: grid;
+  gap: 8px;
+}
+
+.lich-dang-chan-box textarea {
+  width: 100%;
+  min-height: 70px;
+  border: 1px solid #FCA5A5;
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-dark);
+  background: var(--bg-white);
+}
+
+.lich-dang-dem-ky-tu {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.lich-dang-xac-nhan {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-white);
+}
+
+.lich-dang-xac-nhan-dong {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  line-height: 1.45;
+}
+
+.lich-dang-xac-nhan-dong input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--orange);
+}
+
+.lich-dang-gio-du-kien {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-white);
+  display: grid;
+  gap: 8px;
+}
+
+.lich-dang-gio-hang {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lich-dang-phieu-chan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  background: var(--bg-white);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.lich-dang-con-thieu {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.lich-dang-xem-them-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+@media (max-width: 899px) {
+  .lich-dang-phieu-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .lich-dang-panel {
+    padding: 9px;
+  }
+
+  .lich-dang-clip {
+    flex-direction: column;
+  }
+
+  .lich-dang-bia {
+    width: 88px;
+  }
+
+  .lich-dang-panel button,
+  .lich-dang-panel a.lich-dang-btn,
+  .lich-dang-phieu button {
+    min-height: 44px;
+  }
+
+  .lich-dang-hanh-dong {
+    width: 100%;
+  }
+
+  .lich-dang-hanh-dong > .lich-dang-btn--primary {
+    flex: 1 1 100%;
+  }
+
+  .lich-dang-phieu {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+    border: 0;
+  }
+
+  .lich-dang-video {
+    max-height: 45vh;
+  }
+
+  .lich-dang-phieu-chan {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lich-dang-phieu-chan .lich-dang-btn--primary {
+    width: 100%;
+  }
 }
