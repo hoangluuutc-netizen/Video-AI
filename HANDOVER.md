@@ -23,8 +23,8 @@
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.
 
 - **Ngày:** 2026-12-16
-- **Agent:** Claude (không có thợ đang ghi)
-- **Nhánh:** `main`
+- **Agent:** Codex đang làm GĐ 5 đợt 1, phần A (lõi + API Xưởng quay thật) — `GD5-XUONG-DOT1`
+- **Nhánh:** `task/GD5-XUONG-DOT1`
 
 ## Mô-đun `dung-video/` (gộp 09/12/2026)
 
