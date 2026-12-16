@@ -13,7 +13,7 @@ export function isLoopbackHost(hostHeader, port) {
 }
 
 // Kiểm mọi request tới /api/*. allowAnyHost chỉ bật khi người dùng tự mở Dashboard cho mạng LAN (DASHBOARD_HOST).
-export function checkApiRequest({ method = 'GET', headers = {}, port, allowAnyHost = false }) {
+export function checkApiRequest({ method = 'GET', headers = {}, port, allowAnyHost = false, requestPath = '' }) {
   const host = String(headers.host || '').trim().toLowerCase();
   if (!allowAnyHost && !isLoopbackHost(host, port)) {
     return { ok: false, status: 403, reason: `Từ chối: Host "${host || '(trống)'}" không phải localhost (chống DNS rebinding).` };
@@ -31,6 +31,7 @@ export function checkApiRequest({ method = 'GET', headers = {}, port, allowAnyHo
   }
   if (m !== 'GET' && m !== 'HEAD') {
     const ct = String(headers['content-type'] || '').toLowerCase();
+    if (requestPath === '/api/xuong/tai-len' && ct === 'application/octet-stream') return { ok: true };
     if (!ct.startsWith('application/json')) {
       return { ok: false, status: 415, reason: 'API chỉ nhận Content-Type: application/json.' };
     }

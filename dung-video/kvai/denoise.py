@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 
 from kvai import ffmpeg
+from kvai.ffmpeg import CREATE_NO_WINDOW
 from kvai.config import Config
 
 log = logging.getLogger("kvai")
@@ -21,7 +22,7 @@ def denoise(wav_in: Path, wav_out: Path, cfg: Config) -> Path:
         with tempfile.TemporaryDirectory(prefix="kvai-denoise-", dir=wav_out.parent) as temp_dir:
             out_dir = Path(temp_dir)
             try:
-                result = subprocess.run([str(exe), "-D", "-a", str(cfg.denoise.get("atten_lim_db", 40)), "-o", str(out_dir), str(wav_in)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+                result = subprocess.run([str(exe), "-D", "-a", str(cfg.denoise.get("atten_lim_db", 40)), "-o", str(out_dir), str(wav_in)], capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=CREATE_NO_WINDOW)
                 generated = out_dir / wav_in.name
                 if result.returncode == 0 and generated.is_file() and generated.stat().st_size:
                     generated.replace(wav_out)

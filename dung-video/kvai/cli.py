@@ -202,6 +202,7 @@ def build_parser() -> argparse.ArgumentParser:
     golden_check_parser.add_argument("--style", required=True, help="Tên phong cách DNA")
     auto_parser = commands.add_parser("tu-dong", help="Theo dõi thư mục đầu vào và dựng video tự động")
     auto_parser.add_argument("--mot-lan", action="store_true", help="Quét và xử lý một lượt rồi thoát")
+    auto_parser.add_argument("--den-het", action="store_true", help="Giữ khóa, xử lý tới khi hàng chờ trống rồi thoát")
     auto_parser.add_argument("--thu-muc", type=Path, help="Thư mục đầu vào")
     auto_parser.add_argument("--work-root", type=Path, help="Gốc đầu ra biệt lập")
     auto_parser.add_argument("--style", help="Phong cách DNA")
@@ -303,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         return 5
     if args.command == "tu-dong":
         from kvai.tu_dong import watch
-        return watch(load_config(), args.mot_lan, args.thu_muc, args.work_root, args.style)
+        return watch(load_config(), args.mot_lan, args.thu_muc, args.work_root, args.style, args.den_het)
     if args.command == "cat-dai":
         from kvai.cat_dai import dung as cat_dung
         from kvai.cat_dai import quet as cat_quet

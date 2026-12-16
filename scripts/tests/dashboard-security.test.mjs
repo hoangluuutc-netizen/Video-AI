@@ -39,6 +39,15 @@ test('checkApiRequest: POST phải là application/json (chặn form/text-plain 
   assert.equal(checkApiRequest({ method: 'POST', headers: H('localhost:4173'), port: 4173 }).status, 415);
 });
 
+test('checkApiRequest: octet-stream chỉ mở cho đúng API nhận video', () => {
+  const upload = checkApiRequest({ method: 'POST', requestPath: '/api/xuong/tai-len', headers: H('localhost:4173', { 'content-type': 'application/octet-stream' }), port: 4173 });
+  assert.deepEqual(upload, { ok: true });
+  const wrongPath = checkApiRequest({ method: 'POST', requestPath: '/api/save-sheet', headers: H('localhost:4173', { 'content-type': 'application/octet-stream' }), port: 4173 });
+  assert.equal(wrongPath.status, 415);
+  const wrongType = checkApiRequest({ method: 'POST', requestPath: '/api/xuong/tai-len', headers: H('localhost:4173', { 'content-type': 'text/plain' }), port: 4173 });
+  assert.equal(wrongType.status, 415);
+});
+
 test('checkApiRequest: chặn Origin khác dashboard, nhận Origin của chính dashboard', () => {
   const evil = checkApiRequest({
     method: 'POST',

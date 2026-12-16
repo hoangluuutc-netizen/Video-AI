@@ -8,6 +8,8 @@ import unicodedata
 import tomllib
 from pathlib import Path
 
+from kvai.ffmpeg import CREATE_NO_WINDOW
+
 
 def _plain(value: str) -> str:
     return re.sub(r"\{\\[^}]*\}", "", re.sub(r"<[^>]+>", "", value or "")).strip()
@@ -668,8 +670,8 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
     fonts = cfg.root / "assets" / "fonts" if cfg is not None else Path(__file__).resolve().parent.parent / "assets" / "fonts"
     plain_filter = _cover_filter(timeline, segment_index, local_time, work)
     cover_filter = f"{plain_filter},{_cover_text_filter(ass, fonts)}"
-    subprocess.run(["ffmpeg", "-y", "-ss", str(source_seek), "-i", str(source_frame), "-frames:v", "1", "-vf", cover_filter, str(out / "anh-bia.png")], check=True, capture_output=True)
-    subprocess.run(["ffmpeg", "-y", "-ss", str(source_seek), "-i", str(source_frame), "-frames:v", "1", "-vf", plain_filter, str(out / "anh-bia-tron.png")], check=True, capture_output=True)
+    subprocess.run(["ffmpeg", "-y", "-ss", str(source_seek), "-i", str(source_frame), "-frames:v", "1", "-vf", cover_filter, str(out / "anh-bia.png")], check=True, capture_output=True, creationflags=CREATE_NO_WINDOW)
+    subprocess.run(["ffmpeg", "-y", "-ss", str(source_seek), "-i", str(source_frame), "-frames:v", "1", "-vf", plain_filter, str(out / "anh-bia-tron.png")], check=True, capture_output=True, creationflags=CREATE_NO_WINDOW)
     ratio_report = None
     if ti_le:
         from kvai.models import Timeline
@@ -690,7 +692,7 @@ def create(slug: str, style: str, san_pham: str | None = None, work_root: Path |
             try:
                 subprocess.run(["ffmpeg", "-y", "-i", str(out / "anh-bia-4x5.png"), "-vf",
                                 "scale=720:900:flags=lanczos", "-q:v", "3", str(out / "poster-web.jpg")],
-                               check=True, capture_output=True)
+                                check=True, capture_output=True, creationflags=CREATE_NO_WINDOW)
             except Exception as exc:
                 ratio_report.append(f"- LỖI: Poster web lỗi: {str(exc).splitlines()[0][:250]}.")
         for line in ratio_report:

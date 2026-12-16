@@ -5,6 +5,7 @@ from typing import Iterator
 import numpy as np
 
 from kvai import ffmpeg
+from kvai.ffmpeg import CREATE_NO_WINDOW
 from kvai.models import Rect
 
 
@@ -139,7 +140,7 @@ def iter_frames(src: Path, fps: float, max_side: int, crop: Rect | None = None) 
     filters = ([f"crop={crop.w}:{crop.h}:{crop.x}:{crop.y}"] if crop else []) + [f"fps={fps}", f"scale={width}:{height}"]
     args = ["ffmpeg", "-v", "error", "-i", str(src), "-vf", ",".join(filters),
             "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
-    proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=CREATE_NO_WINDOW)
     index = 0
     frame_bytes = width * height * 3
     try:
@@ -175,7 +176,7 @@ def frames_at(src: Path, times: list[float], max_side: int, crop: Rect | None = 
         filters = ([f"crop={crop.w}:{crop.h}:{crop.x}:{crop.y}"] if crop else []) + [f"scale={width}:{height}"]
         args = ["ffmpeg", "-v", "error", "-ss", str(max(0, t)), "-i", str(src), "-frames:v", "1",
                 "-vf", ",".join(filters), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
-        run = subprocess.run(args, capture_output=True)
+        run = subprocess.run(args, capture_output=True, creationflags=CREATE_NO_WINDOW)
         if run.returncode:
             raise ffmpeg.FfmpegError(run.stderr.decode("utf-8", errors="replace"))
         if len(run.stdout) != width * height * 3:

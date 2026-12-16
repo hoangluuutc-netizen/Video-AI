@@ -1,5 +1,13 @@
 # HANDOVER — Tạo video AI
 
+## GĐ 5 — Xưởng quay thật, đợt 1 / PHẦN A Codex (16/12/2026)
+- **Trạng thái:** Đã viết phần A; chờ Claude nghiệm thu. Chỉ sửa lõi Python, lõi/API Node và test theo TASK; không làm UI phần B, không commit/push/merge/đổi nhánh.
+- **Đã làm:** Phong cách riêng theo `<video>.kvai.json`, lưu `ten_goc`/`buoc`; khôi phục việc bị ngắt và lệnh chạy lại; `tu-dong --den-het`; khóa chống PID tái sử dụng, nhịp `{pid,luc,ma}`; ẩn cửa sổ con FFmpeg trên Windows. Thêm API nhận luồng video, ghi `.xuong-part` và tệp kèm trước video, kiểm loại/tiếng/chỗ trống/trùng tên, chạy nền có nhật ký/giới hạn khởi động lại; API lựa chọn, việc, Range video/mẫu, ảnh, chạy/dừng/chạy lại/mở; khóa `application/octet-stream` đúng tuyến tải lên.
+- **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` — **358 passed, 2 deselected**; test Python mục tiêu — **22 passed**; `npm.cmd test` — **248 passed**; `node scripts/validate-assets.mjs` — mã 0, 3 cảnh báo PNG tách nền đã có; `git diff --check` — mã 0 (cảnh báo LF→CRLF). Fixture FFmpeg tổng hợp chỉ tạo trong thư mục tạm.
+- **Khác TASK/thiết kế:** Mục 8 của thiết kế cũ mô tả `--mot-lan`, trường `cho_sua` và nhiều lệnh dừng/tiếp tục; TASK GD5-XUONG-DOT1 A1–A8 được ưu tiên: dùng `--den-het`, sidecar `version/phong_cach/ten_goc`, lệnh `chay-lai`; theo TASK, không làm API sửa chữ/đợt 2. Không sửa `dashboard/` dù phần 4 thiết kế có trang mới. Không cập nhật `docs/NHAT_KY.md`: danh sách tệp được phép sửa trong TASK chỉ gồm hai `HANDOVER.md` cho phần ghi nhận.
+- **Rủi ro/tiếp nhận:** Chưa chạy e2e (TASK cấm), chưa chạy trên video/dữ liệu thật, chưa bật tiến trình dựng nền trong máy chủ thật. Phần B chưa có giao diện; cần Claude nghiệm thu API rồi mới giao Antigravity.
+- **API cho phần B:** `POST /api/xuong/tai-len?ten=...&phong_cach=...&san_pham=...` (octet-stream) → `{"ok":true,"id":"a1b2c3d4e5f6","slug":"dam-nu","ten":"Đầm nữ.MP4","canh_bao":[]}`; `GET /api/xuong/viec` → `{"may_dang_chay":false,"do_xuong_chay":false,"cho_chay":false,"loi":null,"viec":[]}`; `GET /api/xuong/lua-chon` → `{"phong_cach":[{"ma":"thuong-mai","ten":"Thương mại","mo_ta":"Cảm giác gần gũi, hữu ích, thuyết phục mua.","mac_dinh":true,"co_mau":false}],"san_pham":[],"ghi_chu_san_pham":"Dùng cho chữ đăng bài. Máy chưa tự chèn cảnh sản phẩm khi dựng tự động."}`. Thao tác JSON: `POST /api/xuong/chay {}`; `/lai {"id":"a1b2c3d4e5f6"}`; `/dung {"id":"a1b2c3d4e5f6"}`; `/mo {"slug":"dam-nu"}`. Xem: `GET /api/xuong/video?slug=dam-nu` (Range), `/mau?phong_cach=thuong-mai` (Range), `/anh?slug=dam-nu`.
+
 ## GĐ 4 ĐÃ GỘP `main` + ĐẨY (16/12/2026) — bàn duyệt và lịch đăng
 - Dashboard có thẻ **🗓️ Lịch đăng** (`dashboard/lich-dang.js`): lịch theo ngày giờ VN, phiếu duyệt có video + ô xác nhận, nút Đăng chép chữ + mở thư mục chọn sẵn tệp + mở trang chính thức. **Người dùng luôn là người bấm đăng**; máy không tự đánh dấu đã hẹn/đã đăng.
 - Lõi `scripts/lib/lich-dang.mjs`, API `/api/lich-dang*`; sổ `dung-video/thanh-pham/_lich-dang/lich.json` (+ `.bak`, không vào git). Trạng thái tính lúc đọc: video/chữ đổi sau duyệt → tự về chưa duyệt; cụm CHẶN bắt ghi giấy tờ chứng minh.
@@ -23,7 +31,7 @@
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.
 
 - **Ngày:** 2026-12-16
-- **Agent:** Codex đang làm GĐ 5 đợt 1, phần A (lõi + API Xưởng quay thật) — `GD5-XUONG-DOT1`
+- **Agent:** Codex đã viết GĐ 5 đợt 1, phần A; chờ Claude nghiệm thu — `GD5-XUONG-DOT1`
 - **Nhánh:** `task/GD5-XUONG-DOT1`
 
 ## Mô-đun `dung-video/` (gộp 09/12/2026)

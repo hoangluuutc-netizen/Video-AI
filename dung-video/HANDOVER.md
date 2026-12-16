@@ -1,5 +1,12 @@
 # HANDOVER — Kho Video AI
 
+## Bàn giao Codex — GD5-XUONG-DOT1, PHẦN A (16/12/2026)
+- **Trạng thái:** A1–A9 đã viết theo TASK trên `task/GD5-XUONG-DOT1`; chờ Claude nghiệm thu. Không làm phần B/đợt 2, không commit/push/merge/đổi nhánh.
+- **Đã làm:** sidecar phong cách từng video và bước/tên gốc; khôi phục việc bị ngắt, lệnh chạy lại, `--den-het`; kiểm thời điểm tạo tiến trình khóa và heartbeat; cờ cửa sổ ẩn dùng chung; module Node `scripts/lib/xuong.mjs` với upload streaming, lựa chọn, việc, preview Range, chạy/dừng/chạy lại/mở và giới hạn retry; bảo vệ octet-stream đúng endpoint; sandbox tắt tiến trình KVAI.
+- **Kiểm tra:** pytest not-slow **358 passed, 2 deselected** (test `test_tu_dong.py`: **22 passed**); npm test **248 passed**; validate-assets mã 0 với 3 cảnh báo PNG có trước; diff-check mã 0, cảnh báo chuẩn hóa LF→CRLF.
+- **Khác TASK:** Không dùng nội dung mục 8 thiết kế cũ về `--mot-lan`, `cho_sua`, các lệnh `dung-lai/chay-tiep/thu-lai`; TASK đợt 1 quy định `--den-het`, sidecar `version/phong_cach/ten_goc`, lệnh duy nhất `chay-lai`. Phần B/UI không thuộc lượt này. Không cập nhật `docs/NHAT_KY.md` do TASK giới hạn danh sách tệp được sửa.
+- **Rủi ro:** Chưa chạy e2e, chưa dùng video thật, chưa mở tiến trình dựng từ máy chủ chạy thật; các kiểm tra upload/dừng/retry dùng thư mục và tiến trình giả trong temp.
+
 ## Bàn giao Codex — GD3-CAT-VIDEO-DAI (15/12/2026)
 - **Trạng thái:** Vòng sửa 1 và vòng sửa 2 (cuối) hoàn tất trên `task/GD3-CAT-VIDEO-DAI`; giữ nhánh, không commit/push/merge, không dùng video hay mô hình thật.
 - **Vòng 2, đủ 8 mục:** bỏ hai luật loại lặp trong cùng cửa sổ, chỉ trừ 4 điểm theo ngưỡng TASK và giữ khử trùng giữa clip đã chọn; nhận diện giá/khuyến mãi không bỏ dấu, không tính “hôm nay/chỉ còn” đơn lẻ; bỏ báo tên khách với xưng hô số nhiều; nhận im lặng số tuyệt đối ≤ −70 dBFS; làm tròn timestamp trước khi tách phút, đếm vùng riêng tư và vùng lặp theo khoảng thời gian đã gộp; lọc đoạn ASR bịa ở lượt chính; dùng RMS khung 60 ms quanh mép cắt khi không có khoảng lặng; cảnh báo cửa sổ dài hơn 60 giây.
