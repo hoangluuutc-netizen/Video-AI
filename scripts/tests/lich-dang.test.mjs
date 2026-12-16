@@ -49,7 +49,7 @@ test('A2: xác nhận sinh đúng mã và câu theo kiểm tra, số giá, cản
   const { service } = await fixture(t, { captionTikTok: 'Có duy nhất hôm nay', report });
   const tiktok = service.get().bai[0].kenh.tiktok;
   const facebook = service.get().bai[0].kenh.facebook;
-  assert.deepEqual(tiktok.can_xac_nhan.map((x) => x.ma), ['da_xem', 'rieng_tu', 'so_gia', 'tu_kiem']);
+  assert.deepEqual(tiktok.can_xac_nhan.map((x) => x.ma), ['da_xem', 'rieng_tu', 'tu_kiem']);
   assert.deepEqual(facebook.can_xac_nhan.map((x) => x.ma), ['da_xem', 'rieng_tu', 'so_gia', 'giay_to', 'tu_kiem']);
   assert.deepEqual(tiktok.chan, ['duy nhất']);
   assert.deepEqual(facebook.chan, []);
@@ -166,7 +166,7 @@ test('A1/A4: trùng giờ 59 phút nhưng không 60; lịch nhận quá giờ, c
   ]) service.datGio({ slug, kenh: channel, gio_dang: time });
   let facebook = service.get().bai.find((x) => x.slug === 'that-lung').kenh.facebook;
   service.duyet({ slug: 'that-lung', kenh: 'facebook', phien_ban: facebook.phien_ban, xac_nhan: facebook.can_xac_nhan.map((x) => x.ma) });
-  service.datGio({ slug: 'that-lung', kenh: 'facebook', gio_dang: '2027-01-20T14:00' });
+  service.chuyenTrangThai({ slug: 'that-lung', kenh: 'facebook', trang_thai: 'da-hen', gio_dang: '2027-01-20T14:00' });
   const state = service.get();
   const bySlug = new Map(state.lich.map((x) => [`${x.slug}|${x.kenh}`, x]));
   assert.equal(bySlug.get('vi-da|tiktok').trung_gio, true);
@@ -268,7 +268,7 @@ test('A4: tuyến POST duyệt/giờ/trạng thái/mở trả mã trạng thái 
   assert.equal(result.status, 200);
   assert.equal(result.payload.trang_thai, 'da-duyet');
   result = await call('/api/lich-dang/gio', { slug: 'vi-da', kenh: 'tiktok', gio_dang: '2026-12-20T10:00' });
-  assert.equal(result.payload.trang_thai, 'da-hen');
+  assert.equal(result.payload.trang_thai, 'da-duyet');
   const previous = process.env.DASHBOARD_KHONG_MO_APP;
   process.env.DASHBOARD_KHONG_MO_APP = '1';
   try {
@@ -277,6 +277,8 @@ test('A4: tuyến POST duyệt/giờ/trạng thái/mở trả mã trạng thái 
     assert.equal(result.payload.url, 'https://www.tiktok.com/tiktokstudio/upload');
     assert.equal(result.payload.caption, 'Caption TikTok');
     assert.equal(result.payload.tep, '9x16');
+    assert.equal(result.payload.trang_thai, 'da-duyet');
+    assert.ok(Array.isArray(result.payload.can_xac_nhan));
   } finally {
     if (previous === undefined) delete process.env.DASHBOARD_KHONG_MO_APP;
     else process.env.DASHBOARD_KHONG_MO_APP = previous;
@@ -288,3 +290,137 @@ test('A4: tuyến POST duyệt/giờ/trạng thái/mở trả mã trạng thái 
   assert.equal(result.payload.trang_thai, 'da-dang');
 });
 
+test('Vòng sửa 1.1: đặt giờ không tự đổi trạng thái từ đã duyệt hoặc chờ duyệt', async (t) => {
+  const { service } = await fixture(t);
+  assert.equal(service.datGio({ slug: 'vi-da', kenh: 'tiktok', gio_dang: '2026-12-19T10:00' }).trang_thai, 'chua-duyet');
+  const k = service.get().bai[0].kenh.tiktok;
+  service.duyet({ slug: 'vi-da', kenh: 'tiktok', phien_ban: k.phien_ban, xac_nhan: k.can_xac_nhan.map((x) => x.ma) });
+  assert.equal(service.datGio({ slug: 'vi-da', kenh: 'tiktok', gio_dang: '2026-12-20T10:00' }).trang_thai, 'da-duyet');
+  assert.equal(service.get().lich[0].trang_thai, 'da-duyet');
+});
+
+test('Vòng sửa 1.2/1.5: bài đã hẹn đổi nội dung thì không mở; duyệt lại giữ giờ, thiếu vân tay không còn hiệu lực', async (t) => {
+  const { service, pack, out } = await fixture(t);
+  let k = service.get().bai[0].kenh.tiktok;
+  service.duyet({ slug: 'vi-da', kenh: 'tiktok', phien_ban: k.phien_ban, xac_nhan: k.can_xac_nhan.map((x) => x.ma) });
+  service.chuyenTrangThai({ slug: 'vi-da', kenh: 'tiktok', trang_thai: 'da-hen', gio_dang: '2026-12-20T10:00' });
+  fs.appendFileSync(path.join(pack, 'caption-tiktok.txt'), ' changed');
+  assert.throws(() => service.xacDinhMo({ slug: 'vi-da', kenh: 'tiktok', tep: '9x16' }), (e) => e.status === 409 && /Video hoặc chữ đã đổi sau khi duyệt/.test(e.message));
+  k = service.get().bai[0].kenh.tiktok;
+  service.duyet({ slug: 'vi-da', kenh: 'tiktok', phien_ban: k.phien_ban, xac_nhan: k.can_xac_nhan.map((x) => x.ma) });
+  assert.equal(service.get().bai[0].kenh.tiktok.trang_thai, 'da-duyet');
+  assert.equal(service.get().bai[0].kenh.tiktok.gio_dang, '2026-12-20T10:00:00+07:00');
+  assert.throws(() => service.duyet({ slug: 'vi-da', kenh: 'tiktok', phien_ban: k.phien_ban, xac_nhan: k.can_xac_nhan.map((x) => x.ma) }), (e) => e.status === 409);
+  const ledgerPath = path.join(out, '_lich-dang', 'lich.json');
+  const ledger = JSON.parse(fs.readFileSync(ledgerPath, 'utf8'));
+  delete ledger.bai['vi-da|tiktok'].duyet.van_tay;
+  ledger.bai['vi-da|tiktok'].trang_thai = 'da-hen';
+  fs.writeFileSync(ledgerPath, JSON.stringify(ledger));
+  const stale = service.get().bai[0].kenh.tiktok;
+  assert.equal(stale.trang_thai, 'da-hen');
+  assert.ok(stale.canh_bao.includes('Bản đã hẹn trên nền tảng là bản cũ.'));
+});
+
+test('Vòng sửa 1.3: so_gia chỉ lấy dòng dữ liệu, bỏ hướng dẫn, nhãn kênh sai và cụm con', async (t) => {
+  const report = ['## Số và giá', 'Nghe lại, đối chiếu giá thật trước khi đăng.', '- một trăm (phụ đề)', '- TikTok: một trăm phần trăm (phụ đề)', '- trăm (phụ đề)', '- một trăm', '- Facebook: một trăm hai mươi', '- Không phát hiện cụm số/giá.'].join('\n');
+  const { service } = await fixture(t, { report });
+  assert.deepEqual(service.get().bai[0].kenh.tiktok.can_xac_nhan.map((x) => x.ma), ['da_xem', 'rieng_tu', 'so_gia']);
+  assert.equal(service.get().bai[0].kenh.tiktok.can_xac_nhan.at(-1).cau, 'Số và giá đúng tại ngày đăng: một trăm phần trăm.');
+  const empty = await fixture(t, { report: '## Số và giá\n- Không phát hiện cụm số/giá.' });
+  assert.deepEqual(empty.service.get().bai[0].kenh.tiktok.can_xac_nhan.map((x) => x.ma), ['da_xem', 'rieng_tu']);
+});
+
+test('Vòng sửa 1.4: ngắt video giữa luồng đóng luồng đọc và không gửi lỗi lần hai', async (t) => {
+  const { root, pack, service } = await fixture(t);
+  fs.writeFileSync(path.join(pack, 'video-9x16.mp4'), Buffer.alloc(8 * 1024 * 1024, 7));
+  let closed = 0;
+  const original = fs.createReadStream;
+  fs.createReadStream = function (...args) { const stream = original.apply(this, args); stream.once('close', () => closed++); return stream; };
+  t.after(() => { fs.createReadStream = original; });
+  let sends = 0;
+  for (let index = 0; index < 20; index++) {
+    const res = new Writable({ write(chunk, enc, cb) { this.destroy(); cb(); } });
+    res.writeHead = () => {};
+    res.setHeader = () => {};
+    res.end = () => { sends++; };
+    const pending = handleLichDangRequest({ method: 'GET', url: '/api/lich-dang/video?slug=vi-da&tep=9x16', headers: {} }, res, { root, service, send: () => { sends++; } });
+    const settled = await Promise.race([pending.then(() => true, () => true), new Promise((resolve) => setTimeout(() => resolve(false), 100))]);
+    if (!settled) res.destroy();
+  }
+  assert.equal(closed, 20);
+  assert.equal(sends, 0);
+});
+
+test('Vòng sửa 1.6: thân yêu cầu null, mảng, chữ và JSON hỏng trả 400 tiếng Việt', async (t) => {
+  const { root, service } = await fixture(t);
+  for (const body of [null, [], 'not-json', new SyntaxError('Unexpected token')]) {
+    let response;
+    await handleLichDangRequest({ method: 'POST', url: '/api/lich-dang/gio', headers: {} }, {}, { root, service, readBody: async () => { if (body instanceof Error) throw body; return body; }, send: (_res, status, payload) => { response = { status, payload }; } });
+    assert.equal(response.status, 400);
+    assert.equal(response.payload.output, 'Yêu cầu không hợp lệ.');
+  }
+});
+
+test('Vòng sửa 1.7: thông báo chuyển trạng thái và giờ không lộ mã nội bộ', async (t) => {
+  const { service } = await fixture(t);
+  assert.throws(() => service.chuyenTrangThai({ slug: 'vi-da', kenh: 'tiktok', trang_thai: 'da-hen' }), (e) => !/chua-duyet|da-hen|gio_dang|slug/.test(e.message) && /Chưa duyệt/.test(e.message));
+  const k = service.get().bai[0].kenh.tiktok;
+  service.duyet({ slug: 'vi-da', kenh: 'tiktok', phien_ban: k.phien_ban, xac_nhan: k.can_xac_nhan.map((x) => x.ma) });
+  assert.throws(() => service.chuyenTrangThai({ slug: 'vi-da', kenh: 'tiktok', trang_thai: 'da-hen' }), /Hãy chọn giờ đăng trước khi đánh dấu đã hẹn\./);
+});
+
+test('Vòng sửa 1.8: cảnh báo bài đã hẹn cũ xuất hiện trong lich', async (t) => {
+  const { service, pack } = await fixture(t);
+  let k = service.get().bai[0].kenh.tiktok;
+  service.duyet({ slug: 'vi-da', kenh: 'tiktok', phien_ban: k.phien_ban, xac_nhan: k.can_xac_nhan.map((x) => x.ma) });
+  service.chuyenTrangThai({ slug: 'vi-da', kenh: 'tiktok', trang_thai: 'da-hen', gio_dang: '2026-12-20T10:00' });
+  fs.appendFileSync(path.join(pack, 'video-9x16.mp4'), 'new');
+  assert.ok(service.get().lich[0].canh_bao.includes('Bản đã hẹn trên nền tảng là bản cũ.'));
+});
+
+test('Vòng sửa 1.9: thứ tự và tao_luc lấy theo mtime video', async (t) => {
+  const { service, out, pack } = await fixture(t);
+  const otherPack = path.join(out, 'ao-thun', 'goi-dang');
+  fs.mkdirSync(otherPack, { recursive: true });
+  for (const [name, value] of [['video-9x16.mp4', 'v'], ['kiem-tra.md', '']]) fs.writeFileSync(path.join(otherPack, name), value);
+  const older = new Date('2026-12-10T00:00:00Z');
+  const newer = new Date('2026-12-15T00:00:00Z');
+  fs.utimesSync(path.join(pack, 'video-9x16.mp4'), older, older);
+  fs.utimesSync(path.join(otherPack, 'video-9x16.mp4'), newer, newer);
+  fs.utimesSync(path.join(out, 'vi-da'), newer, newer);
+  fs.utimesSync(path.join(out, 'ao-thun'), older, older);
+  assert.deepEqual(service.get().bai.map((x) => x.slug), ['ao-thun', 'vi-da']);
+  assert.equal(service.get().bai.find((x) => x.slug === 'vi-da').tao_luc, older.toISOString());
+});
+
+test('Vòng sửa 1.10: POST thành công cho bài mất gói vẫn trả K công khai', async (t) => {
+  const { root, out, service } = await fixture(t);
+  const k = service.get().bai[0].kenh.tiktok;
+  service.duyet({ slug: 'vi-da', kenh: 'tiktok', phien_ban: k.phien_ban, xac_nhan: k.can_xac_nhan.map((x) => x.ma) });
+  service.chuyenTrangThai({ slug: 'vi-da', kenh: 'tiktok', trang_thai: 'da-hen', gio_dang: '2026-12-20T10:00' });
+  fs.rmSync(path.join(out, 'vi-da'), { recursive: true, force: true });
+  let response;
+  await handleLichDangRequest({ method: 'POST', url: '/api/lich-dang/trang-thai', headers: {} }, {}, { root, service, readBody: async () => ({ slug: 'vi-da', kenh: 'tiktok', trang_thai: 'da-dang' }), send: (_res, status, payload) => { response = { status, payload }; } });
+  assert.equal(response.status, 200);
+  assert.equal(response.payload.trang_thai, 'da-dang');
+  assert.ok('phien_ban' in response.payload);
+  assert.equal('duyet' in response.payload, false);
+  assert.equal('lich_su' in response.payload, false);
+  assert.equal('van_tay' in response.payload, false);
+});
+
+test('so_gia bỏ mốc thời gian phụ đề, không nuốt số khác chỉ vì trùng ký tự', async (t) => {
+  const report = ['## Số và giá', '- 00:00:29,740 — một trăm (phụ đề)', '- 00:00:29,740 — một trăm phần trăm (phụ đề)', '- 00:00:31,200 — trăm (phụ đề)', '- 00:01:02,000 — 5 (phụ đề)', '- 00:01:03,000 — 250 nghìn (phụ đề)'].join('\n');
+  const { service } = await fixture(t, { report });
+  assert.equal(service.get().bai[0].kenh.tiktok.can_xac_nhan.at(-1).cau, 'Số và giá đúng tại ngày đăng: một trăm phần trăm; 5; 250 nghìn.');
+});
+
+test('Bài đã hẹn mất gói: lùi về đã duyệt trả kết quả, không báo lỗi sau khi đã ghi sổ', async (t) => {
+  const { out, service } = await fixture(t);
+  const bai = { slug: 'vi-da', kenh: 'tiktok' };
+  service.duyet({ ...bai, phien_ban: service.get().bai[0].kenh.tiktok.phien_ban, xac_nhan: ['da_xem', 'rieng_tu'] });
+  service.chuyenTrangThai({ ...bai, trang_thai: 'da-hen', gio_dang: '2026-12-20T19:00' });
+  fs.rmSync(path.join(out, 'vi-da'), { recursive: true });
+  assert.equal(service.chuyenTrangThai({ ...bai, trang_thai: 'da-duyet' }).trang_thai, 'da-duyet');
+  assert.equal(service.get().lich.length, 0);
+});

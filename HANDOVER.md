@@ -18,8 +18,9 @@
 - **Ngày:** 2026-12-16
 - **Agent:** Codex — GĐ 4 phần A (bàn duyệt và lịch đăng: lõi + API + test)
 - **Mã task:** `GD4-DANG-CO-DUYET` · **Nhánh:** `task/GD4-DANG-CO-DUYET`
-- **Trạng thái:** A1–A5 đã viết; `npm.cmd test` đạt 223/223, validator đạt (còn các cảnh báo thiếu PNG tách nền đã có), `git diff --check` sạch. Không chạy e2e; chưa commit. Chờ Claude nghiệm thu phần A trước khi giao phần B.
-- **Tệp:** `scripts/lib/lich-dang.mjs` (logic + API), `scripts/dashboard-server.mjs` (tuyến mỏng), `scripts/tests/lich-dang.test.mjs`, `tests/e2e/serve-sandbox-server.mjs` (cờ không mở ứng dụng).
+- **Trạng thái:** Phần A vòng sửa 1 hoàn tất đủ 10/10 mục. Viết test tái hiện trước khi sửa; đổi test cũ `/gio` không tự chuyển trạng thái và test số/giá chỉ áp đúng kênh. `npm.cmd test` đạt 232/232; `node scripts/validate-assets.mjs` đạt (còn cảnh báo PNG tách nền thiếu đã có); `git diff --check` sạch. Không chạy e2e; chưa commit.
+- **Đã sửa:** giờ dự kiến không tự thành `da-hen`; nội dung đã đổi chặn mở bài đã hẹn và cho duyệt lại, giữ giờ; phân tích `so_gia` theo gạch đầu dòng/kênh; stream Range dùng `pipeline` và đóng khi client ngắt; thiếu vân tay không còn được tin; body lỗi trả 400; câu lỗi dùng tên trạng thái dễ hiểu; cảnh báo bài cũ có trong lịch; thứ tự/`tao_luc` theo mtime video; POST khi mất gói trả K công khai. `/mo` cũng trả kèm K theo A4.
+- **Tệp:** `scripts/lib/lich-dang.mjs`, `scripts/tests/lich-dang.test.mjs`, `HANDOVER.md`. Tuyến mỏng trong `scripts/dashboard-server.mjs` không cần đổi.
 
 ## Mô-đun `dung-video/` (gộp 09/12/2026)
 

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { pipeline } from 'node:stream/promises';
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const CHANNELS = new Set(['tiktok', 'facebook']);
@@ -83,15 +84,20 @@ function extractReport(text, channel) {
   }
   const numbers = [];
   for (const line of inSection('số và giá')) {
+    const bullet = /^-\s+(.+)$/.exec(line);
+    if (!bullet) continue;
     if (/không phát hiện/i.test(line)) continue;
-    let value = cleanText(line.replace(/^[-*]\s*/, '').replace(/^\d{2}:\d{2}:\d{2},\d+\s*[—–-]\s*/, ''));
+    let value = cleanText(bullet[1].replace(/^\d{2}:\d{2}:\d{2}[,.]\d+\s*[—–-]\s*/, '').replace(/\s*\(phụ đề\)\s*$/i, ''));
     if (!value) continue;
-    value = cleanText(value.replace(/^(TikTok|Facebook):\s*/i, ''));
+    const scoped = /^(TikTok|Facebook):\s*/i.exec(value);
+    if (scoped && scoped[1].toLowerCase() !== channel) continue;
+    if (scoped) value = cleanText(value.slice(scoped[0].length));
     if (value && !numbers.includes(value)) numbers.push(value);
   }
   const failures = inSection('tự kiểm').filter((line) => /^[-*]\s*TRƯỢT:/i.test(line)).map((line) => cleanText(line.replace(/^[-*]\s*TRƯỢT:\s*/, '')));
   const machine = inSection('tự kiểm').find((line) => /^[-*]\s*Chữ đăng bài:\s*máy tự cắt/i.test(line));
-  return { blocked: [...new Set(blocked)].sort(), warnings: [...new Set(warnings)], numbers: numbers.slice(0, 5), failures, machineCaption: Boolean(machine) };
+  const uniqueNumbers = [...new Set(numbers)].filter((value, _index, list) => !list.some((other) => other !== value && ` ${other} `.includes(` ${value} `)));
+  return { blocked: [...new Set(blocked)].sort(), warnings: [...new Set(warnings)], numbers: uniqueNumbers.slice(0, 5), failures, machineCaption: Boolean(machine) };
 }
 
 function confirmations(report, channel) {
@@ -138,7 +144,7 @@ export function createLichDangService({ root = process.cwd(), now = () => new Da
   }
   function key(slug, channel) { return `${slug}|${channel}`; }
   function validate(slug, channel) {
-    if (!validSlug(slug)) throw failure(400, 'Mã bài (slug) không hợp lệ.');
+    if (!validSlug(slug)) throw failure(400, 'Mã bài không hợp lệ.');
     if (!CHANNELS.has(channel)) throw failure(400, 'Kênh không hợp lệ.');
   }
   function packageFor(slug) {
@@ -186,7 +192,12 @@ export function createLichDangService({ root = process.cwd(), now = () => new Da
   }
   function effectiveRecord(record, current) {
     if (!record) return { trang_thai: 'chua-duyet', ly_do: null, gio_dang: null, link: null, duyet: null };
-    if (!['da-duyet', 'da-hen', 'da-dang'].includes(record.trang_thai) || !record.duyet?.van_tay) return { ...record, ly_do: null };
+    if (!['da-duyet', 'da-hen', 'da-dang'].includes(record.trang_thai)) return { ...record, ly_do: null };
+    if (!record.duyet?.van_tay) {
+      if (record.trang_thai === 'da-dang') return { ...record, ly_do: null };
+      if (record.trang_thai === 'da-hen') return { ...record, ly_do: 'Bản đã hẹn trên nền tảng là bản cũ.' };
+      return { ...record, trang_thai: 'chua-duyet', ly_do: 'Video hoặc chữ đã đổi sau khi duyệt.' };
+    }
     const saved = record.duyet.van_tay;
     const previousNames = Object.keys(saved.video || {}).sort();
     const currentNames = Object.keys(current.videoFiles).sort();
@@ -234,8 +245,10 @@ export function createLichDangService({ root = process.cwd(), now = () => new Da
           _fingerprints: current
         };
       }
-      rows.push({ slug, ten: names.get(slug) || slug, tao_luc: fs.statSync(pack.dir).mtime.toISOString(), co_anh_bia: fs.existsSync(path.join(pack.pack, 'anh-bia.png')), co_4x5: Boolean(channels.facebook._fingerprints.videoFiles['4x5']), chu_may_cat: channels.tiktok._report.machineCaption, kenh: channels });
+      const videoStat = fs.statSync(path.join(pack.pack, 'video-9x16.mp4'));
+      rows.push({ slug, ten: names.get(slug) || slug, tao_luc: videoStat.mtime.toISOString(), _mtime: videoStat.mtimeMs, co_anh_bia: fs.existsSync(path.join(pack.pack, 'anh-bia.png')), co_4x5: Boolean(channels.facebook._fingerprints.videoFiles['4x5']), chu_may_cat: channels.tiktok._report.machineCaption, kenh: channels });
     }
+    rows.sort((a, b) => b._mtime - a._mtime);
     const bySlug = new Map(rows.map((x) => [x.slug, x]));
     const schedule = [];
     for (const [recordKey, record] of Object.entries(ledger.bai)) {
@@ -245,7 +258,7 @@ export function createLichDangService({ root = process.cwd(), now = () => new Da
       if (!row && !['da-hen', 'da-dang'].includes(record.trang_thai)) continue;
       const active = row ? row.kenh[channel]._record : record;
       if (active.trang_thai === 'bo-qua' || !active.gio_dang) continue;
-      schedule.push({ slug, ten: row?.ten || slug, kenh: channel, trang_thai: active.trang_thai, gio_dang: active.gio_dang, mat_goi: !row, qua_gio: active.trang_thai !== 'da-dang' && Date.parse(active.gio_dang) < now().getTime(), trung_gio: false, canh_bao: [] });
+      schedule.push({ slug, ten: row?.ten || slug, kenh: channel, trang_thai: active.trang_thai, gio_dang: active.gio_dang, mat_goi: !row, qua_gio: active.trang_thai !== 'da-dang' && Date.parse(active.gio_dang) < now().getTime(), trung_gio: false, canh_bao: active.ly_do ? [active.ly_do] : [] });
     }
     schedule.sort((a, b) => Date.parse(a.gio_dang) - Date.parse(b.gio_dang));
     for (const item of schedule) {
@@ -291,6 +304,16 @@ export function createLichDangService({ root = process.cwd(), now = () => new Da
     saveLedger(ledger);
     return next;
   }
+  function publicChannel(slug, channel) {
+    const row = get().bai.find((item) => item.slug === slug);
+    if (row) return row.kenh[channel];
+    const active = loadLedger().bai[key(slug, channel)] || { trang_thai: 'chua-duyet' };
+    return {
+      trang_thai: active.trang_thai, ly_do: active.ly_do ?? null, gio_dang: active.gio_dang ?? null, link: active.link ?? null,
+      phien_ban: null, can_xac_nhan: [], chan: [], ly_do_chan: active.duyet?.ly_do_chan ?? null,
+      canh_bao: active.ly_do ? [active.ly_do] : []
+    };
+  }
   function duyet(input) {
     const { slug, kenh, phien_ban: version, xac_nhan = [], ly_do_chan } = input || {};
     const ctx = getInternal(slug, kenh, true);
@@ -309,13 +332,14 @@ export function createLichDangService({ root = process.cwd(), now = () => new Da
       if (reason.length > 500) throw failure(400, 'Lý do giấy tờ tối đa 500 ký tự.');
     }
     const from = ctx.active.trang_thai;
-    if (from !== 'chua-duyet') throw failure(409, 'Chỉ bài chưa duyệt mới có thể duyệt.');
+    const changedSchedule = from === 'da-hen' && Boolean(ctx.active.ly_do);
+    if (from !== 'chua-duyet' && !changedSchedule) throw failure(409, 'Chỉ bài chưa duyệt hoặc bài đã đổi sau khi hẹn mới có thể duyệt.');
     const record = {
       ...(ctx.record || {}), trang_thai: 'da-duyet', gio_dang: ctx.record?.gio_dang ?? null, link: ctx.record?.link ?? null,
       duyet: { luc: now().toISOString(), xac_nhan: required.map((x) => x.ma), ly_do_chan: reason, van_tay: { video: fingerprints(ctx.pack.pack, kenh, ctx.record, true).videoFiles, caption_sha256: ctx.current.captionHash, chan: ctx.current.report.blocked } }
     };
     commit(ctx.ledger, slug, kenh, record, from);
-    return get().bai.find((x) => x.slug === slug).kenh[kenh];
+    return publicChannel(slug, kenh);
   }
   function datGio({ slug, kenh, gio_dang }) {
     const ctx = getInternal(slug, kenh, true);
@@ -323,13 +347,13 @@ export function createLichDangService({ root = process.cwd(), now = () => new Da
     if (['da-dang', 'bo-qua'].includes(status)) throw failure(409, 'Không thể sửa giờ ở trạng thái này.');
     if (status === 'da-hen' && (gio_dang === null || gio_dang === undefined || gio_dang === '')) throw failure(409, 'Bài đã hẹn phải giữ giờ đăng; hãy đổi trạng thái trước.');
     if (gio_dang === null || gio_dang === '') {
-      if (gio_dang !== null) throw failure(400, 'gio_dang phải là chuỗi hoặc null.');
+      if (gio_dang !== null) throw failure(400, 'Giờ đăng phải là chuỗi hoặc để trống.');
     }
     const normalized = gio_dang == null ? null : strictDateTime(gio_dang);
     const from = status;
-    const next = { ...(ctx.record || {}), trang_thai: status === 'da-duyet' && normalized ? 'da-hen' : status, gio_dang: normalized, link: ctx.record?.link ?? null, duyet: ctx.record?.duyet ?? null };
+    const next = { ...(ctx.record || {}), trang_thai: status, gio_dang: normalized, link: ctx.record?.link ?? null, duyet: ctx.record?.duyet ?? null };
     commit(ctx.ledger, slug, kenh, next, from);
-    return get().bai.find((x) => x.slug === slug)?.kenh[kenh] || next;
+    return publicChannel(slug, kenh);
   }
   function validateLink(channel, value) {
     if (value == null || value === '') return null;
@@ -344,23 +368,25 @@ export function createLichDangService({ root = process.cwd(), now = () => new Da
     'chua-duyet': new Set(['bo-qua']), 'da-duyet': new Set(['da-hen', 'da-dang', 'chua-duyet', 'bo-qua']),
     'da-hen': new Set(['da-dang', 'da-duyet']), 'da-dang': new Set(['da-duyet']), 'bo-qua': new Set(['chua-duyet'])
   };
+  const statusLabel = (status) => ({ 'chua-duyet': 'Chưa duyệt', 'da-duyet': 'Đã duyệt', 'da-hen': 'Đã hẹn giờ', 'da-dang': 'Đã đăng', 'bo-qua': 'Bỏ qua' })[status] || 'trạng thái này';
   function chuyenTrangThai({ slug, kenh, trang_thai, gio_dang, link }) {
     const ctx = getInternal(slug, kenh, true);
     if (!STATUSES.has(trang_thai)) throw failure(400, 'Mã trạng thái không hợp lệ.');
     const from = ctx.active.trang_thai;
-    if (!transitions[from]?.has(trang_thai)) throw failure(409, `Không thể chuyển từ ${from} sang ${trang_thai}.`);
+    if (!transitions[from]?.has(trang_thai)) throw failure(409, `Không thể chuyển từ ${statusLabel(from)} sang ${statusLabel(trang_thai)}.`);
     let time = ctx.record?.gio_dang ?? null;
     if (trang_thai === 'da-hen') {
       if (gio_dang !== undefined) time = strictDateTime(gio_dang);
-      if (!time) throw failure(400, 'Trạng thái da-hen bắt buộc có gio_dang.');
+      if (!time) throw failure(400, 'Hãy chọn giờ đăng trước khi đánh dấu đã hẹn.');
     } else if (gio_dang !== undefined) time = gio_dang === null ? null : strictDateTime(gio_dang);
     const next = { ...(ctx.record || {}), trang_thai, gio_dang: time, link: link === undefined ? (ctx.record?.link ?? null) : validateLink(kenh, link), duyet: ctx.record?.duyet ?? null };
     commit(ctx.ledger, slug, kenh, next, from);
-    return get().bai.find((x) => x.slug === slug)?.kenh[kenh] || next;
+    return publicChannel(slug, kenh);
   }
   function xacDinhMo({ slug, kenh, tep }) {
     const ctx = getInternal(slug, kenh);
     if (!['da-duyet', 'da-hen'].includes(ctx.active.trang_thai)) throw failure(409, 'Chỉ bài đã duyệt hoặc đã hẹn mới được mở để đăng.');
+    if (ctx.active.trang_thai === 'da-hen' && ctx.active.ly_do) throw failure(409, 'Video hoặc chữ đã đổi sau khi duyệt. Hãy duyệt lại trước khi đăng.');
     if (!['9x16', '4x5'].includes(tep) || (kenh === 'tiktok' && tep !== '9x16')) throw failure(400, 'Tỉ lệ video không hợp lệ cho kênh này.');
     if (!ctx.pack) throw failure(404, 'Không tìm thấy gói đăng.');
     const videoPath = path.join(ctx.pack.pack, `video-${tep}.mp4`);
@@ -377,12 +403,7 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 function streamFile(file, options, res) {
-  return new Promise((resolve, reject) => {
-    const stream = fs.createReadStream(file, options);
-    stream.once('error', reject);
-    res.once?.('finish', resolve);
-    stream.pipe(res);
-  });
+  return pipeline(fs.createReadStream(file, options), res);
 }
 
 export async function handleLichDangRequest(req, res, { root = process.cwd(), service = createLichDangService({ root }), readBody, send = sendJson, openFile } = {}) {
@@ -417,13 +438,15 @@ export async function handleLichDangRequest(req, res, { root = process.cwd(), se
         if (start >= stat.size || end < start) { res.writeHead(416, { 'Content-Range': `bytes */${stat.size}`, 'Cache-Control': 'no-store' }); return res.end(); }
         end = Math.min(end, stat.size - 1);
         res.writeHead(206, { 'Content-Range': `bytes ${start}-${end}/${stat.size}`, 'Content-Length': end - start + 1, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', 'Content-Type': 'video/mp4' });
-        return streamFile(file, { start, end }, res);
+        return await streamFile(file, { start, end }, res);
       }
       res.writeHead(200, { 'Content-Length': stat.size, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', 'Content-Type': 'video/mp4' });
-      return streamFile(file, undefined, res);
+      return await streamFile(file, undefined, res);
     }
     if (req.method !== 'POST' || !['/api/lich-dang/duyet', '/api/lich-dang/gio', '/api/lich-dang/trang-thai', '/api/lich-dang/mo'].includes(url.pathname)) return send(res, 404, { ok: false, output: 'Không tìm thấy tuyến.' });
-    const body = await readBody(req);
+    let body;
+    try { body = await readBody(req); } catch { throw failure(400, 'Yêu cầu không hợp lệ.'); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw failure(400, 'Yêu cầu không hợp lệ.');
     if (url.pathname.endsWith('/duyet')) return send(res, 200, { ok: true, ...service.duyet(body) });
     if (url.pathname.endsWith('/gio')) return send(res, 200, { ok: true, ...service.datGio(body) });
     if (url.pathname.endsWith('/trang-thai')) return send(res, 200, { ok: true, ...service.chuyenTrangThai(body) });
@@ -433,8 +456,10 @@ export async function handleLichDangRequest(req, res, { root = process.cwd(), se
       if (openFile) openFile(pathArg);
       else spawn('explorer.exe', [pathArg], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore' }).unref();
     }
-    return send(res, 200, { ok: true, url: opened.url, caption: opened.caption, tep: opened.tep });
+    const item = service.get().bai.find((row) => row.slug === body.slug);
+    return send(res, 200, { ok: true, ...(item?.kenh?.[body.kenh] || {}), url: opened.url, caption: opened.caption, tep: opened.tep });
   } catch (error) {
+    if (res.destroyed || res.headersSent) return;
     return send(res, error.status || 500, { ok: false, output: error.message });
   }
 }
