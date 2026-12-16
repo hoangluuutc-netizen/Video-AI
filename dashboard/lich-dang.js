@@ -1816,6 +1816,15 @@
       }
     });
 
+    window.addEventListener('lich-dang:mo', async (event) => {
+      const slug = event?.detail?.slug;
+      if (!slug && !panelEl.open) return;
+      if (slug) panelEl.open = true;
+      if (state.inFlightLoad) await state.inFlightLoad;
+      await loadData({ forceRender: Boolean(slug) });
+      if (slug) scrollToClip(slug);
+    });
+
     renderSummary();
     renderBanners();
     void loadData();

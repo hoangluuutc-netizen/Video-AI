@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Xưởng quay thật</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="xuong.css" />
+</head>
+<body class="xuong">
+  <div class="xuong-shell">
+    <!-- 1. ĐẦU TRANG -->
+    <header class="xuong-header">
+      <div class="xuong-header-text">
+        <h1 class="xuong-title">Xưởng quay thật</h1>
+        <p class="xuong-subtitle">Thả video quay thật vào đây. Máy cắt chỗ lặng, thêm chữ, chỉnh màu và tiếng, ra bản sẵn sàng đăng.</p>
+      </div>
+      <nav class="xuong-header-nav" aria-label="Chuyển trang">
+        <a class="lich-dang-btn xuong-nav-link" href="index.html" data-testid="link-video-ai">🤖 Video AI</a>
+      </nav>
+    </header>
+
+    <main class="xuong-main">
+      <!-- 2. KHUNG THẢ VIDEO -->
+      <section class="xuong-card" aria-labelledby="xuong-tha-title" data-testid="xuong-upload-section">
+        <h2 id="xuong-tha-title" class="xuong-sr-only">Thả video vào xưởng</h2>
+
+        <div id="xuong-choices-error" class="lich-dang-banner lich-dang-banner--loi" role="alert" hidden></div>
+
+        <!-- Bước 1 — Phong cách -->
+        <fieldset class="xuong-step xuong-fieldset" data-testid="xuong-step-style">
+          <legend class="xuong-step-label">Bước 1 — Phong cách</legend>
+          <div id="xuong-style-list" class="xuong-style-grid" role="radiogroup" aria-label="Chọn phong cách dựng video"></div>
+        </fieldset>
+
+        <!-- Bước 2 — Sản phẩm (không bắt buộc) -->
+        <div id="xuong-step-product" class="xuong-step" data-testid="xuong-step-product" hidden>
+          <label for="xuong-product-select" class="xuong-step-label">Bước 2 — Sản phẩm (không bắt buộc)</label>
+          <select id="xuong-product-select" class="xuong-select" data-testid="xuong-product-select">
+            <option value="">Không chọn</option>
+          </select>
+          <p id="xuong-product-note" class="xuong-help-text" data-testid="xuong-product-note"></p>
+        </div>
+
+        <!-- Bước 3 — Thả video -->
+        <div class="xuong-step" data-testid="xuong-step-drop">
+          <span class="xuong-step-label" id="xuong-drop-label">Bước 3 — Thả video</span>
+          <label for="xuong-file-input" id="xuong-dropzone" class="xuong-dropzone" data-testid="xuong-dropzone">
+            <input
+              id="xuong-file-input"
+              class="xuong-sr-only"
+              type="file"
+              multiple
+              accept=".mp4,.mov,.m4v"
+              aria-labelledby="xuong-drop-label"
+              data-testid="xuong-file-input"
+            />
+            <span class="xuong-dropzone-icon" aria-hidden="true">🎬</span>
+            <span class="xuong-dropzone-title">Kéo video vào đây, hoặc bấm để chọn</span>
+            <span class="xuong-dropzone-sub">MP4, MOV, M4V · thả được nhiều video một lúc</span>
+          </label>
+        </div>
+
+        <!-- Cảnh báo ở lại tới khi bấm × -->
+        <div id="xuong-upload-warnings" class="xuong-warnings-stack" data-testid="xuong-upload-warnings" hidden></div>
+
+        <!-- Hàng đợi gửi tệp -->
+        <div id="xuong-upload-list" class="xuong-upload-list" data-testid="xuong-upload-list" aria-label="Tiến độ gửi video" hidden></div>
+      </section>
+
+      <!-- 3. DANH SÁCH VIỆC -->
+      <section class="xuong-card" aria-labelledby="xuong-jobs-title" data-testid="xuong-jobs-section">
+        <h2 id="xuong-jobs-title" class="xuong-section-title">Danh sách việc</h2>
+
+        <div id="xuong-offline-banner" class="lich-dang-banner lich-dang-banner--canh-bao" role="status" data-testid="xuong-offline-banner" hidden>
+          <span>Mất kết nối với xưởng, đang thử lại…</span>
+        </div>
+
+        <div id="xuong-server-error" class="lich-dang-banner lich-dang-banner--loi" role="alert" data-testid="xuong-server-error" hidden></div>
+
+        <div id="xuong-idle-banner" class="lich-dang-banner lich-dang-banner--canh-bao" role="status" data-testid="xuong-idle-banner" hidden>
+          <span id="xuong-idle-text">Có video đang chờ nhưng máy dựng chưa chạy.</span>
+          <div class="xuong-idle-actions">
+            <button type="button" id="xuong-run-now-btn" class="lich-dang-btn lich-dang-btn--primary" data-testid="xuong-run-now-btn">Chạy ngay</button>
+          </div>
+          <p id="xuong-idle-error" class="lich-dang-ghi-chu lich-dang-ghi-chu--loi xuong-full-row" role="alert" hidden></p>
+        </div>
+
+        <p id="xuong-empty-state" class="lich-dang-empty" data-testid="xuong-empty-state" hidden>Chưa có video nào. Thả video đầu tiên vào khung bên trên.</p>
+
+        <div class="xuong-groups" id="xuong-groups">
+          <div class="xuong-group" id="xuong-group-dang-lam" data-testid="xuong-group-dang-lam" hidden>
+            <h3 class="xuong-group-title" id="xuong-group-title-dang-lam">Đang làm (0)</h3>
+            <div class="xuong-job-list" id="xuong-list-dang-lam"></div>
+            <p class="xuong-running-note" id="xuong-running-note" data-testid="xuong-running-note">Cứ đóng trang này, máy vẫn dựng tiếp. Đừng tắt máy tính.</p>
+          </div>
+
+          <div class="xuong-group" id="xuong-group-can-xem" data-testid="xuong-group-can-xem" hidden>
+            <h3 class="xuong-group-title" id="xuong-group-title-can-xem">Cần xem (0)</h3>
+            <div class="xuong-job-list" id="xuong-list-can-xem"></div>
+          </div>
+
+          <div class="xuong-group" id="xuong-group-xong" data-testid="xuong-group-xong" hidden>
+            <h3 class="xuong-group-title" id="xuong-group-title-xong">Xong (0)</h3>
+            <div class="xuong-job-list" id="xuong-list-xong"></div>
+            <div class="xuong-more-wrap" id="xuong-more-xong-wrap" hidden>
+              <button type="button" id="xuong-more-xong-btn" class="lich-dang-btn" data-testid="xuong-more-xong-btn"></button>
+            </div>
+          </div>
+
+          <div class="xuong-group" id="xuong-group-loi" data-testid="xuong-group-loi" hidden>
+            <h3 class="xuong-group-title" id="xuong-group-title-loi">Lỗi (0)</h3>
+            <div class="xuong-job-list" id="xuong-list-loi"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. LỊCH ĐĂNG (dùng lại nguyên khối từ index.html, mặc định đóng) -->
+      <section aria-label="Lịch đăng">
+        <details class="lich-dang-panel" id="lich-dang-panel" data-testid="lich-dang-card">
+          <summary data-testid="lich-dang-summary">🗓️ Lịch đăng — đang tải...</summary>
+          <div id="lich-dang-root" class="lich-dang-body"></div>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <!-- HỘP XEM VIDEO (mẫu phong cách hoặc video đã dựng) -->
+  <dialog id="xuong-video-dialog" class="xuong-dialog" data-testid="xuong-video-dialog" aria-labelledby="xuong-video-dialog-title">
+    <div class="xuong-dialog-head">
+      <h2 id="xuong-video-dialog-title" class="xuong-dialog-title">Xem video</h2>
+      <button type="button" id="xuong-video-close" class="lich-dang-btn lich-dang-btn--phu">Đóng</button>
+    </div>
+    <div class="xuong-dialog-body">
+      <video id="xuong-video-player" class="xuong-video-player" controls playsinline></video>
+      <p id="xuong-video-error" class="lich-dang-ghi-chu lich-dang-ghi-chu--loi" role="alert" hidden></p>
+    </div>
+  </dialog>
+
+  <!-- HỘP XÁC NHẬN DỪNG -->
+  <dialog id="xuong-stop-dialog" class="xuong-dialog xuong-dialog--sm" data-testid="xuong-stop-dialog" aria-labelledby="xuong-stop-dialog-title">
+    <div class="xuong-dialog-head">
+      <h2 id="xuong-stop-dialog-title" class="xuong-dialog-title">Xác nhận dừng</h2>
+      <button type="button" id="xuong-stop-close" class="lich-dang-btn lich-dang-btn--phu">Đóng</button>
+    </div>
+    <div class="xuong-dialog-body">
+      <p id="xuong-stop-message" class="xuong-stop-message" data-testid="xuong-stop-message"></p>
+    </div>
+    <div class="xuong-dialog-foot">
+      <button type="button" id="xuong-stop-cancel" class="lich-dang-btn">Không dừng</button>
+      <button type="button" id="xuong-stop-confirm" class="lich-dang-btn xuong-btn-danger" data-testid="xuong-stop-confirm">Dừng dựng</button>
+    </div>
+  </dialog>
+
+  <!-- PHIẾU DUYỆT CỦA LỊCH ĐĂNG -->
+  <dialog id="lich-dang-phieu" class="lich-dang-phieu" data-testid="lich-dang-phieu" aria-labelledby="lich-dang-phieu-title"></dialog>
+
+  <!-- THÔNG BÁO CHO TRÌNH ĐỌC MÀN HÌNH -->
+  <div id="xuong-live-region" class="xuong-sr-only" aria-live="polite" aria-atomic="true" data-testid="xuong-live-region"></div>
+
+  <script src="lich-dang.js"></script>
+  <script src="xuong.js"></script>
+</body>
+</html>

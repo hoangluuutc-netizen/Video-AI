@@ -34,7 +34,7 @@ Một trang duy nhất để một người làm trọn việc: thả video quay
 4. **Chọn sản phẩm** (không bắt buộc), dùng cho chữ đăng bài. Phát hiện sau khi duyệt: chế độ tự động **chưa** tự chèn cảnh sản phẩm, việc đó do Claude làm qua chat; trang phải ghi rõ.
 5. **Tự chạy:** thả xong là máy dựng lần lượt từng video, đóng trang vẫn chạy tiếp.
 6. **Danh sách việc** chia bốn nhóm: Đang làm, Cần xem, Xong, Lỗi. Mỗi việc hiện bước hiện tại và thời gian đã chạy, không hiện phần trăm đoán mò.
-7. **Nút theo tình huống:** Xem video · Mở thư mục · Dừng · Chạy tiếp (việc bị ngắt) · Thử lại (việc lỗi) · Duyệt và đặt lịch.
+7. **Nút theo tình huống:** Xem video · Mở thư mục · Dừng · Chạy lại (việc bị ngắt, máy dựng lại từ đầu) · Thử lại (việc lỗi) · Duyệt và đặt lịch.
 8. **Lịch đăng** nằm ngay trên trang này, dùng lại nguyên phần đã làm ở GĐ 4.
 
 ## 5. Đợt 2 — Sửa chữ và dựng lại
@@ -80,7 +80,7 @@ Một trang duy nhất để một người làm trọn việc: thả video quay
 
 **Đợt 1**
 - Thả hai video hai phong cách khác nhau: cả hai dựng đúng phong cách, lần lượt, ra gói đăng và hiện trong Lịch đăng.
-- Tắt máy chủ giữa lúc dựng rồi mở lại: việc vẫn chạy hoặc hiện "Chạy tiếp", không kẹt.
+- Tắt máy chủ giữa lúc dựng rồi mở lại: việc vẫn chạy hoặc hiện "Chạy lại", không kẹt.
 - Tệp sai loại, tên có dấu, trùng tên, mất kết nối giữa chừng: báo rõ, không để lại tệp dở.
 
 **Đợt 2**
