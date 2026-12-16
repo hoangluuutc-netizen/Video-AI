@@ -1846,6 +1846,7 @@ table.clean-table th {
   min-width: 0;
 }
 
+#lich-dang-panel [hidden], .lich-dang-phieu [hidden] { display: none !important; }
 .lich-dang-banner {
   padding: 10px 12px;
   border-radius: var(--radius-md);

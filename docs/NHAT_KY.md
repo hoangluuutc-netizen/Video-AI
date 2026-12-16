@@ -531,3 +531,8 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 - `kvai cat-dai` (quet / dung / tu-dong) + `cat-video-dai.bat`: nghe nhanh video dài, chọn đoạn theo chỗ ngừng thật và từ khóa, cắt rồi dựng qua dây chuyền sẵn có.
 - Codex 2 vòng sửa (clip bị khóa không dựng lại, mở giữa câu, dò lặng hỏng khi có tiếng nền, luật "ý lặp" loại oan, PhoWhisper bịa câu cuối clip ngắn, cụt đuôi). Còn sót giá đọc bằng chữ → chủ dự án cho Claude sửa.
 - Kiểm: unit 208/208, pytest 349/349 (gồm slow), e2e 20/20, smoke + validate + typecheck + golden `thuong-mai` đạt. Thật: video ghép 701 s quét 438 s, 2 clip đạt 7/7 trong 1104 s. Chưa thử livestream thật.
+
+## 2026-12-16 — Claude: nghiệm thu GĐ 4 (GD4-DANG-CO-DUYET), gộp main (chưa đẩy)
+- Thẻ "Lịch đăng" trên Dashboard: duyệt có phiếu, hẹn giờ, mở đúng trang + đúng tệp + chép sẵn chữ cho TikTok/Facebook; không kết nối tài khoản. Codex làm lõi (1 vòng sửa), Antigravity làm giao diện.
+- Lỗi bắt được khi thử thật: đặt giờ dự kiến bị ghi thành "đã hẹn"; bài đã hẹn mở được bản chưa duyệt; rò tệp khi tua video; câu xác nhận giá lẫn chữ thừa; khung đỏ trống trong phiếu. Đã sửa, đều có test.
+- Kiểm: unit 234/234, e2e 27/27, smoke + validate + typecheck đạt (không đổi mã `dung-video/` nên không chạy lại pytest). Chưa thử trang TikTok/Facebook thật.

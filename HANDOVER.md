@@ -1,5 +1,12 @@
 # HANDOVER — Tạo video AI
 
+## GĐ 4 ĐÃ GỘP `main` (16/12/2026, chưa đẩy) — bàn duyệt và lịch đăng
+- Dashboard có thẻ **🗓️ Lịch đăng** (`dashboard/lich-dang.js`): lịch theo ngày giờ VN, phiếu duyệt có video + ô xác nhận, nút Đăng chép chữ + mở thư mục chọn sẵn tệp + mở trang chính thức. **Người dùng luôn là người bấm đăng**; máy không tự đánh dấu đã hẹn/đã đăng.
+- Lõi `scripts/lib/lich-dang.mjs`, API `/api/lich-dang*`; sổ `dung-video/thanh-pham/_lich-dang/lich.json` (+ `.bak`, không vào git). Trạng thái tính lúc đọc: video/chữ đổi sau duyệt → tự về chưa duyệt; cụm CHẶN bắt ghi giấy tờ chứng minh.
+- Kiểm: unit 234/234, e2e 27/27, smoke + validate + typecheck đạt; dùng thử 1366 px và 390 px trên bản sao. **Chưa thử với trang TikTok/Facebook thật** (cần đăng nhập) — địa chỉ ở hằng `PAGES` trong `lich-dang.mjs`.
+- TikTok không duyệt công cụ tự đăng lên tài khoản của chính mình → không làm API TikTok. Facebook tự đăng qua Graph API: để sau (TASK GD4 mục Điều tra).
+- Giới hạn: phiếu kiểm không quét lại chữ nếu sửa tay tệp caption (chỉ bắt duyệt lại).
+
 ## GĐ 3 ĐÃ GỘP `main` + ĐẨY (16/12/2026) — cắt video dài / livestream thành clip ngắn
 - `kvai cat-dai quet <video>` nghe nhanh bằng `large-v3-turbo` (~0,6 lần thời lượng, ngắt giữa chừng chạy tiếp được) → `thanh-pham/_video-dai/<slug>/ung-vien.md`; viết `clip.toml` (skill Luồng 6) → `cat-dai dung <slug>` cắt rồi đưa qua `tu_dong.process_once` (có gói đăng, hiện trên Dashboard). Làm trọn một lệnh: `cat-dai tu-dong` hoặc kéo thả vào `dung-video/cat-video-dai.bat`.
 - Chọn đoạn 20–75 s theo chỗ ngừng thật + từ khóa (`mau-dang/cat-dai.toml`); loại đoạn có số điện thoại, bỏ đoạn nói lặp; cảnh báo giá theo thời điểm, cụm CHẶN, tên khách, dài hơn 60 s.
@@ -16,24 +23,8 @@
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.
 
 - **Ngày:** 2026-12-16
-- **Agent:** Antigravity hoàn tất GĐ 4 phần B (giao diện Lịch đăng + E2E), nhánh `task/GD4-DANG-CO-DUYET` (16/12/2026)
-- **Mã task:** `GD4-DANG-CO-DUYET` · **Nhánh:** `task/GD4-DANG-CO-DUYET`
-- **Trạng thái Phần A (Codex, đã nghiệm thu `4d3333a`):** Hoàn tất lõi + API + unit test (`scripts/lib/lich-dang.mjs`, `scripts/tests/lich-dang.test.mjs`).
-- **Đã làm Phần B (B1–B7):**
-  - Thêm thẻ `<details id="lich-dang-panel" data-testid="lich-dang-card">` ngay dưới `#tu-dong-panel` cùng vùng lưới `lich-dang` trong `.command-bar` (`dashboard/index.html`, `dashboard/styles.css`).
-  - Xây dựng toàn bộ giao diện trong `dashboard/lich-dang.js` (không sửa `dashboard/app.js`, `scripts/`, `dung-video/`): dòng tóm tắt `lich-dang-summary`, lịch gom nhóm theo giờ Việt Nam (`Asia/Ho_Chi_Minh`: Quá giờ / Hôm nay / Ngày mai / Thứ + dd/mm, bài `da-dang` trong 7 ngày, xử lý `mat_goi`), bộ lọc 4 nhóm có đếm, danh sách clip phân trang 10 + "Xem thêm", đầy đủ nút/nhãn theo trạng thái (B3), phiếu duyệt `<dialog data-testid="lich-dang-phieu">` (xem video tại chỗ, đổi 9:16/4:5 trên Facebook, hộp CHẶN đếm ký tự ≥ 15, ô tích không tích sẵn, không có nút tích hết, giờ dự kiến không tự đổi sang `da-hen`, 409 đổi nội dung tự tải lại và bỏ hết tích, Esc/✕ dừng video gỡ `src` và trả focus), luồng "Đăng lên …" đúng thứ tự (1) chép chữ đã tải sẵn → (2) `POST /mo` → (3) `window.open` + khung 3 bước `lich-dang-buoc` giữ nguyên khi tải lại tab; chống XSS bằng `textContent`; phản hồi 390px (nút ≥ 44px, phiếu toàn màn hình, video ≤ 50% màn hình, không tràn ngang) và 1366px (phiếu 2 cột).
-  - Viết E2E `tests/e2e/lich-dang.spec.ts` (7 ca trên `E2E_DATA_ROOT`, dọn sạch sau chạy, chặn `window.open` không mở `tiktok.com`/`facebook.com`).
-- **Chưa làm / Chờ bước tiếp theo:** Chờ Claude nghiệm thu Phần B và duyệt gộp nhánh `task/GD4-DANG-CO-DUYET` (chưa push, chưa merge). Không chạy cả bộ e2e khác theo yêu cầu task.
-- **Lệnh đã chạy & kết quả:**
-  - `npx.cmd playwright test tests/e2e/lich-dang.spec.ts` → **7/7 đạt** (0 lỗi console ngoài ca 409 chủ ý, 0 pageerror).
-  - `npm.cmd test` → **234/234 đạt**.
-  - `node scripts/validate-assets.mjs` → **đạt** (còn cảnh báo PNG tách nền thiếu có sẵn).
-  - `git diff --check` → **sạch**.
-- **Rủi ro / Lưu ý:**
-  - Không phát hiện thiếu trường nào ở API Phần A.
-  - Ở `390px` khi màn hình rất thấp hoặc bàn phím ảo mở, người dùng cuộn dọc trong `.lich-dang-body` (`max-height: 70vh`) để tránh bị thanh lệnh dính `.command-bar` che mất phần dưới.
-  - Trong khung 3 bước, nếu trình duyệt chặn quyền clipboard ở HTTP không an toàn hoặc mất user activation, giao diện tự mở ô chữ `readonly` để bôi đen sao chép thủ công.
-- **Tệp Phần B:** `dashboard/index.html`, `dashboard/styles.css`, `dashboard/lich-dang.js`, `tests/e2e/lich-dang.spec.ts`, `HANDOVER.md`.
+- **Agent:** Claude (không có thợ đang ghi)
+- **Nhánh:** `main`
 
 ## Mô-đun `dung-video/` (gộp 09/12/2026)
 

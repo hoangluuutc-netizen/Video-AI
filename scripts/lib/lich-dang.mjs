@@ -361,7 +361,7 @@ export function createLichDangService({ root = process.cwd(), now = () => new Da
     try { url = new URL(value); } catch { throw failure(400, 'Liên kết trang không hợp lệ.'); }
     const host = url.hostname.toLowerCase();
     const valid = url.protocol === 'https:' && (channel === 'tiktok' ? (host === 'tiktok.com' || host.endsWith('.tiktok.com')) : (host === 'facebook.com' || host.endsWith('.facebook.com') || host === 'fb.watch' || host.endsWith('.fb.watch')));
-    if (!valid) throw failure(400, 'Liên kết cần https và đúng miền TikTok/Facebook.');
+    if (!valid) throw failure(400, 'Link chưa đúng. Hãy dán link bài đăng trên TikTok hoặc Facebook, bắt đầu bằng https://.');
     return url.href;
   }
   const transitions = {

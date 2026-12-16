@@ -199,6 +199,7 @@ test('2 — Luồng trọn: xem, duyệt kèm giờ dự kiến, Đăng 3 bướ
     await ttRow.getByRole('button', { name: 'Xem và duyệt' }).click();
     const dialog = page.getByTestId('lich-dang-phieu');
     await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.lich-dang-banner--loi')).toBeHidden(); // chưa có lỗi thì không hiện khung đỏ trống
     await expect(dialog).toContainText('Ví da bò may tay tỉ mỉ');
 
     // Tích đủ các ô xác nhận
