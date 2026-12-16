@@ -27,6 +27,7 @@ function json(res, status, value) {
   res.end(JSON.stringify(value));
 }
 const fail = (status, output) => Object.assign(new Error(output), { status });
+const pidAlive = (pid) => { try { process.kill(Number(pid), 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const isSafeSlug = (s) => typeof s === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s) && s.length <= 60;
 
 async function readJson(file, fallback) {
@@ -46,9 +47,14 @@ function within(base, file) {
   return rel !== '' && !rel.startsWith(`..${path.sep}`) && rel !== '..' && !path.isAbsolute(rel);
 }
 
+// Windows: python chạy tách rời sẽ tự bật một cửa sổ đen, người dùng đóng nó là máy ngừng dựng. Node trung gian cho python một cửa sổ ẩn mà vẫn sống khi Dashboard tắt.
+const HIDDEN_RELAY = "const [f,...a]=process.argv.slice(1);require('node:child_process').spawn(f,a,{stdio:'inherit',windowsHide:true}).on('error',()=>process.exit(127)).on('exit',(c)=>process.exit(c??1))";
+export const spawnHidden = (file, args, options) => process.platform === 'win32'
+  ? spawn(process.execPath, ['-e', HIDDEN_RELAY, file, ...args], options) : spawn(file, args, options);
+
 export function createXuongService({ root = process.cwd(), kvaiRoot = process.env.XUONG_KVAI_ROOT || path.join(root, 'dung-video'),
   probeVideo = defaultProbe, freeBytes = async (dir) => { const s = await fsp.statfs(dir); return Number(s.bavail) * Number(s.bsize); },
-  startRunner, stopRunner, openFile, spawnProcess = spawn, now = Date.now } = {}) {
+  startRunner, stopRunner, openFile, spawnProcess = spawnHidden, now = Date.now } = {}) {
   root = path.resolve(root); kvaiRoot = path.resolve(kvaiRoot);
   const dataRoot = path.join(root, 'dung-video');
   const inbox = path.join(dataRoot, 'dau-vao', 'tu-dong');
@@ -59,7 +65,10 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
   let runnerError = null;
   let activeChild = null;
   let startFlight = null;
-  let runAgain = false;
+  let queueWanted = false;
+  let queueTimer = null;
+  let queueCheckFlight = null;
+  let lastStartSnapshot = null;
 
   async function queueSnapshot() {
     const state = await getJobs();
@@ -72,28 +81,19 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
     return content.trim().split(/\r?\n/).at(-1)?.slice(-240) || 'Chưa có dòng nhật ký.';
   }
 
-  function scheduleRestart(child, before) {
+  function scheduleQueueCheck(delay = 5000) {
+    if (!queueWanted || queueTimer) return;
+    queueTimer = setTimeout(() => {
+      queueTimer = null;
+      ensureQueueRunner().catch((e) => { runnerError = `Không kiểm tra được hàng chờ: ${e.message}`; scheduleQueueCheck(); });
+    }, delay);
+    queueTimer.unref?.();
+  }
+
+  function scheduleRestart(child) {
     child.once?.('exit', () => void (async () => {
       if (activeChild === child) activeChild = null;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      const state = await getJobs();
-      const pending = state.cho_chay || (await fsp.readdir(path.join(storeDir, 'lenh')).catch(() => [])).length > 0;
-      const explicitlyRequested = runAgain;
-      runAgain = false;
-      if (!pending && !explicitlyRequested) { retryCount = 0; return; }
-      const beat = await readJson(path.join(storeDir, 'nhip.json'), null);
-      const owner = await readJson(path.join(storeDir, 'xuong-chay.json'), null);
-      if (beat?.ma && beat.ma === owner?.ma && Number.isFinite(Date.parse(beat.luc)) && now() - Date.parse(beat.luc) <= 90_000) {
-        try { process.kill(Number(beat.pid), 0); return; } catch (e) { if (e.code === 'EPERM') return; }
-      }
-      const after = await queueSnapshot();
-      if (after !== before) retryCount = 0;
-      else retryCount += 1;
-      if (!explicitlyRequested && retryCount >= 3) {
-        runnerError = `Máy dựng đã dừng nhiều lần. Nhật ký cuối: ${await lastLogLine()}`;
-        return;
-      }
-      await start();
+      await ensureQueueRunner();
     })().catch((e) => { runnerError = `Không khởi động lại được máy dựng: ${e.message}`; }));
     child.on?.('error', (error) => { runnerError = `Không khởi động được máy dựng: ${error.message}`; });
   }
@@ -103,7 +103,6 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
     const usedIds = new Set((Array.isArray(records?.viec) ? records.viec : []).filter((x) => x && typeof x === 'object').map((x) => x.slug));
     for (let i = 1; ; i++) {
       const slug = i === 1 ? baseSlug : `${baseSlug.slice(0, Math.max(1, 57 - String(i).length))}-${i}`;
-      const dir = path.join(inbox, slug);
       let collision = reservations.has(slug) || usedIds.has(slug) || fs.existsSync(path.join(output, slug));
       const reservedHere = !collision;
       if (reservedHere) reservations.add(slug);
@@ -118,7 +117,7 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
           }
         }
       }
-      if (!collision) return { slug, dir };
+      if (!collision) return { slug };
       if (reservedHere) reservations.delete(slug);
     }
   }
@@ -141,7 +140,7 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
   async function startImpl() {
     if (process.env.DASHBOARD_KHONG_CHAY_KVAI === '1') return { chay: 'tat' };
     if (startRunner) return await startRunner();
-    if (activeChild && activeChild.exitCode === null) { runAgain = true; return { chay: 'bat', pid: activeChild.pid }; }
+    if (activeChild && activeChild.exitCode === null) return { chay: 'bat', pid: activeChild.pid };
     const python = path.join(kvaiRoot, '.venv', 'Scripts', 'python.exe');
     if (!fs.existsSync(python)) return { chay: 'thieu-cai-dat' };
     await fsp.mkdir(storeDir, { recursive: true });
@@ -162,13 +161,14 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
       args.push('--thu-muc', path.join(root, 'dung-video', 'dau-vao', 'tu-dong'), '--work-root', path.join(root, 'dung-video'));
     }
     const before = await queueSnapshot();
+    lastStartSnapshot = before;
     const logFd = fs.openSync(log, 'a');
     let child;
     try { child = spawnProcess(python, args, { cwd: kvaiRoot, env, detached: true, windowsHide: true, stdio: ['ignore', logFd, logFd] }); }
     finally { fs.closeSync(logFd); }
     activeChild = child;
     runnerError = null;
-    scheduleRestart(child, before);
+    scheduleRestart(child);
     child.once?.('error', () => { if (activeChild === child) activeChild = null; });
     child.unref();
     await fsp.writeFile(ownerPath, JSON.stringify({ ma: code, luc: new Date(now()).toISOString() }) + '\n', 'utf8');
@@ -176,10 +176,63 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
   }
 
   async function start() {
-    if (activeChild && activeChild.exitCode === null) { runAgain = true; return { chay: 'bat', pid: activeChild.pid }; }
-    if (startFlight) { runAgain = true; return startFlight; }
+    if (process.env.DASHBOARD_KHONG_CHAY_KVAI === '1') return { chay: 'tat' };
+    if (startRunner) return await startRunner();
+    retryCount = 0;
+    queueWanted = true;
+    if (activeChild && activeChild.exitCode === null) {
+      const result = { chay: 'bat', pid: activeChild.pid };
+      scheduleQueueCheck();
+      return result;
+    }
+    if (startFlight) return startFlight;
     startFlight = startImpl();
-    try { return await startFlight; } finally { startFlight = null; }
+    try {
+      const result = await startFlight;
+      if (result.chay === 'bat') lastStartSnapshot = await queueSnapshot();
+      scheduleQueueCheck();
+      return result;
+    } finally { startFlight = null; }
+  }
+
+  async function ensureQueueRunner() {
+    if (!queueWanted) return;
+    if (queueCheckFlight) return queueCheckFlight;
+    queueCheckFlight = (async () => {
+      const state = await getJobs();
+      const commandPending = (await fsp.readdir(path.join(storeDir, 'lenh')).catch(() => [])).length > 0;
+      if (!state.cho_chay && !commandPending) {
+        queueWanted = false; retryCount = 0; lastStartSnapshot = null;
+        if (queueTimer) clearTimeout(queueTimer);
+        queueTimer = null;
+        return;
+      }
+      if (activeChild && activeChild.exitCode === null) { scheduleQueueCheck(); return; }
+      if (startFlight) { scheduleQueueCheck(); return; }
+      const beat = await readJson(path.join(storeDir, 'nhip.json'), null);
+      const owner = await readJson(path.join(storeDir, 'xuong-chay.json'), null);
+      let foreignAlive = false;
+      if (beat?.ma && beat.ma === owner?.ma && Number.isFinite(Date.parse(beat.luc)) && now() - Date.parse(beat.luc) <= 90_000) {
+        try { process.kill(Number(beat.pid), 0); foreignAlive = true; } catch (e) { foreignAlive = e.code === 'EPERM'; }
+      }
+      if (foreignAlive) { scheduleQueueCheck(); return; }
+
+      const snapshot = await queueSnapshot();
+      if (lastStartSnapshot !== null && snapshot !== lastStartSnapshot) retryCount = 0;
+      else if (lastStartSnapshot !== null) retryCount++;
+      if (retryCount >= 3) {
+        runnerError = `Máy dựng đã dừng nhiều lần. Nhật ký cuối: ${await lastLogLine()}`;
+        queueWanted = false;
+        return;
+      }
+      lastStartSnapshot = snapshot;
+      try {
+        const result = await startImpl();
+        if (result.chay === 'thieu-cai-dat' || result.chay === 'tat') { queueWanted = false; return; }
+      } catch (e) { runnerError = `Không khởi động lại được máy dựng: ${e.message}`; }
+      scheduleQueueCheck();
+    })().finally(() => { queueCheckFlight = null; });
+    return queueCheckFlight;
   }
 
   async function getJobs() {
@@ -228,14 +281,12 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
     }
     await scan(inbox);
     let heartbeat = await readJson(path.join(storeDir, 'nhip.json'), null);
-    const pidAlive = (pid) => { try { process.kill(Number(pid), 0); return true; } catch (e) { return e.code === 'EPERM'; } };
     const heartbeatFresh = heartbeat && Number.isFinite(Date.parse(heartbeat.luc)) && now() - Date.parse(heartbeat.luc) <= 90_000 && pidAlive(heartbeat.pid);
     const owner = await readJson(path.join(storeDir, 'xuong-chay.json'), null);
     const doXuong = Boolean(heartbeatFresh && owner?.ma && owner.ma === heartbeat.ma);
-    const lockAlive = false; // .khoa now shows a PID only; the OS byte lock owns exclusivity.
     const jobs = await Promise.all([...records, ...discovered].map(async (item) => {
       const state = String(item.trang_thai || 'cho');
-      const crashed = state.startsWith('dang-') && !heartbeatFresh && !lockAlive;
+      const crashed = state.startsWith('dang-') && !heartbeatFresh;
       const normalized = retryIds.has(item.id) ? 'cho' : crashed ? 'bi-ngat' : state;
       const group = ['cho', 'dang-chuan-bi', 'dang-dung'].includes(normalized) ? 'dang-lam' :
         normalized === 'can-xem' ? 'can-xem' : normalized === 'xong' ? 'xong' : 'loi';
@@ -257,7 +308,7 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
     }));
     const rank = (x) => x.tinh_trang.startsWith('dang-') ? 0 : x.tinh_trang === 'cho' ? 1 : 2;
     jobs.sort((a, b) => rank(a) - rank(b) || (rank(a) < 2 ? String(a.tao_luc).localeCompare(String(b.tao_luc)) : String(b.tao_luc).localeCompare(String(a.tao_luc))));
-    return { may_dang_chay: Boolean(heartbeatFresh || lockAlive), do_xuong_chay: doXuong, cho_chay: jobs.some((x) => x.tinh_trang === 'cho') || retryIds.size > 0, loi: runnerError, viec: jobs.slice(0, 100) };
+    return { may_dang_chay: Boolean(heartbeatFresh), do_xuong_chay: doXuong, cho_chay: jobs.some((x) => x.tinh_trang === 'cho') || retryIds.size > 0, loi: runnerError, viec: jobs.slice(0, 100) };
   }
 
   async function qcMessage(folder) {
@@ -337,7 +388,7 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
     await cleanupParts();
     const originalName = path.basename(url.searchParams.get('ten') || 'video');
     const baseSlug = slugXuong(path.parse(originalName).name);
-    const { slug, dir } = await chooseName(baseSlug, extRaw);
+    const { slug } = await chooseName(baseSlug, extRaw);
     const targetDir = product ? path.join(inbox, product) : inbox;
     let madeProduct = false;
     if (product && !fs.existsSync(targetDir)) { await fsp.mkdir(targetDir, { recursive: true }); madeProduct = true; }
@@ -453,9 +504,19 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
             throw fail(409, 'Việc này không còn chạy.');
           }
           const beat = await readJson(path.join(storeDir, 'nhip.json'), null);
-          if (stopRunner) await stopRunner(beat?.pid);
-          else if (process.env.DASHBOARD_KHONG_CHAY_KVAI !== '1' && process.platform === 'win32') await execFileAsync('taskkill', ['/PID', String(beat.pid), '/T', '/F'], { windowsHide: true });
-          if (activeChild && activeChild.exitCode === null) runAgain = true;
+          try {
+            if (stopRunner) await stopRunner(beat?.pid);
+            else if (process.env.DASHBOARD_KHONG_CHAY_KVAI !== '1' && process.platform === 'win32') await execFileAsync('taskkill', ['/PID', String(beat.pid), '/T', '/F'], { windowsHide: true });
+          } catch {
+            // taskkill báo lỗi cả khi chỉ một ffmpeg con vừa tự thoát, nên xét máy dựng còn sống thật hay không.
+            for (let i = 0; i < 30 && pidAlive(beat?.pid); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+            if (pidAlive(beat?.pid)) throw fail(500, 'Chưa dừng được máy dựng. Đợi vài giây rồi bấm Dừng lại.');
+          }
+          const oldChild = activeChild;
+          if (oldChild && oldChild.exitCode === null) {
+            await Promise.race([new Promise((resolve) => oldChild.once('exit', resolve)), new Promise((resolve) => setTimeout(resolve, 5000))]);
+          }
+          await start();
           return json(res, 200, { ok: true });
         }
         if (url.pathname.endsWith('/mo')) {
@@ -472,14 +533,6 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
       }
       return json(res, 404, { ok: false, output: 'Không tìm thấy tuyến.' });
     } catch (e) { return json(res, e.status || 500, { ok: false, output: e.message || 'Có lỗi khi xử lý yêu cầu.' }); }
-  }
-  async function findInputBySlug(slug) {
-    const found = [];
-    async function walk(dir) { for (const ent of await fsp.readdir(dir, { withFileTypes: true }).catch(() => [])) {
-      const full = path.join(dir, ent.name); if (ent.isDirectory() && !ent.isSymbolicLink()) await walk(full);
-            else if (ent.isFile() && slugXuong(path.parse(ent.name).name) === slug) found.push(full);
-    } }
-    await walk(inbox); return found;
   }
   return { root, kvaiRoot, inbox, output, storeDir, getJobs, choices, start, handle, serveVideo, reservations };
 }

@@ -50,7 +50,7 @@ def _atomic(path: Path, payload: dict) -> None:
 
 def _acquire(lock: Path) -> None:
     lock.parent.mkdir(parents=True, exist_ok=True)
-    key = str(lock.resolve())
+    key = os.path.abspath(lock)
     if key in _HELD_LOCKS:
         raise RuntimeError("Thư mục tự động đang chạy ở tiến trình hiện tại.")
     guard = lock.with_name(lock.name + ".giu")
@@ -58,9 +58,6 @@ def _acquire(lock: Path) -> None:
     try:
         if os.name == "nt":
             import msvcrt
-            stream.seek(0)
-            if not stream.read(1):
-                stream.seek(0); stream.write(b"0"); stream.flush()
             stream.seek(0)
             try:
                 msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
@@ -74,7 +71,10 @@ def _acquire(lock: Path) -> None:
                 fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
                 raise RuntimeError("Thư mục tự động đang chạy.") from exc
-        lock.write_text(str(os.getpid()), encoding="ascii")
+        try:
+            lock.write_text(str(os.getpid()), encoding="ascii")
+        except OSError:
+            pass
         _HELD_LOCKS[key] = stream
     except BaseException:
         stream.close()
@@ -82,10 +82,14 @@ def _acquire(lock: Path) -> None:
 
 
 def _release(lock: Path) -> None:
-    key = str(lock.resolve())
+    key = os.path.abspath(lock)
     stream = _HELD_LOCKS.pop(key, None)
     if stream is not None:
         try:
+            try:
+                lock.unlink(missing_ok=True)
+            except OSError:
+                pass
             if os.name == "nt":
                 import msvcrt
                 stream.seek(0); msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
@@ -94,7 +98,6 @@ def _release(lock: Path) -> None:
                 fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
         finally:
             stream.close()
-        lock.unlink(missing_ok=True)
 
 
 class _Heartbeat:
@@ -234,6 +237,7 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
             old = index.get(item_id)
             if not old or old.get("trang_thai") == "cho":
                 candidates.append(path)
+        candidates.sort(key=lambda path: (path.stat().st_mtime_ns, path.as_posix().lower()))
         if stable_s > 0 and candidates:
             first = {str(p): (p.stat().st_size, p.stat().st_mtime_ns) for p in candidates
                      if not p.with_name(p.name + ".kvai.json").is_file()}

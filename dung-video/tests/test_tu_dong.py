@@ -54,6 +54,32 @@ def test_once_processes_without_touching_source_or_overwriting_plan(tmp_path, mo
     assert raw.exists()
 
 
+def test_processes_candidates_by_modified_time_before_filename(tmp_path, monkeypatch):
+    project = tmp_path / "project"; cfg = make_cfg(project)
+    inbox = tmp_path / "inbox"; inbox.mkdir()
+    paths = [inbox / name for name in ("mot.mp4", "hai.mp4", "ba.mp4")]
+    for path in paths:
+        path.write_bytes(path.stem.encode())
+    # Alphabetical order is ba, hai, mot; queue order should be mot, hai, ba.
+    for path, stamp in zip(paths, (100, 200, 300)):
+        os.utime(path, ns=(stamp * 1_000_000_000, stamp * 1_000_000_000))
+    work = tmp_path / "work"
+    seen = []
+
+    def fake_run(raw, _style, _config, cont=False, **kwargs):
+        if not cont:
+            seen.append(raw.name)
+            folder = kwargs["work_root"] / "thanh-pham" / raw.stem / "work"
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "edit_plan.draft.json").write_text("{}", encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(tu_dong.pipeline, "run", fake_run)
+    monkeypatch.setattr("kvai.goi_dang.create", lambda slug, *_a, **_k: work / "thanh-pham" / slug / "goi-dang")
+    tu_dong.process_once(cfg, inbox, work, stable_s=0)
+    assert seen == ["mot.mp4", "hai.mp4", "ba.mp4"]
+
+
 def test_lock_uses_operating_system_owner_not_pid_text(tmp_path):
     lock = tmp_path / "lock"; lock.write_text("123", encoding="ascii")
     tu_dong._acquire(lock)
@@ -113,6 +139,88 @@ except RuntimeError:
     assert contender.stdout.strip().startswith("WIN ")
     lock.write_text(str(os.getpid()), encoding="ascii")
     tu_dong._acquire(lock)  # Old PID text is informational; the OS lock decides.
+    tu_dong._release(lock)
+
+
+def test_real_lock_owner_is_reported_as_busy_not_a_system_error(tmp_path, capsys):
+    cfg = make_cfg(tmp_path / "project")
+    root = tmp_path / "work"
+    lock = root / "thanh-pham" / "_tu-dong" / ".khoa"
+    code = "import sys,time; from pathlib import Path; from kvai.tu_dong import _acquire; _acquire(Path(sys.argv[1])); print('HELD', flush=True); time.sleep(30)"
+    holder = subprocess.Popen([sys.executable, "-c", code, str(lock)], stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True, cwd=Path(__file__).parents[1])
+    try:
+        assert holder.stdout.readline().strip() == "HELD"
+        with pytest.raises(RuntimeError, match=r"^Thư mục tự động đang chạy\.$"):
+            tu_dong._acquire(lock)
+        assert tu_dong.watch(cfg, work_root=root, den_het=True) == 1
+        assert capsys.readouterr().out.strip() == "Thư mục tự động đang chạy."
+    finally:
+        holder.kill()
+        holder.wait(timeout=10)
+
+
+def test_real_processes_repeatedly_acquire_and_release_without_leaking(tmp_path):
+    lock = tmp_path / "shared" / ".khoa"
+    code = r'''import json,sys,time
+from pathlib import Path
+from kvai.tu_dong import _acquire,_release,_HELD_LOCKS
+original_resolve=Path.resolve; resolve_calls=0
+def unstable_resolve(self,*args,**kwargs):
+ global resolve_calls
+ resolved=original_resolve(self,*args,**kwargs)
+ if self.name=='.khoa':
+  resolve_calls+=1
+  if resolve_calls%2==0: return type(resolved)('\\\\?\\'+str(resolved))
+ return resolved
+Path.resolve=unstable_resolve
+p=Path(sys.argv[1]); deadline=time.monotonic()+5; count=0
+while time.monotonic()<deadline:
+ try:
+  _acquire(p)
+ except RuntimeError:
+  time.sleep(.001); continue
+ try:
+  count+=1
+ finally:
+  _release(p)
+  if _HELD_LOCKS: raise AssertionError(f"leaked locks: {_HELD_LOCKS!r}")
+print(json.dumps({'count':count}))'''
+    children = [subprocess.Popen([sys.executable, "-c", code, str(lock)], stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True, cwd=Path(__file__).parents[1]) for _ in range(3)]
+    results = []
+    for child in children:
+        out, err = child.communicate(timeout=15)
+        assert child.returncode == 0, err
+        results.append(json.loads(out)['count'])
+    assert all(count >= 50 for count in results), results
+
+
+def test_display_lock_file_errors_do_not_break_os_lock(tmp_path, monkeypatch):
+    lock = tmp_path / ".khoa"
+    original_write = Path.write_text
+    original_unlink = Path.unlink
+
+    def fail_display_write(self, *args, **kwargs):
+        if self == lock:
+            raise PermissionError("display metadata unavailable")
+        return original_write(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", fail_display_write)
+    tu_dong._acquire(lock)
+    with pytest.raises(RuntimeError, match="đang chạy"):
+        tu_dong._acquire(lock)
+
+    def fail_display_unlink(self, *args, **kwargs):
+        if self == lock:
+            raise PermissionError("display metadata unavailable")
+        return original_unlink(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", fail_display_unlink)
+    tu_dong._release(lock)
+    monkeypatch.setattr(Path, "write_text", original_write)
+    monkeypatch.setattr(Path, "unlink", original_unlink)
+    tu_dong._acquire(lock)
     tu_dong._release(lock)
 
 
@@ -256,6 +364,8 @@ def test_sidecar_selects_style_per_video_and_keeps_original_name(tmp_path, monke
         dna.mkdir(parents=True); (dna / "current.txt").write_text("v1", encoding="utf-8")
     first = inbox / "one.mp4"; first.write_bytes(b"one")
     second = inbox / "hai.mp4"; second.write_bytes(b"two")
+    os.utime(second, ns=(1_000_000_000, 1_000_000_000))
+    os.utime(first, ns=(2_000_000_000, 2_000_000_000))
     (first.with_name(first.name + ".kvai.json")).write_text(
         json.dumps({"version": 1, "phong_cach": "dien-anh", "ten_goc": "Tên gốc.MP4", "unknown": 1}), encoding="utf-8")
     (second.with_name(second.name + ".kvai.json")).write_text(

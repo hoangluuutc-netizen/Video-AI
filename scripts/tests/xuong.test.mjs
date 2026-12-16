@@ -7,7 +7,7 @@ import http from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { spawn } from 'node:child_process';
-import { createXuongService, handleXuongRequest, slugXuong } from '../lib/xuong.mjs';
+import { createXuongService, handleXuongRequest, slugXuong, spawnHidden } from '../lib/xuong.mjs';
 
 async function fixture(t, options = {}) {
   const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'gd5-xuong-'));
@@ -202,6 +202,185 @@ test('runner uses one real child for close starts, writes its code to log and re
   await Promise.all(children.map((child) => child.exitCode === null ? new Promise((resolve) => child.once('exit', resolve)) : Promise.resolve()));
   const lines = (await fs.promises.readFile(logPath, 'utf8')).trim().split(/\r?\n/);
   assert.equal(lines.filter((line) => line === `runner ${owner.ma}`).length, 2, 'mã chủ được giữ nguyên qua lượt khởi động lại');
+});
+
+test('a restarted dashboard resumes queued work after the lock owner stops', async (t) => {
+  const prev = process.env.DASHBOARD_KHONG_CHAY_KVAI; delete process.env.DASHBOARD_KHONG_CHAY_KVAI;
+  t.after(() => { if (prev === undefined) delete process.env.DASHBOARD_KHONG_CHAY_KVAI; else process.env.DASHBOARD_KHONG_CHAY_KVAI = prev; });
+  const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'gd5-resume-real-'));
+  t.after(() => fs.promises.rm(root, { recursive: true, force: true }));
+  const kvaiRoot = path.join(root, 'dung-video');
+  const py = path.join(kvaiRoot, '.venv', 'Scripts', 'python.exe');
+  await fs.promises.mkdir(path.dirname(py), { recursive: true }); await fs.promises.writeFile(py, 'fake runner marker');
+  const storeDir = path.join(root, 'dung-video', 'thanh-pham', '_tu-dong');
+  await fs.promises.mkdir(storeDir, { recursive: true });
+  await fs.promises.writeFile(path.join(storeDir, 'so-viec.json'), JSON.stringify({ version: 1, viec: [
+    { id: 'running', slug: 'running', nguon: 'running.mp4', trang_thai: 'dang-dung', buoc: 'dung', phong_cach: 'thuong-mai', tao_luc: '2026-01-01T00:00:00Z' },
+    ...['one', 'two'].map((slug) => ({ id: slug, slug, nguon: `${slug}.mp4`, trang_thai: 'cho', phong_cach: 'thuong-mai', tao_luc: '2026-01-01T00:00:01Z' }))
+  ] }));
+  let foreignLock = true; let launches = 0; const ownChildren = [];
+  const serviceOptions = {
+    root, kvaiRoot,
+    spawnProcess: (_file, args, options) => {
+      launches++;
+      const script = `if (${JSON.stringify(launches)} === 1 && ${JSON.stringify(foreignLock)}) process.exit(1); process.stdout.write('started\\n'); setTimeout(() => process.exit(0), 1200)`;
+      const child = spawn(process.execPath, ['-e', script], options); ownChildren.push(child); return child;
+    }
+  };
+  t.after(() => { for (const child of ownChildren) if (child.exitCode === null) child.kill(); });
+  const firstService = createXuongService(serviceOptions);
+  const ownerCode = '0123456789abcdef0123456789abcdef';
+  await fs.promises.writeFile(path.join(storeDir, 'xuong-chay.json'), JSON.stringify({ ma: ownerCode }));
+  await fs.promises.writeFile(path.join(storeDir, 'nhip.json'), JSON.stringify({ pid: process.pid, luc: new Date().toISOString(), ma: ownerCode }));
+  await firstService.start();
+  const firstFailed = Date.now() + 3000;
+  while (Date.now() < firstFailed && ownChildren.length < 1) await new Promise((resolve) => setTimeout(resolve, 20));
+  while (Date.now() < firstFailed && ownChildren[0]?.exitCode === null) await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(ownChildren[0]?.exitCode, 1, 'tiến trình mới ban đầu thoát vì khóa giả còn chủ');
+  const stopService = createXuongService({ ...serviceOptions, stopRunner: async () => {
+    foreignLock = false;
+  } });
+  const server = http.createServer((req, res) => void handleXuongRequest(req, res, { service: stopService }));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => { server.closeAllConnections?.(); server.close(resolve); }));
+  const stopped = await Promise.race([
+    postJson(server.address().port, '/api/xuong/dung', { id: 'running' }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('POST /dung không trả lời trong 4 giây')), 4000))
+  ]);
+  assert.equal(stopped.status, 200);
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline && launches < 2) await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(launches, 2, 'máy dựng phải được mở lại đúng một lần');
+  await Promise.all(ownChildren.map((child) => child.exitCode === null ? new Promise((resolve) => child.once('exit', resolve)) : Promise.resolve()));
+});
+
+test('runner retries queued work when a foreign lock owner exits after the first runner', async (t) => {
+  const prev = process.env.DASHBOARD_KHONG_CHAY_KVAI; delete process.env.DASHBOARD_KHONG_CHAY_KVAI;
+  t.after(() => { if (prev === undefined) delete process.env.DASHBOARD_KHONG_CHAY_KVAI; else process.env.DASHBOARD_KHONG_CHAY_KVAI = prev; });
+  const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'gd5-owner-exit-'));
+  t.after(() => fs.promises.rm(root, { recursive: true, force: true }));
+  const kvaiRoot = path.join(root, 'dung-video');
+  const py = path.join(kvaiRoot, '.venv', 'Scripts', 'python.exe');
+  await fs.promises.mkdir(path.dirname(py), { recursive: true }); await fs.promises.writeFile(py, 'fake runner marker');
+  const storeDir = path.join(root, 'dung-video', 'thanh-pham', '_tu-dong');
+  await fs.promises.mkdir(storeDir, { recursive: true });
+  await fs.promises.writeFile(path.join(storeDir, 'so-viec.json'), JSON.stringify({ version: 1, viec: [{ id: 'queued', slug: 'queued', nguon: 'queued.mp4', trang_thai: 'cho', phong_cach: 'thuong-mai' }] }));
+  const lockOwner = spawn(process.execPath, ['-e', "setTimeout(() => process.exit(0), 1800)"], { stdio: 'ignore', windowsHide: true });
+  const ownerCode = 'abcdef0123456789abcdef0123456789';
+  await fs.promises.writeFile(path.join(storeDir, 'xuong-chay.json'), JSON.stringify({ ma: ownerCode }));
+  await fs.promises.writeFile(path.join(storeDir, 'nhip.json'), JSON.stringify({ pid: lockOwner.pid, luc: new Date().toISOString(), ma: ownerCode }));
+  let launches = 0; const children = [];
+  const service = createXuongService({ root, kvaiRoot, spawnProcess: (_file, _args, options) => {
+    launches++;
+    const script = launches === 1 ? 'process.exit(1)' : "setTimeout(() => process.exit(0), 900)";
+    const child = spawn(process.execPath, ['-e', script], options); children.push(child); return child;
+  } });
+  await service.start(); // Explicit user request arms the queue monitor.
+  const exitDeadline = Date.now() + 3000;
+  while (Date.now() < exitDeadline && children[0]?.exitCode === null) await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(children[0]?.exitCode, 1);
+  if (lockOwner.exitCode === null) await new Promise((resolve) => lockOwner.once('exit', resolve));
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline && launches < 2) await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(launches, 2, 'hàng chờ được tiếp tục sau khi chủ khóa bên ngoài thoát');
+  await Promise.all(children.map((child) => child.exitCode === null ? new Promise((resolve) => child.once('exit', resolve)) : Promise.resolve()));
+});
+
+test('queue monitor survives an unreadable job instead of crashing the dashboard', async (t) => {
+  const prev = process.env.DASHBOARD_KHONG_CHAY_KVAI; delete process.env.DASHBOARD_KHONG_CHAY_KVAI;
+  t.after(() => { if (prev === undefined) delete process.env.DASHBOARD_KHONG_CHAY_KVAI; else process.env.DASHBOARD_KHONG_CHAY_KVAI = prev; });
+  const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'gd5-monitor-error-'));
+  const children = [];
+  t.after(async () => {
+    await Promise.all(children.filter((child) => child.exitCode === null).map((child) => new Promise((resolve) => { child.once('exit', resolve); child.kill(); })));
+    await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
+  const kvaiRoot = path.join(root, 'dung-video');
+  const py = path.join(kvaiRoot, '.venv', 'Scripts', 'python.exe');
+  await fs.promises.mkdir(path.dirname(py), { recursive: true }); await fs.promises.writeFile(py, 'fake runner marker');
+  const storeDir = path.join(kvaiRoot, 'thanh-pham', '_tu-dong');
+  await fs.promises.mkdir(storeDir, { recursive: true });
+  const store = path.join(storeDir, 'so-viec.json');
+  const job = (nguon) => JSON.stringify({ version: 1, viec: [{ id: 'queued', slug: 'queued', nguon, trang_thai: 'cho', phong_cach: 'thuong-mai' }] });
+  await fs.promises.writeFile(store, job('queued.mp4'));
+  const unhandled = []; const onUnhandled = (error) => unhandled.push(error);
+  process.on('unhandledRejection', onUnhandled);
+  t.after(() => process.off('unhandledRejection', onUnhandled));
+  const service = createXuongService({ root, kvaiRoot, spawnProcess: (_file, _args, options) => {
+    const child = spawn(process.execPath, ['-e', 'setTimeout(() => process.exit(0), 60000)'], options); children.push(child); return child;
+  } });
+  await service.start();
+  await fs.promises.writeFile(store, job(5));
+  await assert.rejects(service.getJobs());
+  await new Promise((resolve) => setTimeout(resolve, 5600));
+  assert.deepEqual(unhandled.map((e) => e.message), [], 'lỗi lúc kiểm hàng chờ không được làm sập Dashboard');
+  await fs.promises.writeFile(store, job('queued.mp4'));
+  assert.match((await service.getJobs()).loi, /Không kiểm tra được hàng chờ/);
+});
+
+test('hidden launcher keeps arguments, environment, log output and exit code', async (t) => {
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'gd5 cửa sổ ẩn '));
+  t.after(() => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
+  const script = path.join(dir, 'việc.cjs'); const log = path.join(dir, 'ra.log');
+  await fs.promises.writeFile(script, "console.log(JSON.stringify([process.argv.slice(2), process.env.KVAI_XUONG, process.cwd()])); process.exit(3);");
+  const fd = fs.openSync(log, 'a');
+  const child = spawnHidden(process.execPath, [script, '--den-het', '--thu-muc', 'Kho thử "xưởng"'], { cwd: dir, env: { ...process.env, KVAI_XUONG: 'ma-chu' }, detached: true, windowsHide: true, stdio: ['ignore', fd, fd] });
+  fs.closeSync(fd);
+  const code = await new Promise((resolve, reject) => { child.once('exit', resolve); child.once('error', reject); });
+  assert.equal(code, 3);
+  assert.deepEqual(JSON.parse(await fs.promises.readFile(log, 'utf8')), [['--den-het', '--thu-muc', 'Kho thử "xưởng"'], 'ma-chu', dir]);
+  if (process.platform === 'win32') assert.equal(child.spawnargs[1], '-e', 'trên Windows phải đi qua tiến trình trung gian');
+  const missing = spawnHidden(path.join(dir, 'khong-co.exe'), [], { stdio: 'ignore', windowsHide: true });
+  assert.notEqual(await new Promise((resolve) => { missing.once('exit', resolve); missing.once('error', () => resolve('loi')); }), 0);
+});
+
+test('stop trusts whether the runner is really gone, not the kill command exit code', async (t) => {
+  const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'gd5-stop-race-'));
+  const worker = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true });
+  t.after(async () => { worker.kill(); await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+  const storeDir = path.join(root, 'dung-video', 'thanh-pham', '_tu-dong');
+  await fs.promises.mkdir(storeDir, { recursive: true });
+  await fs.promises.writeFile(path.join(storeDir, 'so-viec.json'), JSON.stringify({ version: 1, viec: [{ id: 'running', slug: 'running', nguon: 'running.mp4', trang_thai: 'dang-dung', phong_cach: 'thuong-mai' }] }));
+  await fs.promises.writeFile(path.join(storeDir, 'xuong-chay.json'), JSON.stringify({ ma: 'ma-chu' }));
+  await fs.promises.writeFile(path.join(storeDir, 'nhip.json'), JSON.stringify({ pid: worker.pid, luc: new Date().toISOString(), ma: 'ma-chu' }));
+  let really = false; let starts = 0;
+  const service = createXuongService({ root, startRunner: async () => { starts++; return { chay: 'bat' }; }, stopRunner: async () => {
+    if (really) { worker.kill(); await new Promise((resolve) => worker.once('exit', resolve)); }
+    throw new Error('Command failed: taskkill /PID 1 /T /F ERROR: The operation attempted is not supported.');
+  } });
+  const server = http.createServer((req, res) => void handleXuongRequest(req, res, { service }));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => { server.closeAllConnections?.(); server.close(resolve); }));
+  const alive = await postJson(server.address().port, '/api/xuong/dung', { id: 'running' });
+  assert.equal(alive.status, 500);
+  assert.match(JSON.stringify(alive), /Chưa dừng được máy dựng/); assert.doesNotMatch(JSON.stringify(alive), /taskkill/);
+  assert.equal(starts, 0, 'máy cũ còn sống thì không mở máy mới');
+  really = true;
+  const gone = await postJson(server.address().port, '/api/xuong/dung', { id: 'running' });
+  assert.equal(gone.status, 200); assert.equal(starts, 1, 'máy cũ đã tắt thì hàng chờ phải chạy tiếp');
+});
+
+test('GET does not start a runner for an old queued job', async (t) => {
+  const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'gd5-get-inert-'));
+  t.after(() => fs.promises.rm(root, { recursive: true, force: true }));
+  const kvaiRoot = path.join(root, 'dung-video');
+  const py = path.join(kvaiRoot, '.venv', 'Scripts', 'python.exe');
+  await fs.promises.mkdir(path.dirname(py), { recursive: true }); await fs.promises.writeFile(py, 'fake');
+  const storeDir = path.join(root, 'dung-video', 'thanh-pham', '_tu-dong');
+  await fs.promises.mkdir(storeDir, { recursive: true });
+  await fs.promises.writeFile(path.join(storeDir, 'so-viec.json'), JSON.stringify({ version: 1, viec: [{ id: 'queued', slug: 'queued', nguon: 'queued.mp4', trang_thai: 'cho', phong_cach: 'thuong-mai' }] }));
+  let spawns = 0;
+  const service = createXuongService({ root, kvaiRoot, spawnProcess: () => { spawns++; throw new Error('GET không được mở tiến trình'); } });
+  assert.equal((await service.getJobs()).cho_chay, true);
+  assert.equal(spawns, 0);
+});
+
+test('removed runner helpers were dead code only', async () => {
+  const source = await fs.promises.readFile(new URL('../lib/xuong.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /const lockAlive\s*=\s*false/);
+  assert.doesNotMatch(source, /async function findInputBySlug\s*\(/);
+  assert.doesNotMatch(source, /const dir\s*=\s*path\.join\(inbox, slug\)/);
+  assert.doesNotMatch(source, /\{\s*slug\s*,\s*dir\s*\}/);
 });
 
 test('job book survives concurrent real Python atomic writes and Node reads', async (t) => {
