@@ -357,3 +357,28 @@ def test_interrupted_jobs_are_recovered_only_when_this_call_acquires_lock(tmp_pa
     store.write_text(json.dumps(original), encoding="utf-8")
     rows = tu_dong.process_once(cfg, inbox, root, stable_s=0, _lock_owned=True)
     assert rows[0]["trang_thai"] == "dang-dung" and rows[0]["buoc"] == "dung"
+
+
+def test_default_root_does_not_copy_project_files_onto_themselves(tmp_path, monkeypatch):
+    """Gốc đầu ra trùng gốc dự án (như chay-tu-dong.bat) phải dùng thẳng dự án, không chép tệp đè lên chính nó."""
+    import shutil
+    from types import SimpleNamespace
+    from kvai import pipeline
+    from kvai.config import load_config
+
+    source = Path(__file__).resolve().parent.parent
+    shutil.copytree(source / "dna" / "thuong-mai" / "v1", tmp_path / "dna" / "thuong-mai" / "v1",
+                    ignore=shutil.ignore_patterns("draft", "golden"))
+    (tmp_path / "dna" / "thuong-mai" / "current.txt").write_text("v1\n", encoding="utf-8")
+    cfg = load_config(tmp_path)
+    used = []
+
+    def fake_prep(raw, style, active, san_pham=None, transcript=None):
+        used.append(active)
+        work = tmp_path / "thanh-pham" / "a" / "work"
+        work.mkdir(parents=True, exist_ok=True)
+        return SimpleNamespace(work=work)
+
+    monkeypatch.setattr(pipeline, "prep_run", fake_prep)
+    assert pipeline.run(tmp_path / "a.mp4", "thuong-mai", cfg, work_root=tmp_path) == 0
+    assert used == [cfg]
