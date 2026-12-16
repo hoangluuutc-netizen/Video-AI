@@ -619,8 +619,11 @@ def test_price_detection_uses_accented_price_and_real_money_amounts_only():
     from kvai.cat_dai.chon import _has_price, _warnings
 
     for phrase in ("chỉ 199k thôi", "còn 250 nghìn", "1 triệu 2", "giá 199.000 đồng",
-                   "giảm 50%", "giá chỉ còn một trăm chín chín"):
+                   "giảm 50%", "giá chỉ còn một trăm chín chín",
+                   "chỉ hai trăm năm mươi nghìn thôi", "một triệu hai", "còn 199 ngàn", "ba trăm ngàn một cái"):
         assert _has_price(phrase), phrase
+    for phrase in ("năm hai nghìn không trăm hai mươi sáu", "ví có tám ngăn", "đựng năm trăm cái thẻ"):
+        assert not _has_price(phrase), phrase
     for phrase in ("hôm nay tôi xin gửi đến quý vị", "gia thật gia bò", "bấm vào giả hàng",
                    "giá trị của nó", "gia đình mình", "đánh giá năm sao", "đồng hồ đẹp",
                    "anh đồng ý không", "ba ngăn đựng thẻ", "hôm nay giới thiệu chiếc ví",

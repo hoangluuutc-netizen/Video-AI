@@ -526,3 +526,8 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 - `kvai bien-the`: 2–5 biến thể quảng cáo Facebook từ một video đã dựng (hook, câu mở đầu trích lời thật, cắt phần kết, thẻ cuối CTA), CSV tên quảng cáo, phiếu kiểm; Dashboard có số biến thể + liên kết.
 - Codex 2 vòng sửa: phụ đề mở đầu lẫn chữ ngoài câu trích, 1.8 s lặng đầu, nhầm đơn vị khung mẫu/giây, dời cả câu. Hết 2 vòng còn lỗi làm tròn chặn nhầm 227/471 câu → chủ dự án cho Claude sửa (kẹp mốc + test).
 - Kiểm: unit 208/208, pytest 291/291 (gồm slow), e2e 20/20, smoke + validate + typecheck đạt. Thật: 6 video 134 s; "50%", "199k", "duy nhất" bị chặn, bảng và phiếu cũ giữ nguyên.
+
+## 2026-12-16 — Claude: nghiệm thu GĐ 3 (GD3-CAT-VIDEO-DAI), gộp main (chưa đẩy)
+- `kvai cat-dai` (quet / dung / tu-dong) + `cat-video-dai.bat`: nghe nhanh video dài, chọn đoạn theo chỗ ngừng thật và từ khóa, cắt rồi dựng qua dây chuyền sẵn có.
+- Codex 2 vòng sửa (clip bị khóa không dựng lại, mở giữa câu, dò lặng hỏng khi có tiếng nền, luật "ý lặp" loại oan, PhoWhisper bịa câu cuối clip ngắn, cụt đuôi). Còn sót giá đọc bằng chữ → chủ dự án cho Claude sửa.
+- Kiểm: unit 208/208, pytest 349/349 (gồm slow), e2e 20/20, smoke + validate + typecheck + golden `thuong-mai` đạt. Thật: video ghép 701 s quét 438 s, 2 clip đạt 7/7 trong 1104 s. Chưa thử livestream thật.

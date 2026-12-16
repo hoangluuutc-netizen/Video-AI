@@ -1,13 +1,10 @@
 # HANDOVER — Tạo video AI
 
-## Bàn giao Codex — GD3-CAT-VIDEO-DAI (15/12/2026)
-- **Trạng thái:** Vòng sửa 1 và vòng sửa 2 (cuối) hoàn tất trên `task/GD3-CAT-VIDEO-DAI`; không commit/push/merge/đổi nhánh, không dùng video hoặc mô hình thật.
-- **Vòng 2, đủ 8 mục:** bỏ hai luật loại lặp trong cùng cửa sổ, chỉ trừ 4 điểm theo ngưỡng TASK và giữ khử trùng giữa clip đã chọn; nhận diện giá/khuyến mãi không bỏ dấu, không tính “hôm nay/chỉ còn” đơn lẻ; bỏ báo tên khách với xưng hô số nhiều; nhận im lặng số tuyệt đối ≤ −70 dBFS; làm tròn timestamp trước khi tách phút, đếm vùng riêng tư và vùng lặp theo khoảng thời gian đã gộp; lọc đoạn ASR bịa ở lượt chính; dùng RMS khung 60 ms quanh mép cắt khi không có khoảng lặng; cảnh báo cửa sổ dài hơn 60 giây.
-- **TDD:** test theo ví dụ của TASK đã FAIL trước sửa rồi PASS. Chỉ điều chỉnh test vòng 1 đang kiểm luật lặp nội bộ đã bị bỏ, theo ngoại lệ mục “Không làm”; kiểm tra lại khử trùng giữa clip đã chọn.
-- **Tệp:** `dung-video/kvai/asr.py`, `dung-video/kvai/cat_dai/{chon,dung,quet}.py`, `dung-video/tests/test_asr.py`, `dung-video/tests/test_cat_dai.py`, hai HANDOVER.
-- **Kiểm tra:** `.venv\Scripts\python -m pytest -q -m "not slow"` → **347 passed, 2 deselected**; `git diff --check` → sạch (Git báo chuẩn hóa LF→CRLF trên một số tệp Python/test).
-- **Khác TASK:** không có; không đọc/đụng vùng cấm, không mạng/gói/mô hình, không chạy trên video thật.
-- **Rủi ro/tiếp nhận:** chưa nghiệm thu thời gian, nghe clip hoặc đối chiếu kết quả trên video dài thật; cần chủ dự án đánh giá các clip đã chọn và mép cắt trên fixture được phép.
+## GĐ 3 ĐÃ GỘP `main` (16/12/2026, chưa đẩy) — cắt video dài / livestream thành clip ngắn
+- `kvai cat-dai quet <video>` nghe nhanh bằng `large-v3-turbo` (~0,6 lần thời lượng, ngắt giữa chừng chạy tiếp được) → `thanh-pham/_video-dai/<slug>/ung-vien.md`; viết `clip.toml` (skill Luồng 6) → `cat-dai dung <slug>` cắt rồi đưa qua `tu_dong.process_once` (có gói đăng, hiện trên Dashboard). Làm trọn một lệnh: `cat-dai tu-dong` hoặc kéo thả vào `dung-video/cat-video-dai.bat`.
+- Chọn đoạn 20–75 s theo chỗ ngừng thật + từ khóa (`mau-dang/cat-dai.toml`); loại đoạn có số điện thoại, bỏ đoạn nói lặp; cảnh báo giá theo thời điểm, cụm CHẶN, tên khách, dài hơn 60 s.
+- Nghiệm thu thật (video ghép 701 s): quét 438 s; dựng 2 clip (71 s + 23 s) 1104 s, đều đạt 7/7. **Chưa thử trên livestream thật.** Thư mục tự động đang chạy thì `dung` trả mã 4, đóng nó rồi chạy lại.
+- Sửa chung kèm theo: `kvai/asr.py` lọc câu bịa ở lần nghe chính (không tăng `VERSION` để giữ bản chép cũ); kiểm thời lượng chấp nhận clip đã cắt sát.
 
 ## GĐ 2 ĐÃ GỘP `main` + ĐẨY (15/12/2026) — biến thể quảng cáo Facebook
 - Claude viết `thanh-pham/<slug>/work/bien_the.toml` (skill Luồng 5, 2–5 biến thể) → `kvai bien-the <slug>` kiểm chữ (số/giá phải có trong lời nói, cụm CHẶN, câu trích phải có thật) → `thanh-pham/<slug>/bien-the/`: mỗi biến thể 9:16 + 4:5, `quang-cao.csv` (tên quảng cáo cho Ads Manager), `kiem-tra.md`. Lỗi chữ → mã 2, thư mục cũ nguyên. Máy không tự chạy quảng cáo.
@@ -19,7 +16,7 @@
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.
 
 - **Ngày:** 2026-12-01
-- **Agent:** không có thợ đang ghi — GĐ 3 dừng sau vòng sửa 2, chờ chủ dự án quyết (15/12/2026)
+- **Agent:** Claude (không có thợ đang ghi)
 - **Mã task:** — (chu trình tối ưu 5 vòng đã đóng)
 - **Nhánh:** `main`
 - **Trạng thái:** Vòng 1–5 đã gộp + đẩy (mới nhất P10 footage quay thật rõ nét). Chu trình tối ưu đóng.

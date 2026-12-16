@@ -138,8 +138,12 @@ def _has_price(text: str) -> bool:
     from kvai.chu_dang import gia_tri_so
     from kvai.goi_dang import _number_spans
     for start, end in _number_spans(text):
-        parsed = gia_tri_so(text[start:end])
-        if parsed and parsed[1] == "tien":
+        phrase = unicodedata.normalize("NFC", text[start:end]).casefold()
+        parsed = gia_tri_so(phrase)
+        # Người bán thường bỏ chữ "đồng": "hai trăm năm mươi nghìn", "199 ngàn". So có dấu để "ngăn" không lẫn "ngàn";
+        # từ 5.000 trở lên để năm đọc bằng chữ ("hai nghìn không trăm hai sáu") không thành giá.
+        if parsed and (parsed[1] == "tien" or (
+                parsed[0] >= 5000 and re.search(r"\b(?:nghìn|ngàn|triệu|tỷ|tỉ)\b", phrase))):
             return True
     normalized = unicodedata.normalize("NFC", text).casefold()
     folded = normalize_text(text)
