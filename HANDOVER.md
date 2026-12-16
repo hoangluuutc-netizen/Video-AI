@@ -16,11 +16,24 @@
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.
 
 - **Ngày:** 2026-12-16
-- **Agent:** Antigravity đang ghi — GĐ 4 phần B (giao diện Lịch đăng), nhánh `task/GD4-DANG-CO-DUYET` (16/12/2026)
+- **Agent:** Antigravity hoàn tất GĐ 4 phần B (giao diện Lịch đăng + E2E), nhánh `task/GD4-DANG-CO-DUYET` (16/12/2026)
 - **Mã task:** `GD4-DANG-CO-DUYET` · **Nhánh:** `task/GD4-DANG-CO-DUYET`
-- **Trạng thái:** Phần A vòng sửa 1 hoàn tất đủ 10/10 mục. Viết test tái hiện trước khi sửa; đổi test cũ `/gio` không tự chuyển trạng thái và test số/giá chỉ áp đúng kênh. `npm.cmd test` đạt 232/232; `node scripts/validate-assets.mjs` đạt (còn cảnh báo PNG tách nền thiếu đã có); `git diff --check` sạch. Không chạy e2e; chưa commit.
-- **Đã sửa:** giờ dự kiến không tự thành `da-hen`; nội dung đã đổi chặn mở bài đã hẹn và cho duyệt lại, giữ giờ; phân tích `so_gia` theo gạch đầu dòng/kênh; stream Range dùng `pipeline` và đóng khi client ngắt; thiếu vân tay không còn được tin; body lỗi trả 400; câu lỗi dùng tên trạng thái dễ hiểu; cảnh báo bài cũ có trong lịch; thứ tự/`tao_luc` theo mtime video; POST khi mất gói trả K công khai. `/mo` cũng trả kèm K theo A4.
-- **Tệp:** `scripts/lib/lich-dang.mjs`, `scripts/tests/lich-dang.test.mjs`, `HANDOVER.md`. Tuyến mỏng trong `scripts/dashboard-server.mjs` không cần đổi.
+- **Trạng thái Phần A (Codex, đã nghiệm thu `4d3333a`):** Hoàn tất lõi + API + unit test (`scripts/lib/lich-dang.mjs`, `scripts/tests/lich-dang.test.mjs`).
+- **Đã làm Phần B (B1–B7):**
+  - Thêm thẻ `<details id="lich-dang-panel" data-testid="lich-dang-card">` ngay dưới `#tu-dong-panel` cùng vùng lưới `lich-dang` trong `.command-bar` (`dashboard/index.html`, `dashboard/styles.css`).
+  - Xây dựng toàn bộ giao diện trong `dashboard/lich-dang.js` (không sửa `dashboard/app.js`, `scripts/`, `dung-video/`): dòng tóm tắt `lich-dang-summary`, lịch gom nhóm theo giờ Việt Nam (`Asia/Ho_Chi_Minh`: Quá giờ / Hôm nay / Ngày mai / Thứ + dd/mm, bài `da-dang` trong 7 ngày, xử lý `mat_goi`), bộ lọc 4 nhóm có đếm, danh sách clip phân trang 10 + "Xem thêm", đầy đủ nút/nhãn theo trạng thái (B3), phiếu duyệt `<dialog data-testid="lich-dang-phieu">` (xem video tại chỗ, đổi 9:16/4:5 trên Facebook, hộp CHẶN đếm ký tự ≥ 15, ô tích không tích sẵn, không có nút tích hết, giờ dự kiến không tự đổi sang `da-hen`, 409 đổi nội dung tự tải lại và bỏ hết tích, Esc/✕ dừng video gỡ `src` và trả focus), luồng "Đăng lên …" đúng thứ tự (1) chép chữ đã tải sẵn → (2) `POST /mo` → (3) `window.open` + khung 3 bước `lich-dang-buoc` giữ nguyên khi tải lại tab; chống XSS bằng `textContent`; phản hồi 390px (nút ≥ 44px, phiếu toàn màn hình, video ≤ 50% màn hình, không tràn ngang) và 1366px (phiếu 2 cột).
+  - Viết E2E `tests/e2e/lich-dang.spec.ts` (7 ca trên `E2E_DATA_ROOT`, dọn sạch sau chạy, chặn `window.open` không mở `tiktok.com`/`facebook.com`).
+- **Chưa làm / Chờ bước tiếp theo:** Chờ Claude nghiệm thu Phần B và duyệt gộp nhánh `task/GD4-DANG-CO-DUYET` (chưa push, chưa merge). Không chạy cả bộ e2e khác theo yêu cầu task.
+- **Lệnh đã chạy & kết quả:**
+  - `npx.cmd playwright test tests/e2e/lich-dang.spec.ts` → **7/7 đạt** (0 lỗi console ngoài ca 409 chủ ý, 0 pageerror).
+  - `npm.cmd test` → **234/234 đạt**.
+  - `node scripts/validate-assets.mjs` → **đạt** (còn cảnh báo PNG tách nền thiếu có sẵn).
+  - `git diff --check` → **sạch**.
+- **Rủi ro / Lưu ý:**
+  - Không phát hiện thiếu trường nào ở API Phần A.
+  - Ở `390px` khi màn hình rất thấp hoặc bàn phím ảo mở, người dùng cuộn dọc trong `.lich-dang-body` (`max-height: 70vh`) để tránh bị thanh lệnh dính `.command-bar` che mất phần dưới.
+  - Trong khung 3 bước, nếu trình duyệt chặn quyền clipboard ở HTTP không an toàn hoặc mất user activation, giao diện tự mở ô chữ `readonly` để bôi đen sao chép thủ công.
+- **Tệp Phần B:** `dashboard/index.html`, `dashboard/styles.css`, `dashboard/lich-dang.js`, `tests/e2e/lich-dang.spec.ts`, `HANDOVER.md`.
 
 ## Mô-đun `dung-video/` (gộp 09/12/2026)
 

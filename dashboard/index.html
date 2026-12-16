@@ -37,6 +37,10 @@
         <summary data-testid="tu-dong-summary">📥 Video tự động — đang tải...</summary>
         <div id="tu-dong-list" class="tu-dong-list"></div>
       </details>
+      <details class="lich-dang-panel" id="lich-dang-panel" data-testid="lich-dang-card">
+        <summary data-testid="lich-dang-summary">🗓️ Lịch đăng — đang tải...</summary>
+        <div id="lich-dang-root" class="lich-dang-body"></div>
+      </details>
 
       <div class="nav-actions">
         <div class="dual-mode-switch" role="tablist" aria-label="Chế độ giao diện Dual-Mode">
@@ -971,7 +975,10 @@
     </div>
   </div>
 
+  <dialog id="lich-dang-phieu" class="lich-dang-phieu" data-testid="lich-dang-phieu" aria-labelledby="lich-dang-phieu-title"></dialog>
+
   <script src="script-template.js"></script>
   <script src="app.js"></script>
+  <script src="lich-dang.js"></script>
 </body>
 </html>
