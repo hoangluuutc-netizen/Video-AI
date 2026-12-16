@@ -16,7 +16,7 @@
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.
 
 - **Ngày:** 2026-12-16
-- **Agent:** Codex — GĐ 4 phần A (bàn duyệt và lịch đăng: lõi + API + test)
+- **Agent:** Antigravity đang ghi — GĐ 4 phần B (giao diện Lịch đăng), nhánh `task/GD4-DANG-CO-DUYET` (16/12/2026)
 - **Mã task:** `GD4-DANG-CO-DUYET` · **Nhánh:** `task/GD4-DANG-CO-DUYET`
 - **Trạng thái:** Phần A vòng sửa 1 hoàn tất đủ 10/10 mục. Viết test tái hiện trước khi sửa; đổi test cũ `/gio` không tự chuyển trạng thái và test số/giá chỉ áp đúng kênh. `npm.cmd test` đạt 232/232; `node scripts/validate-assets.mjs` đạt (còn cảnh báo PNG tách nền thiếu đã có); `git diff --check` sạch. Không chạy e2e; chưa commit.
 - **Đã sửa:** giờ dự kiến không tự thành `da-hen`; nội dung đã đổi chặn mở bài đã hẹn và cho duyệt lại, giữ giờ; phân tích `so_gia` theo gạch đầu dòng/kênh; stream Range dùng `pipeline` và đóng khi client ngắt; thiếu vân tay không còn được tin; body lỗi trả 400; câu lỗi dùng tên trạng thái dễ hiểu; cảnh báo bài cũ có trong lịch; thứ tự/`tao_luc` theo mtime video; POST khi mất gói trả K công khai. `/mo` cũng trả kèm K theo A4.
