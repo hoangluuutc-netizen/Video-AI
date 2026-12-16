@@ -52,6 +52,15 @@ def test_build_timeline_end_to_end(tmp_path, dna, monkeypatch):
     assert tl.audio.voice_wav == "voice.wav"
 
 
+def test_last_segment_is_capped_to_last_complete_source_frame_without_changing_regular_end():
+    from kvai.models import Rect, Segment
+
+    regular = [Segment(src_start=0, src_end=22.8, crop=Rect(x=0, y=0, w=10, h=10))]
+    assert build._cap_source_end(regular, 22.8, 30)[0].src_end == 22.8
+    rounded_up = [Segment(src_start=0, src_end=22.833333, crop=Rect(x=0, y=0, w=10, h=10))]
+    assert build._cap_source_end(rounded_up, 22.801, 30)[0].src_end == 22.8
+
+
 def test_audio_picks_first_music_file_by_name_when_dna_has_music(dna_with_music, tmp_path):
     (tmp_path / "z.mp3").write_bytes(b"z"); (tmp_path / "a.wav").write_bytes(b"a")
     result = audio.plan(tmp_path / "v.wav", dna_with_music, None, tmp_path, 12, {"sfx": False}, tmp_path, [])

@@ -59,7 +59,8 @@ def _fps(stream: dict) -> float:
     return 30.0
 
 
-def normalize(src: Path, dst: Path, max_fps: int = 30, max_side: int | None = None) -> Path:
+def normalize(src: Path, dst: Path, max_fps: int = 30, max_side: int | None = None,
+              start: float | None = None, duration: float | None = None) -> Path:
     """Transcode a source to constant-frame-rate SDR BT.709 with AAC audio."""
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -75,7 +76,13 @@ def normalize(src: Path, dst: Path, max_fps: int = 30, max_side: int | None = No
         width, height = _scaled_size(*display_size(stream), max_side)
         filters.append(f"scale={width}:{height}")
     filters.append("format=yuv420p")
-    args = ["-i", str(src), "-vf", ",".join(filters), "-fps_mode", "cfr", "-c:v", "libx264"]
+    args = []
+    if start is not None:
+        args.extend(["-ss", str(max(0.0, float(start)))])
+    args.extend(["-i", str(src)])
+    if duration is not None:
+        args.extend(["-t", str(max(0.0, float(duration)))])
+    args.extend(["-vf", ",".join(filters), "-fps_mode", "cfr", "-c:v", "libx264"])
     if max_side is not None:
         args.extend(["-preset", "veryfast", "-crf", "20"])
     else:

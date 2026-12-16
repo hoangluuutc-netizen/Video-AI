@@ -79,6 +79,15 @@ ti_le = ["4x5", "1x1", "web"]
 [bien_the]
 ti_le = ["9x16", "4x5"]
 
+[cat_dai]
+model = "assets/models/asr/large-v3-turbo"
+compute_type = "int8"
+cpu_threads = 8
+khoi_s = 600
+so_clip = 8
+tho_min_s = 20
+tho_max_s = 75
+
 [nhip_noi]
 pause = [0.15, 0.25, 0.40]
 shot_len_mo_dau = [1.2, 1.8, 2.5]

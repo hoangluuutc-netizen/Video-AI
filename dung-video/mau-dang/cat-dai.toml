@@ -1,0 +1,31 @@
+# Từ khóa dùng để chấm đoạn livestream. Giữ dấu tiếng Việt; mỗi cụm tính một lần.
+tru_chuyen_phu = ["đợi em", "chờ em chút", "mất mạng", "nghe rõ không", "chào bạn", "chào chị", "chào anh", "bạn vừa vào"]
+tru_chuyen_phu_trong_so = 2
+mo_dau_yeu = ["và", "nhưng", "thì", "nên", "rồi", "mà", "còn", "là", "với lại"]
+
+[gia]
+trong_so = 3
+cum = ["giá", "giảm giá", "nghìn", "triệu"]
+
+[loi_ich]
+trong_so = 3
+cum = ["bền đẹp", "rất êm", "tiện dụng", "tinh tế", "thủ công", "thời trang", "bền", "gọn", "nhẹ", "êm", "nhiều ngăn", "đựng vừa", "chắc chắn", "dễ chịu", "sang trọng", "không thấm", "dễ lau", "tiện lợi", "bảo hành", "chống nước", "nhẹ nhàng", "dễ dùng", "tiết kiệm"]
+
+[chat_lieu]
+trong_so = 2
+cum = ["da thật", "da bò", "gia thật", "gia bò", "da lộn", "da sáp", "vải dù", "inox", "đường may", "khóa kéo", "lót trong", "vải canvas", "thép không gỉ", "chất liệu"]
+
+[doi_tuong_dip]
+trong_so = 2
+cum = ["quà tặng", "làm quà", "món quà", "lễ tình nhân", "valentine", "8/3", "20/10", "đi làm", "đi học", "du lịch", "cho nam", "cho nữ", "noel", "giáng sinh", "tết", "sinh nhật", "mẹ", "bé"]
+
+[keu_goi]
+trong_so = 1
+cum = ["mua ngay", "đặt ngay", "đặt hàng", "bấm vào", "giỏ hàng", "bấm giỏ hàng", "nhắn tin", "để lại bình luận", "liên hệ", "thông tin chi tiết", "mua ở đâu", "chốt đơn", "xem ngay"]
+
+[cau_hoi]
+trong_so = 1
+cum = ["bạn thấy sao", "có đúng không", "mọi người thấy", "chị em ơi", "có bền không", "có tốt không", "vì sao", "tại sao", "làm sao", "thế nào", "có nên mua"]
+
+[bo_qua]
+cum = ["subscribe", "đăng ký kênh", "ghiền mì gõ", "để không bỏ lỡ"]

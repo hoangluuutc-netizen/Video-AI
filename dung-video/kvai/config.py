@@ -15,6 +15,7 @@ class Config:
     tu_dong: dict = field(default_factory=dict)
     goi_dang: dict = field(default_factory=dict)
     bien_the: dict = field(default_factory=dict)
+    cat_dai: dict = field(default_factory=dict)
 
 
 def load_config(root: Path | None = None) -> Config:
@@ -28,4 +29,4 @@ def load_config(root: Path | None = None) -> Config:
     return Config(root=project_root, asr=data["asr"], denoise=data["denoise"], faces=data["faces"],
                   render=data["render"], params=data["params"], nhip_noi=data.get("nhip_noi", {}),
                   tu_dong=data.get("tu_dong", {}), goi_dang=data.get("goi_dang", {}),
-                  bien_the=data.get("bien_the", {}))
+                  bien_the=data.get("bien_the", {}), cat_dai=data.get("cat_dai", {}))

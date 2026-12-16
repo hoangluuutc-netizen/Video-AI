@@ -232,6 +232,20 @@ def build_parser() -> argparse.ArgumentParser:
     capcut_status_parser = commands.add_parser("capcut-status", help="Kiểm tra trạng thái CapCut Desktop trên máy")
     capcut_status_parser.add_argument("--thu-muc-nhap", type=Path, help="Thư mục chứa bản nháp CapCut")
     capcut_status_parser.add_argument("--json", dest="as_json", action="store_true", help="In kết quả dạng JSON")
+    cat_parser = commands.add_parser("cat-dai", help="Quét nhanh video dài, chọn đoạn và dựng clip")
+    cat_commands = cat_parser.add_subparsers(dest="cat_dai_action", required=True)
+    for action in ("quet", "tu-dong"):
+        item = cat_commands.add_parser(action, help="Quét video và chọn các đoạn tiềm năng")
+        item.add_argument("video", help="Video dài đầu vào")
+        item.add_argument("--san-pham", help="Mã sản phẩm")
+        item.add_argument("--work-root", type=Path, help="Gốc dữ liệu và kết quả")
+        item.add_argument("--so-clip", type=int, help="Số clip cần chọn (1–20)")
+        if action == "tu-dong":
+            item.add_argument("--style", help="Phong cách DNA")
+    cut_parser = cat_commands.add_parser("dung", help="Cắt theo clip.toml rồi dựng và tạo gói đăng")
+    cut_parser.add_argument("slug", help="Slug trong thanh-pham/_video-dai")
+    cut_parser.add_argument("--work-root", type=Path, help="Gốc dữ liệu và kết quả")
+    cut_parser.add_argument("--style", help="Phong cách DNA")
     return parser
 
 
@@ -290,6 +304,43 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "tu-dong":
         from kvai.tu_dong import watch
         return watch(load_config(), args.mot_lan, args.thu_muc, args.work_root, args.style)
+    if args.command == "cat-dai":
+        from kvai.cat_dai import dung as cat_dung
+        from kvai.cat_dai import quet as cat_quet
+        from kvai.prep.run import slug as make_slug
+        cfg = load_config()
+        root = Path(getattr(args, "work_root", None) or cfg.root).resolve()
+        try:
+            if args.cat_dai_action in {"quet", "tu-dong"}:
+                source = Path(args.video).resolve()
+                settings = dict(cfg.cat_dai)
+                if args.so_clip is not None:
+                    settings["so_clip"] = args.so_clip
+                elif args.cat_dai_action == "tu-dong":
+                    settings["so_clip"] = 4
+                if not 1 <= int(settings.get("so_clip", 8)) <= 20:
+                    print("--so-clip phải trong khoảng 1–20.")
+                    return 2
+                cfg.cat_dai = settings
+                work = root / "thanh-pham" / "_video-dai" / make_slug(source.stem)[:40].rstrip("-")
+                result = cat_quet.scan(source, work, cfg, getattr(args, "san_pham", None))
+                print(f"Đã quét xong: {result['work']} · {len(result['segments'])} câu thô · {len(result['candidates'])} ứng viên")
+                if args.cat_dai_action == "quet":
+                    return 0
+            else:
+                if not cat_dung.valid_slug(args.slug):
+                    print("Slug video không hợp lệ; chỉ dùng chữ thường a-z, số và dấu gạch ngang đơn.")
+                    return 2
+                work = root / "thanh-pham" / "_video-dai" / args.slug
+                if not work.is_dir():
+                    print(f"Chưa quét video này: {args.slug}. Chạy `cat-dai quet` trước.")
+                    return 2
+            code, _rows = cat_dung.cut(work, root, cfg, getattr(args, "style", None), process=True)
+            return code
+        except (OSError, ValueError, RuntimeError) as exc:
+            for line in str(exc).splitlines():
+                print(line)
+            return 2
     if args.command == "goi-dang":
         from kvai.chu_dang import ChuDangError
         from kvai.goi_dang import create

@@ -11,8 +11,11 @@ from kvai.models import Word
 _MODEL_CACHE = {}
 
 
-def _load_model(model_id: str, cfg: Config):
-    key = (model_id, cfg.asr["compute_type"])
+def _load_model(model_id: str, cfg: Config, cpu_threads: int | None = None,
+                compute_type: str | None = None):
+    effective_compute = compute_type or cfg.asr["compute_type"]
+    effective_threads = int(cfg.asr.get("cpu_threads", 0) if cpu_threads is None else cpu_threads)
+    key = (model_id, effective_compute, effective_threads)
     if key in _MODEL_CACHE:
         return _MODEL_CACHE[key]
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
@@ -20,8 +23,8 @@ def _load_model(model_id: str, cfg: Config):
     path = Path(model_id)
     if not path.is_absolute() and (Path(cfg.root) / path).exists():
         path = Path(cfg.root) / path          # đường dẫn trong kvai.toml tính từ thư mục dự án
-    model = WhisperModel(str(path), device="cpu", compute_type=cfg.asr["compute_type"],
-                         cpu_threads=int(cfg.asr.get("cpu_threads", 0)))
+    model = WhisperModel(str(path), device="cpu", compute_type=effective_compute,
+                         cpu_threads=effective_threads)
     _MODEL_CACHE[key] = model
     return model
 
@@ -168,7 +171,7 @@ def _transcribe(wav: Path, model_id: str, vocab: list[str], cfg: Config) -> list
     model = _load_model(model_id, cfg)
     options = _options(vocab)
     segments, _ = model.transcribe(str(wav), **options)
-    words = _to_words(segments)
+    words = _to_words(segment for segment in segments if _plausible(segment))
     audio, regions = _speech_regions(wav)
 
     def decode(start: float, end: float) -> list[Word]:

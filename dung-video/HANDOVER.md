@@ -1,5 +1,14 @@
 # HANDOVER — Kho Video AI
 
+## Bàn giao Codex — GD3-CAT-VIDEO-DAI (15/12/2026)
+- **Trạng thái:** Vòng sửa 1 và vòng sửa 2 (cuối) hoàn tất trên `task/GD3-CAT-VIDEO-DAI`; giữ nhánh, không commit/push/merge, không dùng video hay mô hình thật.
+- **Vòng 2, đủ 8 mục:** bỏ hai luật loại lặp trong cùng cửa sổ, chỉ trừ 4 điểm theo ngưỡng TASK và giữ khử trùng giữa clip đã chọn; nhận diện giá/khuyến mãi không bỏ dấu, không tính “hôm nay/chỉ còn” đơn lẻ; bỏ báo tên khách với xưng hô số nhiều; nhận im lặng số tuyệt đối ≤ −70 dBFS; làm tròn timestamp trước khi tách phút, đếm vùng riêng tư và vùng lặp theo khoảng thời gian đã gộp; lọc đoạn ASR bịa ở lượt chính; dùng RMS khung 60 ms quanh mép cắt khi không có khoảng lặng; cảnh báo cửa sổ dài hơn 60 giây.
+- **TDD:** test theo ví dụ của TASK đã FAIL trước sửa rồi PASS. Chỉ điều chỉnh test vòng 1 đang kiểm luật lặp nội bộ đã bị bỏ, theo ngoại lệ mục “Không làm”; kiểm tra lại khử trùng giữa clip đã chọn.
+- **Tệp:** `kvai/asr.py`, `kvai/cat_dai/{chon,dung,quet}.py`, `tests/test_asr.py`, `tests/test_cat_dai.py`, hai HANDOVER.
+- **Kiểm tra:** pytest not-slow **347 passed, 2 deselected**; `git diff --check` sạch (Git báo chuẩn hóa LF→CRLF trên một số tệp Python/test).
+- **Khác TASK:** không có; không đọc/đụng vùng cấm, không mạng/gói/mô hình, không chạy trên video thật.
+- **Rủi ro/tiếp nhận:** chưa nghiệm thu thời gian, nghe clip hoặc đối chiếu kết quả trên video dài thật; cần chủ dự án đánh giá các clip đã chọn và mép cắt trên fixture được phép.
+
 ## Bàn giao Codex — GD2 vòng sửa 2 (15/12/2026)
 - Sửa thời gian coalesce WAV, xác thực span theo audio/thân video, kẹp từng từ phụ đề mở đầu và lỗi tiếng Việt khi thiếu `audio_final.wav`; thêm test full-flow câu trích giữa video có 1,8 giây lặng đầu.
 - Kiểm tra: pytest mục tiêu **46 passed** (kèm slow); `npm.cmd test` **208/208**; `git diff --check` sạch (Git báo quy đổi LF→CRLF).

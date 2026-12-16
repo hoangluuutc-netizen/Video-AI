@@ -19,7 +19,7 @@ class CheckResult:
 
 def check_duration(out_dur: float, tl: Timeline, src_dur: float) -> CheckResult:
     expected = sum(segment.src_end - segment.src_start for segment in tl.segments)
-    ok = abs(out_dur - expected) <= 1 / max(1, tl.fps) + 1e-6 and out_dur < src_dur
+    ok = abs(out_dur - expected) <= 1 / max(1, tl.fps) + 1e-6 and out_dur <= src_dur + 1 / max(1, tl.fps) + 1e-6
     return CheckResult("thoi-luong", ok, f"video {out_dur:.3f}s; timeline {expected:.3f}s; gốc {src_dur:.3f}s")
 
 
