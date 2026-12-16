@@ -59,7 +59,7 @@ Phần mềm edit video chạy trên máy (macOS, Windows), giao diện tối ki
 | 1b | **Đa tỉ lệ cho Facebook:** cùng bản dựng xuất thêm **4:5** (bảng tin, quảng cáo bảng tin — tỉ lệ khuyên dùng), **1:1** (dự phòng, băng chuyền) và bản **nhẹ cho landing page** (kèm ảnh poster); phụ đề + chữ đặt lại theo vùng an toàn từng tỉ lệ | Không | $0 | Codex |
 | 2 | **Biến thể quảng cáo Facebook:** 1 video → 3–5 bản khác **hook mở đầu / CTA**, giữ thân video; đặt mã tên để đọc kết quả trong Ads Manager. **Không tự chạy ads** (chi tiền → bạn tự bấm) | Không | $0 | Codex |
 | 3 | **Cắt livestream / video dài → clip ngắn** 15–60 s: chép lời → chấm đoạn có tên SP/giá/lợi ích → dựng theo phong cách | Không | $0 | Codex |
-| 4 | **Đăng có duyệt + lịch đăng:** Facebook Page (video bảng tin + Reels qua Graph API, tài khoản quản trị trang, $0); TikTok: gửi **bản nháp vào hộp thư TikTok** để bạn bấm đăng trong app — muốn đăng thẳng công khai phải qua kiểm định của TikTok. Luôn "chờ bạn duyệt → mới gửi" | Có thể (SDK nhỏ) | $0 | Codex |
+| 4 | **Bàn duyệt và lịch đăng** (chốt 16/12/2026): Dashboard giữ lịch + phiếu duyệt, mở sẵn trang đăng chính thức, chép sẵn chữ, mở đúng tệp; **bạn bấm đăng**. Bỏ ý gửi nháp TikTok qua API (TikTok không duyệt công cụ đăng lên tài khoản của chính mình). Facebook tự đăng qua Graph API: để sau, làm được $0 | Không | $0 | Codex → Antigravity |
 | 5 | **Giao diện editor tối hợp nhất** cho cả hai dây chuyền: danh sách việc, xem trước, thư viện phong cách | Không | $0 | Antigravity |
 | 6 | (Tùy chọn) **HyperFrames** cho khối chữ/giá/CTA động — chỉ khi Remotion thiếu hiệu ứng cần thiết | Có (cần duyệt) | $0 | Codex |
 

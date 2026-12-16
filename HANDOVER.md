@@ -16,7 +16,7 @@
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.
 
 - **Ngày:** 2026-12-01
-- **Agent:** Claude (không có thợ đang ghi)
+- **Agent:** Codex đang ghi — GĐ 4 phần A (bàn duyệt và lịch đăng: lõi + API), nhánh `task/GD4-DANG-CO-DUYET` (16/12/2026)
 - **Mã task:** — (chu trình tối ưu 5 vòng đã đóng)
 - **Nhánh:** `main`
 - **Trạng thái:** Vòng 1–5 đã gộp + đẩy (mới nhất P10 footage quay thật rõ nét). Chu trình tối ưu đóng.
