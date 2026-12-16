@@ -48,6 +48,7 @@ try {
   process.chdir(dataRoot);
   process.env.PORT = '4179';
   process.env.DASHBOARD_HOST = '127.0.0.1';
+  process.env.DASHBOARD_KHONG_MO_APP = '1';
   const token = crypto.randomBytes(24).toString('hex');
   controlServer = http.createServer(async (request, response) => {
     if (request.method !== 'POST' || request.url !== '/shutdown') {

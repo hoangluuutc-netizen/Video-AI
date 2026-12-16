@@ -45,6 +45,7 @@ import { runFullVisionProfile } from './vision-profiler.mjs';
 import { detectPngTransparency } from './lib/png-alpha.mjs';
 import { pickProductDisplayImage } from './lib/product-image.mjs';
 import { exportCampaignToCapCut, exportKvaiSlugToCapCut, getCapCutStatus } from './export-capcut.mjs';
+import { createLichDangService, handleLichDangRequest } from './lib/lich-dang.mjs';
 
 const execFileAsync = promisify(execFile);
 const ROOT = process.cwd();
@@ -322,6 +323,11 @@ const server = http.createServer(async (req, res) => {
   } else if (!LAN_MODE && !isLoopbackHost(req.headers.host, PORT)) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Từ chối: chỉ truy cập qua localhost.');
+  }
+
+  if (url.pathname === '/api/lich-dang' || url.pathname.startsWith('/api/lich-dang/')) {
+    await handleLichDangRequest(req, res, { root: ROOT, service: createLichDangService({ root: ROOT }), readBody, send: sendJson });
+    return;
   }
 
   if (req.method === 'GET' && url.pathname === '/api/state') {

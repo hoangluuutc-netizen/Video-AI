@@ -15,11 +15,11 @@
 - `kvai goi-dang` (và thư mục tự động) xuất thêm `video-4x5.mp4` (bảng tin/quảng cáo FB), `video-1x1.mp4`, `video-web.mp4` 720×900 + `poster-web.jpg` (landing page), `anh-bia-4x5.png`; chọn bằng `--ti-le 4x5,1x1,web` / `khong`, mặc định trong `kvai.toml [goi_dang]`. Dùng lại đoạn hình đã dựng (`work/segments`), cắt dọc cố định theo mặt (`kvai/render/ti_le.py`), phụ đề đặt lại theo vùng an toàn; có bộ nhớ đệm.
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.
 
-- **Ngày:** 2026-12-01
-- **Agent:** Codex đang ghi — GĐ 4 phần A (bàn duyệt và lịch đăng: lõi + API), nhánh `task/GD4-DANG-CO-DUYET` (16/12/2026)
-- **Mã task:** — (chu trình tối ưu 5 vòng đã đóng)
-- **Nhánh:** `main`
-- **Trạng thái:** Vòng 1–5 đã gộp + đẩy (mới nhất P10 footage quay thật rõ nét). Chu trình tối ưu đóng.
+- **Ngày:** 2026-12-16
+- **Agent:** Codex — GĐ 4 phần A (bàn duyệt và lịch đăng: lõi + API + test)
+- **Mã task:** `GD4-DANG-CO-DUYET` · **Nhánh:** `task/GD4-DANG-CO-DUYET`
+- **Trạng thái:** A1–A5 đã viết; `npm.cmd test` đạt 223/223, validator đạt (còn các cảnh báo thiếu PNG tách nền đã có), `git diff --check` sạch. Không chạy e2e; chưa commit. Chờ Claude nghiệm thu phần A trước khi giao phần B.
+- **Tệp:** `scripts/lib/lich-dang.mjs` (logic + API), `scripts/dashboard-server.mjs` (tuyến mỏng), `scripts/tests/lich-dang.test.mjs`, `tests/e2e/serve-sandbox-server.mjs` (cờ không mở ứng dụng).
 
 ## Mô-đun `dung-video/` (gộp 09/12/2026)
 
