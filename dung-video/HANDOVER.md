@@ -1,13 +1,13 @@
 # HANDOVER — Kho Video AI
 
 ## GD5-XUONG-DOT2 — PHẦN A Codex (17/12/2026, `task/GD5-XUONG-DOT2`)
-- **Trạng thái:** Đã làm và đã kiểm tra; chưa commit. Không làm Phần B, không dùng dữ liệu thật.
-- `plan/neo.py` tạo neo từ mã từ liên tiếp; `draft.make` hợp nhất đoạn bỏ, neo đúng lần lặp và luôn giữ ít nhất một từ; `resolve` hỗ trợ neo đa token nhưng giữ nguyên cách đếm `lan` với neo một token.
-- `kvai.sua_chu` chạy độc lập với `kvai.cli`/`pipeline`: xem mọi cụm phụ đề theo cách chia của renderer, lưu chữ/bỏ đoạn có kiểm tra phiên bản và số, lưu bản kế hoạch cũ; kiểm tra dựng cảnh phụ trên bản sao cấu hình.
-- `tu_dong` dừng ở `cho-sua`, nhận lệnh `dung-lai`, giữ transcript khi dựng lại. `giao_dich` ghi sổ trước khi đổi tên từng tệp, khôi phục lặp an toàn sau lỗi/ngắt, giữ video cũ khi dựng lỗi; tạo gói lỗi thì giữ video mới và bỏ gói dở.
-- Kiểm tra: pytest not-slow **386 đạt, 2 deselected**; kiểm tra bổ sung: `test_giao_dich.py` **18 đạt**, các ca `tu_dong` mới **5 đạt**. Node toàn repo **267/267 đạt**. Kiểm tra tài sản hợp lệ và `git diff --check` đạt.
-- **Khác TASK:** Không phát hiện. Tất cả tệp thay đổi nằm trong danh sách Phần A.
-- **Rủi ro:** Chỉ kiểm bằng fixture/video tổng hợp, chưa thao tác video thật hoặc giao diện; các ca khóa tệp và ngắt giao dịch dùng mô phỏng.
+- **Trạng thái:** Đã hoàn tất A10 (vòng sửa 2, vòng cuối) tiếp trên thay đổi A9 chưa commit ở `task/GD5-XUONG-DOT2`. Không commit/push/đổi nhánh, không làm Phần B và không đọc dữ liệu thật trong `dau-vao/` hoặc `thanh-pham/`.
+- **A9 giữ nguyên:** Bảo toàn mục sửa/chỉnh cục bộ, khóa số NFC, xác nhận cảnh, phục hồi giao dịch dựng lại, lỗi theo video và hàng đợi/API nguồn.
+- **A10:** So sai khác bằng `SequenceMatcher`, ghép lại theo ID từ, sửa vùng bị chồng mà giữ mục cũ, kiểm tra từ lặp theo ID; gộp xác nhận số với mục cần gỡ; lưu/hiện/khôi phục mục sửa trong `chu-cat.json`; thông báo tiếng Việt cấp ngoài cho lỗi CLI; khôi phục `WARNING_UNEDITED` trước dựng khi thử lại. Ma trận 4 câu phủ 14 dạng sửa, sửa chồng thêm và trả về lời gốc.
+- **TDD:** Test mục tiêu A10 đã trượt trước sửa và đạt sau; gồm xóa chữ, sửa chồng, lặp từ, xác nhận số/cảnh, cất/khôi phục, lỗi CLI, mở rộng neo và cảnh báo thử lại.
+- **Kiểm tra A7:** `.venv\Scripts\python -m pytest -q -m "not slow"` **427 passed, 2 deselected**; `node --test scripts/tests/*.test.mjs` **271/271 passed**; `node scripts/validate-assets.mjs` **OK**; `git diff --check` sạch. Probe FFmpeg quá hạn trong lần Node chạy đồng thời với pytest; lượt Node chạy riêng đạt đủ.
+- **Tệp:** Giữ mọi tệp A9 đã sửa; A10 thêm `kvai/sua_chu.py`, `kvai/tu_dong.py`, `tests/test_sua_chu.py`, `tests/test_tu_dong.py` và hai HANDOVER.
+- **Khác TASK:** Không phát hiện. **Rủi ro:** chỉ dùng fixture/thư mục tạm, chưa chạy video thật; kiểm thử khóa/khôi phục bằng mô phỏng. Validator còn 3 cảnh báo PNG tách nền có sẵn.
 
 ## GD5-XUONG-DOT1 — đã nghiệm thu, gộp `main` và đẩy 17/12/2026
 - `kvai tu-dong --den-het`: làm hết hàng chờ rồi thoát; phong cách từng video lấy từ tệp kèm `<video>.kvai.json`; lệnh chạy lại ở `thanh-pham/_tu-dong/lenh/`; nhịp sống `nhip.json`; dựng theo thứ tự thả. Khóa hệ điều hành trên `.khoa.giu`.

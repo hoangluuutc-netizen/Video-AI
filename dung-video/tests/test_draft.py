@@ -57,3 +57,20 @@ def test_seeded_drafts_always_resolve(dna, tmp_path):
             sentences[0].flags.append("lap-trong-cau:" + " ".join(tokens[-2:]))
         plan = draft.make(sentences, words, {"filler_words": ["ờ"], "filler_isolation_s": 0})
         resolve(plan, sentences, words, dna, tmp_path)
+
+
+def test_filler_only_sentence_is_removed_when_video_has_other_words():
+    words = [Word(id=0, start=0, end=.2, text="ờ", prob=.9),
+             Word(id=1, start=.3, end=.5, text="ví", prob=.9)]
+    sentences = [Sentence(id=1, word_ids=[0], start=0, end=.2, text="ờ"),
+                 Sentence(id=2, word_ids=[1], start=.3, end=.5, text="ví")]
+    plan = draft.make(sentences, words, {"filler_words": ["ờ"], "filler_isolation_s": 1})
+    assert any(row.cau == 1 for row in plan.bo)
+    assert not any(row.cau == 2 for row in plan.bo)
+
+
+def test_repeat_removal_reason_is_vap():
+    sentences, words = _make_case("mình hôm nay hôm nay giới thiệu ví".split())
+    sentences[0].flags = ["lap-trong-cau:hôm nay"]
+    plan = draft.make(sentences, words, {"filler_words": []})
+    assert any(row.ly_do == "vap" and row.ghi_chu == "Cụm lặp như cũ" for row in plan.bo)

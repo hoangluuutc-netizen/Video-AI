@@ -55,7 +55,19 @@ def test_first_build_needs_no_archive(tmp_path):
     tx = GiaoDich(root, "clip", "s")
     tx.begin()
     assert not tx.active
+    assert not tx.has_previous()
     tx.commit()
+
+
+def test_restore_removes_files_created_in_package_after_old_package_was_stashed(tmp_path):
+    root = tmp_path / "clip"; pack = root / "goi-dang"; pack.mkdir(parents=True)
+    (root / "clip__s.mp4").write_bytes(b"old-video")
+    (pack / "old.txt").write_bytes(b"old-package")
+    tx = GiaoDich(root, "clip", "s"); tx.begin(); tx.stash_package()
+    (pack / "new.txt").write_bytes(b"partial-new-package")
+    tx.restore()
+    assert (pack / "old.txt").read_bytes() == b"old-package"
+    assert not (pack / "new.txt").exists()
 
 
 def test_interrupted_move_restores_from_pre_written_journal(tmp_path, monkeypatch):

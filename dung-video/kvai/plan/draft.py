@@ -30,10 +30,6 @@ def make(sentences: list[Sentence], words: list[Word], params: dict) -> EditPlan
         for index, word in enumerate(own):
             if is_isolated_filler(own, index, params):
                 removed[sentence.id].add(word.id)
-        # Drafts are always resolvable: retain one source word even in degenerate
-        # fixtures where every token is classified as a filler/repeated span.
-        if own and len(removed[sentence.id]) >= len(own):
-            removed[sentence.id].discard(own[-1].id)
     all_ids = {word.id for word in words}
     if all_ids and set().union(*removed.values()) >= all_ids:
         last = next((word.id for sentence in reversed(sentences) for word_id in reversed(sentence.word_ids)
@@ -56,8 +52,11 @@ def make(sentences: list[Sentence], words: list[Word], params: dict) -> EditPlan
         for run in runs:
             anchor = from_word_ids(sentence.id, own_ids[run[0]:run[-1] + 1], sentence_map, by_id)
             if anchor is not None:
+                repeated = any(run[0] <= start and end < run[-1] + 1
+                               for start, end in find_inline_repeats([norm(by_id[i].text) for i in own_ids]))
                 removals.append(Removal(cau=anchor.cau, tu=anchor.tu, lan=anchor.lan,
-                                        ly_do="dem", ghi_chu="Tự động"))
+                                        ly_do="vap" if repeated else "dem",
+                                        ghi_chu="Cụm lặp như cũ" if repeated else "Tự động"))
     for sentence in sentences:
         own_ids = [item for item in sentence.word_ids if item in by_id]
         for word_id in own_ids:

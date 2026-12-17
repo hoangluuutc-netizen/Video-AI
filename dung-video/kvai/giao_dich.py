@@ -77,6 +77,8 @@ class GiaoDich:
             self._atomic({"version": 1, "tep": []})
             self.active = True
         data = json.loads(self.marker.read_text(encoding="utf-8"))
+        data.setdefault("package_before", [p.name for p in entries])
+        self._atomic(data)
         rows = data.setdefault("tep", [])
         known = {row["path"] for row in rows}
         for entry in entries:
@@ -98,14 +100,19 @@ class GiaoDich:
             if rel.is_absolute() or not source.resolve().is_relative_to((self.archive / "du-lieu").resolve()) or not target.resolve().is_relative_to(self.output):
                 raise ValueError("Sổ bản lưu có đường dẫn không an toàn.")
             if source.exists():
-                if target.exists():
-                    if target.is_dir(): shutil.rmtree(target)
-                    else: target.unlink()
                 target.parent.mkdir(parents=True, exist_ok=True)
+                if target.is_dir(): shutil.rmtree(target)
                 self._replace_retry(source, target)
             elif not row.get("co") and target.exists():
                 if target.is_dir(): shutil.rmtree(target)
                 else: target.unlink()
+        package = self.output / "goi-dang"
+        previous = set(data.get("package_before", []))
+        if "package_before" in data and package.is_dir():
+            for item in package.iterdir():
+                if item.name not in previous:
+                    if item.is_dir(): shutil.rmtree(item)
+                    else: item.unlink()
         self.active = False
         self.marker.unlink(missing_ok=True)
         self._cleanup()
@@ -118,6 +125,18 @@ class GiaoDich:
         if self.archive.exists():
             self._cleanup()
         return False
+
+    def has_previous(self):
+        video = self.output / f"{self.slug}__{self.style}.mp4"
+        archived_video = self.archive / "du-lieu" / video.name
+        package_video = self.output / "goi-dang" / "video-9x16.mp4"
+        if not self.marker.is_file(): return video.exists() or package_video.exists()
+        try:
+            rows = json.loads(self.marker.read_text(encoding="utf-8")).get("tep", [])
+            return any(row.get("co") and (row.get("path") == video.name or row.get("path") == "goi-dang/video-9x16.mp4")
+                       for row in rows) or archived_video.exists()
+        except (OSError, ValueError, TypeError):
+            return False
 
     def commit(self):
         if self.marker.exists():

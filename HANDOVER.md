@@ -9,13 +9,13 @@
 - Việc tiếp: chủ dự án dùng thử đợt 1 → quyết đợt 2 (sửa phụ đề, bỏ câu thừa, dựng lại).
 
 ## GĐ 5 đợt 2 — PHẦN A Codex (17/12/2026, `task/GD5-XUONG-DOT2`)
-- **Trạng thái:** Đã làm và đã chạy kiểm tra; chưa commit. Chỉ làm Phần A, không làm trang Phần B.
-- Kế hoạch nháp được neo theo đúng mã từ/lần xuất hiện; bộ sửa chữ chạy độc lập, xem/lưu có kiểm tra phiên bản, khóa số, giữ bản sao và khôi phục theo từng tệp. Hàng chờ hỗ trợ `cho-sua`/`dung-lai`; dựng lại lưu video, tệp làm việc và gói cũ trước khi thay; lỗi dựng trả bản cũ, lỗi tạo gói giữ video mới.
-- API Xưởng nhận `cho_sua`, xem/lưu chữ, dựng lại và phát `source.mp4` theo Range. GET chỉ đọc; lệnh ghi có giới hạn thân tin, khóa theo slug và trạng thái HTTP tiếng Việt.
-- Kiểm tra: pytest not-slow **386 đạt, 2 deselected**; kiểm tra bổ sung sau đó: giao dịch **18 đạt**, các ca `tu_dong` mới **5 đạt**. Node toàn repo **267/267 đạt**. `validate-assets` hợp lệ; `git diff --check` đạt.
-- **Khác TASK:** Không phát hiện; giữ nguyên danh sách tệp Phần A và nhánh hiện tại.
-- **Rủi ro/giới hạn:** Chỉ dùng fixture và thư mục tạm, chưa chạy trên video thật hay giao diện Phần B. `validate-assets` vẫn có cảnh báo sẵn có về thiếu PNG tách nền ở 3 sản phẩm.
-- Việc tiếp: Claude nghiệm thu Phần A; Antigravity làm Phần B sau đó.
+- **Trạng thái:** Đã hoàn tất A10 (vòng sửa 2, vòng cuối) tiếp trên thay đổi A9 chưa commit; giữ nhánh `task/GD5-XUONG-DOT2`, không commit/push, không làm Phần B và không đọc dữ liệu thật trong `dau-vao/` hay `thanh-pham/`.
+- **A10:** Sửa/xóa chữ theo các vùng sai khác và ID từ, giữ mục sửa nhiều chữ khi sửa chồng, xác minh chữ lặp theo ID; gộp xác nhận số và mục cần gỡ; cất rồi khôi phục mục sửa qua `chu-cat.json`; thêm thông báo lỗi tiếng Việt ở cấp ngoài; khôi phục `WARNING_UNEDITED` trước dựng kể cả khi thử lại. Test ma trận 4 câu chạy 14 dạng sửa, sửa chồng thêm lần nữa rồi trả về lời gốc.
+- **TDD:** Test A10 mục tiêu chạy trước khi sửa và thất bại; sau sửa đạt. Có test cho xóa chữ, mục nhiều chữ, từ lặp, xác nhận số/cảnh, cất/khôi phục, lỗi CLI, neo mở rộng và cảnh báo thử lại.
+- **Kiểm tra A7:** `.venv\Scripts\python -m pytest -q -m "not slow"` **427 passed, 2 deselected**; `node --test scripts/tests/*.test.mjs` **271/271 passed**; `node scripts/validate-assets.mjs` **OK**; `git diff --check` sạch. Lần chạy Node đồng thời với pytest có một probe FFmpeg quá hạn 5 giây; chạy lại Node riêng đạt đủ 271/271.
+- **Tệp A10 bổ sung:** `dung-video/kvai/sua_chu.py`, `dung-video/kvai/tu_dong.py`, `dung-video/tests/test_sua_chu.py`, `dung-video/tests/test_tu_dong.py`; giữ các thay đổi A9 hiện có và cập nhật hai HANDOVER.
+- **Khác TASK:** Không phát hiện. **Rủi ro:** chỉ dùng fixture/thư mục tạm, chưa chạy video thật; validator còn 3 cảnh báo PNG tách nền có sẵn.
+- Việc tiếp: chờ Claude nghiệm thu PHẦN A; chỉ sau đó mới bắt đầu PHẦN B.
 ## GĐ 4 ĐÃ GỘP `main` + ĐẨY (16/12/2026) — bàn duyệt và lịch đăng
 - Dashboard có thẻ **🗓️ Lịch đăng** (`dashboard/lich-dang.js`): lịch theo ngày giờ VN, phiếu duyệt có video + ô xác nhận, nút Đăng chép chữ + mở thư mục chọn sẵn tệp + mở trang chính thức. **Người dùng luôn là người bấm đăng**; máy không tự đánh dấu đã hẹn/đã đăng.
 - Lõi `scripts/lib/lich-dang.mjs`, API `/api/lich-dang*`; sổ `dung-video/thanh-pham/_lich-dang/lich.json` (+ `.bak`, không vào git). Trạng thái tính lúc đọc: video/chữ đổi sau duyệt → tự về chưa duyệt; cụm CHẶN bắt ghi giấy tờ chứng minh.

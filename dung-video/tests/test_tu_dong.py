@@ -11,6 +11,7 @@ import pytest
 
 from kvai.config import Config
 from kvai import tu_dong
+from kvai.tu_dong import WARNING_UNEDITED
 
 
 def make_cfg(root):
@@ -692,3 +693,34 @@ def test_qc_code_three_creates_review_pack_and_commits_new_render(tmp_path, monk
     assert video.read_bytes() == b"new render"
     assert (pack / "kiem-tra.md").read_bytes() == b"new review pack"
     assert not (folder / ".ban-truoc").exists()
+
+
+
+def test_warning_unedited_is_restored_on_retry_before_render(tmp_path, monkeypatch):
+    cfg = make_cfg(tmp_path / "project")
+    inbox = tmp_path / "inbox"; inbox.mkdir()
+    raw = inbox / "clip.mp4"; raw.write_bytes(b"fixture")
+    root = tmp_path / "work"
+    calls = []
+    def fake_run(_raw, _style, _cfg, cont=False, **kwargs):
+        calls.append(cont)
+        work = root / "thanh-pham" / "clip" / "work"; work.mkdir(parents=True, exist_ok=True)
+        if not cont:
+            draft = work / "edit_plan.draft.json"; draft.write_text('{"version":1,"style":"thuong-mai"}', encoding="utf-8")
+            (work / "edit_plan.json").write_bytes(draft.read_bytes())
+            (work / "transcript.json").write_text("[]", encoding="utf-8")
+            if len(calls) == 1:
+                raise RuntimeError("interrupt after preparation")
+        return 0
+    monkeypatch.setattr(tu_dong.pipeline, "run", fake_run)
+    monkeypatch.setattr("kvai.goi_dang.create", lambda *a, **k: root / "thanh-pham" / "clip" / "goi-dang")
+    first = tu_dong.process_once(cfg, inbox, root, stable_s=0)
+    assert first[0]["trang_thai"] == "loi"
+    store = root / "thanh-pham" / "_tu-dong" / "so-viec.json"
+    rows = json.loads(store.read_text(encoding="utf-8"))["viec"]
+    rows[0]["trang_thai"] = "bi-ngat"
+    store.write_text(json.dumps({"version": 1, "viec": rows}), encoding="utf-8")
+    commands = root / "thanh-pham" / "_tu-dong" / "lenh"; commands.mkdir(parents=True)
+    (commands / "retry.json").write_text(json.dumps({"version": 1, "loai": "chay-lai", "id": rows[0]["id"]}), encoding="utf-8")
+    retried = tu_dong.process_once(cfg, inbox, root, stable_s=0)
+    assert WARNING_UNEDITED in retried[0]["canh_bao"]
