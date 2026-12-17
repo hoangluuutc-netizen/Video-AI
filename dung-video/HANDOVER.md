@@ -1,13 +1,9 @@
 # HANDOVER — Kho Video AI
 
-## Bàn giao Codex — GD5-XUONG-DOT1, PHẦN A, VÒNG SỬA 2 cuối (16/12/2026)
-- Trạng thái: Sáu mục vòng cuối đã sửa; không làm phần B/đợt 2, không commit/push/merge/đổi nhánh.
-- Sửa Python: _acquire không đọc/ghi trước khi khóa; va chạm được đổi thành RuntimeError dễ hiểu. _HELD_LOCKS dùng os.path.abspath. Lỗi ghi/xóa .khoa được bỏ qua; xóa .khoa trước khi nhả khóa. process_once sắp theo (st_mtime_ns, tên).
-- Sửa Node: thêm một bộ theo dõi hàng chờ chỉ được bật sau upload/Chạy/Thử lại/Dừng; kiểm tra mỗi 5 giây bằng timer unref, chờ chủ máy khác thoát rồi khởi động lại, tối đa 3 lần không tiến triển; GET không khởi động. /dung đợi con cũ tối đa 5 giây rồi gọi lại bộ theo dõi. Xóa lockAlive, findInputBySlug, biến dir không dùng và runAgain sót.
-- TDD: Mã cũ mục 1 báo PermissionError [Errno 13] tại stream.read(1); test mục 2 luân phiên dạng resolve và bắt được _HELD_LOCKS bị rò sau nhả; mục 3 thất bại khi không ghi được .khoa; 4a/4b không mở lại tiến trình thứ hai; mục 5 chạy theo thứ tự chữ cái; mục 6 còn ba đoạn mã thừa. Test cũ cũng phát hiện runAgain chưa xóa hết qua kiểm tra tên chưa định nghĩa. Sau sửa, test mục tiêu Python 4/4 và scripts/tests/xuong.test.mjs 24/24 đạt.
-- Kiểm tra A8: pytest not-slow 365 passed, 2 deselected (593.29 giây). npm.cmd test 259/259 đạt (33.83 giây); lần chạy đầu test tĩnh bắt runAgain còn sót, lần chạy sau đạt. validate-assets mã 0 với 3 cảnh báo PNG có sẵn; diff-check mã 0, Git cảnh báo chuẩn hóa LF→CRLF.
-- Khác TASK: chỉ đổi test sidecar cũ để đặt mtime rõ ràng, giữ nguyên tiêu chí; không sửa ngoài tệp được phép. Không chạy e2e, không tạo video, không đụng dữ liệu thật. Không ghi docs/NHAT_KY.md theo danh sách tệp được duyệt.
-- Rủi ro: tiến trình thật trong test là fixture/Node con và thư mục temp; chưa kiểm trên máy chủ dựng hoặc video thật. API mẫu cho phần B được ghi tại HANDOVER.md gốc.
+## GD5-XUONG-DOT1 — đã nghiệm thu, gộp `main` 17/12/2026 (chưa đẩy)
+- `kvai tu-dong --den-het`: làm hết hàng chờ rồi thoát; phong cách từng video lấy từ tệp kèm `<video>.kvai.json`; lệnh chạy lại ở `thanh-pham/_tu-dong/lenh/`; nhịp sống `nhip.json`; dựng theo thứ tự thả. Khóa hệ điều hành trên `.khoa.giu`.
+- Sửa lỗi có từ 10/12: chạy ở thư mục mặc định báo WinError 32 ngay video đầu (`pipeline.run`, commit `830467b`).
+- pytest not-slow 365/365, golden `thuong-mai` đạt. Chi tiết phía Dashboard: `HANDOVER.md` gốc, mục GĐ 5.
 ## Bàn giao Codex — GD3-CAT-VIDEO-DAI (15/12/2026)
 - **Trạng thái:** Vòng sửa 1 và vòng sửa 2 (cuối) hoàn tất trên `task/GD3-CAT-VIDEO-DAI`; giữ nhánh, không commit/push/merge, không dùng video hay mô hình thật.
 - **Vòng 2, đủ 8 mục:** bỏ hai luật loại lặp trong cùng cửa sổ, chỉ trừ 4 điểm theo ngưỡng TASK và giữ khử trùng giữa clip đã chọn; nhận diện giá/khuyến mãi không bỏ dấu, không tính “hôm nay/chỉ còn” đơn lẻ; bỏ báo tên khách với xưng hô số nhiều; nhận im lặng số tuyệt đối ≤ −70 dBFS; làm tròn timestamp trước khi tách phút, đếm vùng riêng tư và vùng lặp theo khoảng thời gian đã gộp; lọc đoạn ASR bịa ở lượt chính; dùng RMS khung 60 ms quanh mép cắt khi không có khoảng lặng; cảnh báo cửa sổ dài hơn 60 giây.

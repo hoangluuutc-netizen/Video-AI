@@ -536,3 +536,8 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 - Thẻ "Lịch đăng" trên Dashboard: duyệt có phiếu, hẹn giờ, mở đúng trang + đúng tệp + chép sẵn chữ cho TikTok/Facebook; không kết nối tài khoản. Codex làm lõi (1 vòng sửa), Antigravity làm giao diện.
 - Lỗi bắt được khi thử thật: đặt giờ dự kiến bị ghi thành "đã hẹn"; bài đã hẹn mở được bản chưa duyệt; rò tệp khi tua video; câu xác nhận giá lẫn chữ thừa; khung đỏ trống trong phiếu. Đã sửa, đều có test.
 - Kiểm: unit 234/234, e2e 27/27, smoke + validate + typecheck đạt (không đổi mã `dung-video/` nên không chạy lại pytest). Chưa thử trang TikTok/Facebook thật.
+
+## 2026-12-17 — Claude: nghiệm thu GĐ 5 đợt 1 (GD5-XUONG-DOT1), gộp main (chưa đẩy)
+- Trang "Xưởng quay thật": thả video, chọn phong cách/sản phẩm, máy dựng nền, theo dõi/Dừng/Chạy lại, duyệt sang Lịch đăng. Codex làm lõi (2 vòng sửa), Antigravity làm giao diện (không vòng sửa).
+- Lỗi bắt được khi thử thật: WinError 32 ở thư mục mặc định (có từ 10/12), khóa báo nhầm/sót, hàng chờ đứng yên sau khi mở lại Dashboard rồi Dừng, sai thứ tự dựng, cửa sổ đen tự bật, lệnh Dừng báo hỏng giả, báo nhầm "máy dựng chưa chạy", video chờ mà vẫn đếm giờ, chữ hộp Dừng sai sự thật. Đã sửa, có test.
+- Kiểm: unit 262/262, e2e 34/34, pytest 365/365, smoke + validate + typecheck + golden `thuong-mai` đạt. Thử thật trên bản sao bằng máy dựng thật; chưa thử trên dữ liệu thật của chủ dự án.
