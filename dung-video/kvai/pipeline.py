@@ -240,7 +240,8 @@ def _qc(out: Path, tl: Timeline, prep, resolved: ResolvedPlan, dna, cfg: Config,
 def run(raw: Path, style: str, cfg: Config, cont: bool = False, preview: bool = False,
         san_pham: str | None = None, work_root: Path | None = None,
         transcript: Path | None = None) -> int:
-    if work_root is not None:
+    # Trùng gốc dự án thì dùng thẳng: tách riêng sẽ chép tệp đè lên chính nó (Windows báo WinError 32).
+    if work_root is not None and Path(work_root).resolve() != Path(cfg.root).resolve():
         isolated = _isolated_config(cfg, style, Path(work_root), san_pham=san_pham)
         return run(raw, style, isolated, cont=cont, preview=preview, san_pham=san_pham,
                    transcript=transcript)

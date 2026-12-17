@@ -46,6 +46,7 @@ import { detectPngTransparency } from './lib/png-alpha.mjs';
 import { pickProductDisplayImage } from './lib/product-image.mjs';
 import { exportCampaignToCapCut, exportKvaiSlugToCapCut, getCapCutStatus } from './export-capcut.mjs';
 import { createLichDangService, handleLichDangRequest } from './lib/lich-dang.mjs';
+import { createXuongService, handleXuongRequest } from './lib/xuong.mjs';
 
 const execFileAsync = promisify(execFile);
 const ROOT = process.cwd();
@@ -59,6 +60,7 @@ const ASSETS_DIR = path.join(ROOT, 'assets');
 const CAMPAIGNS_DIR = path.join(ROOT, 'campaigns');
 const SHEET_PATH = path.join(ROOT, 'campaigns', 'reel-sheet.json');
 const AI_CONFIG_PATH = path.join(ROOT, 'assets', 'brand-kit', 'ai-config.json');
+const xuongService = createXuongService({ root: ROOT });
 
 const DEFAULT_AI_CONFIG = {
   llmModel: 'local-ecommerce-director',
@@ -318,11 +320,16 @@ const server = http.createServer(async (req, res) => {
 
   // Chặn máy lạ / trang web lạ / DNS rebinding trước mọi xử lý (scripts/lib/dashboard-security.mjs)
   if (url.pathname.startsWith('/api/')) {
-    const guard = checkApiRequest({ method: req.method, headers: req.headers, port: PORT, allowAnyHost: LAN_MODE });
+    const guard = checkApiRequest({ method: req.method, headers: req.headers, port: PORT, allowAnyHost: LAN_MODE, requestPath: url.pathname });
     if (!guard.ok) return sendJson(res, guard.status, { ok: false, output: guard.reason });
   } else if (!LAN_MODE && !isLoopbackHost(req.headers.host, PORT)) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Từ chối: chỉ truy cập qua localhost.');
+  }
+
+  if (url.pathname === '/api/xuong' || url.pathname.startsWith('/api/xuong/')) {
+    await handleXuongRequest(req, res, { service: xuongService });
+    return;
   }
 
   if (url.pathname === '/api/lich-dang' || url.pathname.startsWith('/api/lich-dang/')) {
@@ -1736,6 +1743,7 @@ const server = http.createServer(async (req, res) => {
   res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
   fs.createReadStream(safePath).pipe(res);
 });
+server.requestTimeout = 2 * 60 * 60 * 1000;
 
 server.listen(PORT, HOST, () => {
   console.log(`==========================================================`);

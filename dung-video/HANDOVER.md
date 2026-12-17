@@ -1,5 +1,9 @@
 # HANDOVER — Kho Video AI
 
+## GD5-XUONG-DOT1 — đã nghiệm thu, gộp `main` 17/12/2026 (chưa đẩy)
+- `kvai tu-dong --den-het`: làm hết hàng chờ rồi thoát; phong cách từng video lấy từ tệp kèm `<video>.kvai.json`; lệnh chạy lại ở `thanh-pham/_tu-dong/lenh/`; nhịp sống `nhip.json`; dựng theo thứ tự thả. Khóa hệ điều hành trên `.khoa.giu`.
+- Sửa lỗi có từ 10/12: chạy ở thư mục mặc định báo WinError 32 ngay video đầu (`pipeline.run`, commit `830467b`).
+- pytest not-slow 365/365, golden `thuong-mai` đạt. Chi tiết phía Dashboard: `HANDOVER.md` gốc, mục GĐ 5.
 ## Bàn giao Codex — GD3-CAT-VIDEO-DAI (15/12/2026)
 - **Trạng thái:** Vòng sửa 1 và vòng sửa 2 (cuối) hoàn tất trên `task/GD3-CAT-VIDEO-DAI`; giữ nhánh, không commit/push/merge, không dùng video hay mô hình thật.
 - **Vòng 2, đủ 8 mục:** bỏ hai luật loại lặp trong cùng cửa sổ, chỉ trừ 4 điểm theo ngưỡng TASK và giữ khử trùng giữa clip đã chọn; nhận diện giá/khuyến mãi không bỏ dấu, không tính “hôm nay/chỉ còn” đơn lẻ; bỏ báo tên khách với xưng hô số nhiều; nhận im lặng số tuyệt đối ≤ −70 dBFS; làm tròn timestamp trước khi tách phút, đếm vùng riêng tư và vùng lặp theo khoảng thời gian đã gộp; lọc đoạn ASR bịa ở lượt chính; dùng RMS khung 60 ms quanh mép cắt khi không có khoảng lặng; cảnh báo cửa sổ dài hơn 60 giây.

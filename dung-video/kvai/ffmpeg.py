@@ -5,27 +5,29 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
 
 class FfmpegError(RuntimeError):
     pass
 
 
 def run(args: list[str]) -> subprocess.CompletedProcess:
-    result = subprocess.run(["ffmpeg", "-y", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    result = subprocess.run(["ffmpeg", "-y", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=CREATE_NO_WINDOW)
     if result.returncode:
         raise FfmpegError(result.stderr)
     return result
 
 
 def probe(path: Path) -> dict:
-    result = subprocess.run(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    result = subprocess.run(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=CREATE_NO_WINDOW)
     if result.returncode:
         raise FfmpegError(result.stderr)
     return json.loads(result.stdout)
 
 
 def missing_filters(required: list[str]) -> list[str]:
-    result = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    result = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=CREATE_NO_WINDOW)
     available = set()
     for line in result.stdout.splitlines():
         m = re.match(r"\s*[TSCN.]{1,3}\s+(\S+)\s", line)
@@ -36,7 +38,7 @@ def missing_filters(required: list[str]) -> list[str]:
 
 @lru_cache(maxsize=8)
 def _encoder_available(name: str) -> bool:
-    result = subprocess.run(["ffmpeg", "-hide_banner", "-f", "lavfi", "-i", "color=s=1280x720:d=0.04", "-frames:v", "1", "-c:v", name, "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    result = subprocess.run(["ffmpeg", "-hide_banner", "-f", "lavfi", "-i", "color=s=1280x720:d=0.04", "-frames:v", "1", "-c:v", name, "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=CREATE_NO_WINDOW)
     return result.returncode == 0
 
 

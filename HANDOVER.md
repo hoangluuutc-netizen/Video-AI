@@ -1,5 +1,12 @@
 # HANDOVER — Tạo video AI
 
+## GĐ 5 đợt 1 ĐÃ GỘP `main` (17/12/2026, CHƯA ĐẨY) — Xưởng quay thật
+- Trang mới `dashboard/xuong.{html,js,css}` (`start-dashboard.bat` mở thẳng vào đây): chọn phong cách/sản phẩm → thả nhiều video → máy dựng nền → theo dõi, Dừng, Chạy lại, Xem → "Duyệt và đặt lịch" sang Lịch đăng (sự kiện `lich-dang:mo`). Trang cũ chỉ thêm một liên kết.
+- Lõi `scripts/lib/xuong.mjs`, API `/api/xuong/*`; máy dựng `python -m kvai tu-dong --den-het` chạy tách rời, tắt Dashboard vẫn dựng tiếp. Sổ việc `thanh-pham/_tu-dong/so-viec.json` **chỉ Python ghi**; khóa thật là byte lock trên `.khoa.giu`, `.khoa` chỉ để hiển thị. Hàng chờ chỉ tự chạy sau khi người dùng ra lệnh trong phiên; GET không khởi động gì.
+- Cạm bẫy đã gặp: python tách rời bật cửa sổ đen → đi qua `spawnHidden`; `taskkill /T` báo lỗi giả khi ffmpeg con vừa thoát → xét tiến trình còn sống; `work_root` trùng gốc dự án từng làm hỏng `chay-tu-dong.bat`/`cat-video-dai.bat` (WinError 32, có từ 10/12, sửa ở `830467b`). Đường dẫn > 260 ký tự thì OpenCV không mở được (thư mục hiện tại dài nhất ~180).
+- Kiểm: unit 262/262, e2e 34/34, pytest 365/365, smoke + validate + typecheck + golden `thuong-mai` đạt; thử thật trên bản sao bằng Edge + máy dựng thật (1366 px và 390 px). **Chưa thử:** kéo tệp từ Windows Explorer bằng tay, video > 40 MB, dữ liệu thật ở cổng 4173.
+- Giới hạn đã biết: bấm Dừng rồi Chạy lại là dựng lại từ đầu; máy chưa tự chèn cảnh sản phẩm; chữ nghe sai chưa sửa được trên trang (đợt 2, mục 5 thiết kế); Lịch đăng hiện tên tệp không dấu thay vì tên gốc; "Vi Nu Den" vì danh mục cảnh chưa có tên có dấu; máy ngủ thì việc dựng tạm dừng, mở máy chạy tiếp.
+- Việc tiếp: chủ dự án dùng thử đợt 1 → quyết đợt 2 (sửa phụ đề, bỏ câu thừa, dựng lại).
 ## GĐ 4 ĐÃ GỘP `main` + ĐẨY (16/12/2026) — bàn duyệt và lịch đăng
 - Dashboard có thẻ **🗓️ Lịch đăng** (`dashboard/lich-dang.js`): lịch theo ngày giờ VN, phiếu duyệt có video + ô xác nhận, nút Đăng chép chữ + mở thư mục chọn sẵn tệp + mở trang chính thức. **Người dùng luôn là người bấm đăng**; máy không tự đánh dấu đã hẹn/đã đăng.
 - Lõi `scripts/lib/lich-dang.mjs`, API `/api/lich-dang*`; sổ `dung-video/thanh-pham/_lich-dang/lich.json` (+ `.bak`, không vào git). Trạng thái tính lúc đọc: video/chữ đổi sau duyệt → tự về chưa duyệt; cụm CHẶN bắt ghi giấy tờ chứng minh.
@@ -23,8 +30,8 @@
 - Nghiệm thu thật (video 73 s): dựng thêm 68–87 s, chạy lại 14 s; phiếu kiểm "Đa tỉ lệ" ĐẠT (mặt trong khung 100%, web 6,3 MB). Giới hạn đã biết: cảnh quay cận (~10% thời lượng) ở 4:5 tóc chạm mép trên — ưu tiên giữ tay cầm sản phẩm; chỉnh bằng hằng `DINH_DAU_PHAN_VI` nếu cần.
 
 - **Ngày:** 2026-12-16
-- **Agent:** Claude (không có thợ đang ghi)
-- **Nhánh:** `main`
+- **Agent:** Antigravity đã xong PHẦN B (trang `xuong.html` + e2e); chưa commit, chờ Claude nghiệm thu — `GD5-XUONG-DOT1`
+- **Nhánh:** `task/GD5-XUONG-DOT1`
 
 ## Mô-đun `dung-video/` (gộp 09/12/2026)
 
