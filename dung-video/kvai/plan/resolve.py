@@ -29,10 +29,24 @@ def _find_anchor(cau: int, tu: str | None, lan: int, sentences: dict[int, Senten
         return None
     tokens = [norm(words_by_id[word_id].text) for word_id in ids]
     matches = []
-    for start in range(len(tokens) - len(target) + 1):
-        joined = " ".join(tokens[start:start + len(target)]).split()
-        if joined == target:
-            matches.append(ids[start:start + len(target)])
+    if len(target) == 1:
+        # Preserve the historical occurrence numbering for ordinary anchors.
+        for index, token in enumerate(tokens):
+            if token and token.split() == target:
+                matches.append([ids[index]])
+    else:
+        for start in range(len(tokens)):
+            flattened = []
+            for end in range(start, len(tokens)):
+                parts = tokens[end].split()
+                if not parts:
+                    break
+                flattened.extend(parts)
+                if flattened == target:
+                    matches.append(ids[start:end + 1])
+                    break
+                if len(flattened) >= len(target) or flattened != target[:len(flattened)]:
+                    break
     return matches[lan - 1] if lan <= len(matches) else None
 
 

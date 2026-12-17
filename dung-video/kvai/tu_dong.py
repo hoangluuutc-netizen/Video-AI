@@ -162,17 +162,24 @@ def _consume_commands(store: Path, input_dir: Path, commands_dir: Path, log_path
         try:
             data = json.loads(command.read_text(encoding="utf-8"))
             item_id = data.get("id")
-            if data.get("version") != 1 or data.get("loai") != "chay-lai" or not re.fullmatch(r"[0-9a-f]{12}", str(item_id)):
+            command_type = data.get("loai")
+            if data.get("version") != 1 or command_type not in {"chay-lai", "dung-lai"} or not re.fullmatch(r"[0-9a-f]{12}", str(item_id)):
                 raise ValueError("Lệnh không hợp lệ")
             item = index.get(item_id)
             if not item:
                 raise ValueError("Không tìm thấy việc cần chạy lại")
-            if item.get("trang_thai") in {"bi-ngat", "loi", "can-xem"}:
+            allowed = {"bi-ngat", "loi", "can-xem", "xong", "cho-sua"} if command_type == "dung-lai" else {"bi-ngat", "loi", "can-xem"}
+            if item.get("trang_thai") in allowed:
                 raw = (input_dir / str(item.get("nguon", ""))).resolve()
                 if not raw.is_file() or not raw.is_relative_to(input_dir.resolve()):
-                    item.update(trang_thai="loi", buoc=None, thong_diep="Không còn video gốc trong thư mục đầu vào.")
+                    if command_type == "dung-lai":
+                        item["thong_diep"] = "Không còn video gốc nên không dựng lại được."
+                    else:
+                        item.update(trang_thai="loi", buoc=None, thong_diep="Không còn video gốc trong thư mục đầu vào.")
                 else:
-                    item.update(trang_thai="cho", buoc=None, thong_diep="", canh_bao=[], ket_thuc=None)
+                    item.update(trang_thai="cho-dung-lai" if command_type == "dung-lai" else "cho",
+                                buoc=None, thong_diep="", canh_bao=item.get("canh_bao", []), ket_thuc=None,
+                                dung_lai=(command_type == "dung-lai"))
                     pending = True
                 _write_store(store, records)
         except (OSError, ValueError, AttributeError, TypeError) as exc:
@@ -222,6 +229,12 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
     seen: dict[str, tuple[int, int, float]] = {}
     try:
         commands_dir = store_dir / "lenh"
+        recovery_rows, recovery_ok = _read_store(store)
+        if recovery_ok:
+            from kvai.giao_dich import GiaoDich
+            for row in recovery_rows:
+                if row.get("slug") and row.get("phong_cach"):
+                    GiaoDich(root / "thanh-pham" / str(row["slug"]), str(row["slug"]), str(row["phong_cach"])).recover()
         _consume_commands(store, input_dir, commands_dir, log_path)
         records, ok = _read_store(store)
         if not ok and store.exists():
@@ -235,7 +248,7 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
             identity = f"{path.relative_to(input_dir).as_posix()}|{st.st_size}|{st.st_mtime_ns}"
             item_id = hashlib.sha1(identity.encode("utf-8")).hexdigest()[:12]
             old = index.get(item_id)
-            if not old or old.get("trang_thai") == "cho":
+            if not old or old.get("trang_thai") in {"cho", "cho-dung-lai"}:
                 candidates.append(path)
         candidates.sort(key=lambda path: (path.stat().st_mtime_ns, path.as_posix().lower()))
         if stable_s > 0 and candidates:
@@ -255,7 +268,7 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
             identity = f"{rel}|{st.st_size}|{st.st_mtime_ns}"
             item_id = hashlib.sha1(identity.encode("utf-8")).hexdigest()[:12]
             old = index.get(item_id)
-            if old and old.get("trang_thai") != "cho":
+            if old and old.get("trang_thai") not in {"cho", "cho-dung-lai"}:
                 continue
             product = raw.parent.name if raw.parent != input_dir else None
             warnings = []
@@ -284,16 +297,24 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
                            "san_pham": product, "phong_cach": chosen_style, "slug": slug, "trang_thai": "cho",
                            "canh_bao": warnings, "thong_diep": "", "tao_luc": _now(), "bat_dau": None,
                            "ket_thuc": None, "giay": 0, "goi_dang": None, "ten_goc": original_name, "buoc": None}
+            resume = bool(old and old.get("trang_thai") == "cho-dung-lai")
             if old:
                 item.setdefault("ten_goc", original_name)
                 item.setdefault("buoc", None)
                 if sidecar.is_file():
                     item.update(phong_cach=chosen_style, ten_goc=original_name)
+            if sidecar.is_file():
+                try:
+                    item["cho_sua"] = json.loads(sidecar.read_text(encoding="utf-8")).get("cho_sua") is True
+                except (OSError, ValueError):
+                    item["cho_sua"] = False
             records = [x for x in records if x.get("id") != item_id]
             records.append(item)
             index[item_id] = item
             _atomic(store, {"version": 1, "viec": records})
             started = time.monotonic()
+            transaction = None
+            restore_failed = False
             item.update(trang_thai="dang-chuan-bi", bat_dau=_now(), buoc="chuan-bi")
             _atomic(store, {"version": 1, "viec": records})
             _log(log_path, f"{item_id} bắt đầu chuẩn bị {rel}")
@@ -310,50 +331,81 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
                     if previous != str(raw.resolve()):
                         item.update(trang_thai="loi", thong_diep=f'Trùng tên với video đã dựng "{slug}" — đổi tên tệp rồi thả lại.')
                         continue
-                pipeline.run(raw, chosen_style, cfg, cont=False, san_pham=product, work_root=root)
-                _log(log_path, f"{item_id} chuẩn bị xong")
                 work = root / "thanh-pham" / slug / "work"
                 plan = work / "edit_plan.json"
-                if not plan.is_file():
-                    draft = work / "edit_plan.draft.json"
-                    if not draft.is_file():
-                        raise FileNotFoundError(f"Không có kế hoạch nháp: {draft}")
-                    shutil.copy2(draft, plan)
-                    _log(log_path, f"{item_id} dùng kế hoạch nháp tự động")
-                    if WARNING_UNEDITED not in item["canh_bao"]:
-                        item["canh_bao"].append(WARNING_UNEDITED)
+                if not resume:
+                    saved_transcript = work / "transcript.json" if plan.is_file() and (work / "transcript.json").is_file() else None
+                    pipeline.run(raw, chosen_style, cfg, cont=False, san_pham=product, work_root=root, transcript=saved_transcript)
+                    _log(log_path, f"{item_id} chuẩn bị xong")
+                    if not plan.is_file():
+                        draft = work / "edit_plan.draft.json"
+                        if not draft.is_file():
+                            raise FileNotFoundError(f"Không có kế hoạch nháp: {draft}")
+                        shutil.copy2(draft, plan)
+                        _log(log_path, f"{item_id} dùng kế hoạch nháp tự động")
+                        if WARNING_UNEDITED not in item["canh_bao"]:
+                            item["canh_bao"].append(WARNING_UNEDITED)
+                    if item.get("cho_sua"):
+                        item.update(trang_thai="cho-sua", buoc=None, thong_diep="")
+                        _atomic(store, {"version": 1, "viec": records})
+                        continue
                 item["trang_thai"] = "dang-dung"
                 item["buoc"] = "dung"
+                item["dung_lai"] = bool(resume)
                 _atomic(store, {"version": 1, "viec": records})
                 _log(log_path, f"{item_id} bắt đầu dựng và kiểm tra")
-                code = pipeline.run(raw, chosen_style, cfg, cont=True, san_pham=product, work_root=root)
+                transcript = work / "transcript.json" if plan.is_file() and (work / "transcript.json").is_file() else None
+                from kvai.giao_dich import GiaoDich
+                transaction = GiaoDich(root / "thanh-pham" / slug, slug, chosen_style)
+                transaction.begin()
+                code = pipeline.run(raw, chosen_style, cfg, cont=True, san_pham=product, work_root=root, transcript=transcript)
                 final_status = {0: "xong", 3: "can-xem"}.get(code, "loi")
                 if code == 3:
                     item["thong_diep"] = "Trượt kiểm bắt buộc — xem work/qc_report.md"
                 elif code != 0:
                     item["thong_diep"] = f"Quy trình dựng trả mã {code}."
+                    restore_failed = transaction.active
+                    transaction.restore()
+                    item["thong_diep"] = "Dựng lại chưa được, video cũ vẫn còn nguyên. " + item["thong_diep"]
                 if final_status in {"xong", "can-xem"}:
                     try:
                         item["buoc"] = "goi-dang"
                         item["trang_thai"] = "dang-dung"
                         _atomic(store, {"version": 1, "viec": records})
+                        transaction.stash_package()
                         from kvai.goi_dang import create
                         pack = create(slug, chosen_style, product, root, cfg, item["canh_bao"], final_status)
                         item["goi_dang"] = pack.relative_to(root).as_posix()
                         _log(log_path, f"{item_id} tạo gói đăng {item['goi_dang']}")
+                        transaction.commit()
+                        (work / "sua-chu.json").unlink(missing_ok=True)
                     except Exception as exc:
-                        item["canh_bao"].append(f"Tạo gói đăng lỗi: {str(exc).splitlines()[0][:250]}")
+                        pack_error = "Video đã dựng xong nhưng gói đăng chưa tạo được: " + str(exc).splitlines()[0][:200]
+                        item["canh_bao"].append(pack_error)
+                        partial_pack = root / "thanh-pham" / slug / "goi-dang"
+                        if partial_pack.exists():
+                            shutil.rmtree(partial_pack, ignore_errors=True)
+                        transaction.commit()
+                        (work / "sua-chu.json").unlink(missing_ok=True)
+                        item["thong_diep"] = pack_error
                 item["trang_thai"] = final_status
             except Exception as exc:
+                if transaction is not None and transaction.active:
+                    restore_failed = True
+                    try:
+                        transaction.restore()
+                    except Exception:
+                        pass
                 item["trang_thai"] = "loi"
                 detail = str(exc).splitlines()[0][:300]
                 _log(log_path, f"{item_id} lỗi: {type(exc).__name__}: {detail}\n{traceback.format_exc()}")
                 vietnamese = bool(re.match(r"^(?:Không|Video|Tệp|Trùng|Thiếu|Lỗi|Cần|Đã|Hãy|Sổ|Quy trình|Máy)\b", detail, re.IGNORECASE))
-                item["thong_diep"] = detail if vietnamese else "Máy gặp lỗi khi dựng video này. Bấm Thử lại; nếu vẫn lỗi, nhờ Claude xem nhật ký."
+                item["thong_diep"] = ("Dựng lại chưa được, video cũ vẫn còn nguyên. " + detail) if restore_failed else detail if vietnamese else "Máy gặp lỗi khi dựng video này. Bấm Thử lại; nếu vẫn lỗi, nhờ Claude xem nhật ký."
             finally:
                 item["ket_thuc"] = _now()
                 item["giay"] = round(time.monotonic() - started, 3)
                 item["buoc"] = None
+                item.pop("dung_lai", None)
                 _atomic(store, {"version": 1, "viec": records})
                 _log(log_path, f"{item_id} {item['trang_thai']} {item['giay']}s")
         return records

@@ -9,6 +9,35 @@ def test_text_anchor_resolves_occurrence(ctx):
     assert r.keywords == {ctx.word_id("vali", 2)}
 
 
+def test_multi_token_anchor_resolves_normalized_number(ctx):
+    from kvai.models import Sentence, Word
+    sentence = Sentence(id=20, word_ids=[100, 101], start=0, end=1, text="299.000 đồng")
+    words = [Word(id=100, start=0, end=.4, text="299.000", prob=.9),
+             Word(id=101, start=.5, end=1, text="đồng", prob=.9)]
+    assert resolve(EditPlan(style="s", tu_khoa=[Anchor(cau=20, tu="299.000 đồng")]),
+                   [sentence], words, ctx.dna, ctx.music_dir).keywords == {100, 101}
+    assert resolve(EditPlan(style="s", tu_khoa=[Anchor(cau=20, tu="299.000")]),
+                   [sentence], words, ctx.dna, ctx.music_dir).keywords == {100}
+
+
+def test_single_token_anchor_occurrences_keep_existing_lan_order(ctx):
+    first = resolve(EditPlan(style="s", tu_khoa=[Anchor(cau=1, tu="vali", lan=1)]), *ctx)
+    second = resolve(EditPlan(style="s", tu_khoa=[Anchor(cau=1, tu="vali", lan=2)]), *ctx)
+    assert first.keywords == {ctx.word_id("vali", 1)}
+    assert second.keywords == {ctx.word_id("vali", 2)}
+
+
+def test_phrase_anchor_resolves_third_repeated_occurrence(ctx):
+    from kvai.models import Sentence, Word
+    words = [Word(id=i, start=i * .2, end=i * .2 + .1, text=word, prob=.9)
+             for i, word in enumerate(("cái", "ví", "đẹp", "cái", "ví", "đẹp", "cái", "ví"))]
+    sentence = Sentence(id=21, word_ids=list(range(8)), start=0, end=1.5,
+                        text=" ".join(word.text for word in words))
+    result = resolve(EditPlan(style="s", tu_khoa=[Anchor(cau=21, tu="cái ví", lan=3)]),
+                     [sentence], words, ctx.dna, ctx.music_dir)
+    assert result.keywords == {6, 7}
+
+
 def test_missing_anchor_reports_sentence(ctx):
     with pytest.raises(PlanError, match='C1.*không tìm thấy "xe đạp"'):
         resolve(EditPlan(style="s", bo=[Removal(cau=1, tu="xe đạp", ly_do="khac")]), *ctx)

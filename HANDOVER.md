@@ -7,6 +7,15 @@
 - Kiểm: unit 262/262, e2e 34/34, pytest 365/365, smoke + validate + typecheck + golden `thuong-mai` đạt; thử thật trên bản sao bằng Edge + máy dựng thật (1366 px và 390 px). **Chưa thử:** kéo tệp từ Windows Explorer bằng tay, video > 40 MB, dữ liệu thật ở cổng 4173.
 - Giới hạn đã biết: bấm Dừng rồi Chạy lại là dựng lại từ đầu; máy chưa tự chèn cảnh sản phẩm; chữ nghe sai chưa sửa được trên trang (đợt 2, mục 5 thiết kế); Lịch đăng hiện tên tệp không dấu thay vì tên gốc; "Vi Nu Den" vì danh mục cảnh chưa có tên có dấu; máy ngủ thì việc dựng tạm dừng, mở máy chạy tiếp.
 - Việc tiếp: chủ dự án dùng thử đợt 1 → quyết đợt 2 (sửa phụ đề, bỏ câu thừa, dựng lại).
+
+## GĐ 5 đợt 2 — PHẦN A Codex (17/12/2026, `task/GD5-XUONG-DOT2`)
+- **Trạng thái:** Đã làm và đã chạy kiểm tra; chưa commit. Chỉ làm Phần A, không làm trang Phần B.
+- Kế hoạch nháp được neo theo đúng mã từ/lần xuất hiện; bộ sửa chữ chạy độc lập, xem/lưu có kiểm tra phiên bản, khóa số, giữ bản sao và khôi phục theo từng tệp. Hàng chờ hỗ trợ `cho-sua`/`dung-lai`; dựng lại lưu video, tệp làm việc và gói cũ trước khi thay; lỗi dựng trả bản cũ, lỗi tạo gói giữ video mới.
+- API Xưởng nhận `cho_sua`, xem/lưu chữ, dựng lại và phát `source.mp4` theo Range. GET chỉ đọc; lệnh ghi có giới hạn thân tin, khóa theo slug và trạng thái HTTP tiếng Việt.
+- Kiểm tra: pytest not-slow **386 đạt, 2 deselected**; kiểm tra bổ sung sau đó: giao dịch **18 đạt**, các ca `tu_dong` mới **5 đạt**. Node toàn repo **267/267 đạt**. `validate-assets` hợp lệ; `git diff --check` đạt.
+- **Khác TASK:** Không phát hiện; giữ nguyên danh sách tệp Phần A và nhánh hiện tại.
+- **Rủi ro/giới hạn:** Chỉ dùng fixture và thư mục tạm, chưa chạy trên video thật hay giao diện Phần B. `validate-assets` vẫn có cảnh báo sẵn có về thiếu PNG tách nền ở 3 sản phẩm.
+- Việc tiếp: Claude nghiệm thu Phần A; Antigravity làm Phần B sau đó.
 ## GĐ 4 ĐÃ GỘP `main` + ĐẨY (16/12/2026) — bàn duyệt và lịch đăng
 - Dashboard có thẻ **🗓️ Lịch đăng** (`dashboard/lich-dang.js`): lịch theo ngày giờ VN, phiếu duyệt có video + ô xác nhận, nút Đăng chép chữ + mở thư mục chọn sẵn tệp + mở trang chính thức. **Người dùng luôn là người bấm đăng**; máy không tự đánh dấu đã hẹn/đã đăng.
 - Lõi `scripts/lib/lich-dang.mjs`, API `/api/lich-dang*`; sổ `dung-video/thanh-pham/_lich-dang/lich.json` (+ `.bak`, không vào git). Trạng thái tính lúc đọc: video/chữ đổi sau duyệt → tự về chưa duyệt; cụm CHẶN bắt ghi giấy tờ chứng minh.

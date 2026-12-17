@@ -1,5 +1,14 @@
 # HANDOVER — Kho Video AI
 
+## GD5-XUONG-DOT2 — PHẦN A Codex (17/12/2026, `task/GD5-XUONG-DOT2`)
+- **Trạng thái:** Đã làm và đã kiểm tra; chưa commit. Không làm Phần B, không dùng dữ liệu thật.
+- `plan/neo.py` tạo neo từ mã từ liên tiếp; `draft.make` hợp nhất đoạn bỏ, neo đúng lần lặp và luôn giữ ít nhất một từ; `resolve` hỗ trợ neo đa token nhưng giữ nguyên cách đếm `lan` với neo một token.
+- `kvai.sua_chu` chạy độc lập với `kvai.cli`/`pipeline`: xem mọi cụm phụ đề theo cách chia của renderer, lưu chữ/bỏ đoạn có kiểm tra phiên bản và số, lưu bản kế hoạch cũ; kiểm tra dựng cảnh phụ trên bản sao cấu hình.
+- `tu_dong` dừng ở `cho-sua`, nhận lệnh `dung-lai`, giữ transcript khi dựng lại. `giao_dich` ghi sổ trước khi đổi tên từng tệp, khôi phục lặp an toàn sau lỗi/ngắt, giữ video cũ khi dựng lỗi; tạo gói lỗi thì giữ video mới và bỏ gói dở.
+- Kiểm tra: pytest not-slow **386 đạt, 2 deselected**; kiểm tra bổ sung: `test_giao_dich.py` **18 đạt**, các ca `tu_dong` mới **5 đạt**. Node toàn repo **267/267 đạt**. Kiểm tra tài sản hợp lệ và `git diff --check` đạt.
+- **Khác TASK:** Không phát hiện. Tất cả tệp thay đổi nằm trong danh sách Phần A.
+- **Rủi ro:** Chỉ kiểm bằng fixture/video tổng hợp, chưa thao tác video thật hoặc giao diện; các ca khóa tệp và ngắt giao dịch dùng mô phỏng.
+
 ## GD5-XUONG-DOT1 — đã nghiệm thu, gộp `main` và đẩy 17/12/2026
 - `kvai tu-dong --den-het`: làm hết hàng chờ rồi thoát; phong cách từng video lấy từ tệp kèm `<video>.kvai.json`; lệnh chạy lại ở `thanh-pham/_tu-dong/lenh/`; nhịp sống `nhip.json`; dựng theo thứ tự thả. Khóa hệ điều hành trên `.khoa.giu`.
 - Sửa lỗi có từ 10/12: chạy ở thư mục mặc định báo WinError 32 ngay video đầu (`pipeline.run`, commit `830467b`).
