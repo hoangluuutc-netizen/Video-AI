@@ -1,6 +1,6 @@
 # HANDOVER — Kho Video AI
 
-## GD5-XUONG-DOT1 — đã nghiệm thu, gộp `main` 17/12/2026 (chưa đẩy)
+## GD5-XUONG-DOT1 — đã nghiệm thu, gộp `main` và đẩy 17/12/2026
 - `kvai tu-dong --den-het`: làm hết hàng chờ rồi thoát; phong cách từng video lấy từ tệp kèm `<video>.kvai.json`; lệnh chạy lại ở `thanh-pham/_tu-dong/lenh/`; nhịp sống `nhip.json`; dựng theo thứ tự thả. Khóa hệ điều hành trên `.khoa.giu`.
 - Sửa lỗi có từ 10/12: chạy ở thư mục mặc định báo WinError 32 ngay video đầu (`pipeline.run`, commit `830467b`).
 - pytest not-slow 365/365, golden `thuong-mai` đạt. Chi tiết phía Dashboard: `HANDOVER.md` gốc, mục GĐ 5.

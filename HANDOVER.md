@@ -1,6 +1,6 @@
 # HANDOVER — Tạo video AI
 
-## GĐ 5 đợt 1 ĐÃ GỘP `main` (17/12/2026, CHƯA ĐẨY) — Xưởng quay thật
+## GĐ 5 đợt 1 ĐÃ GỘP `main` + ĐẨY (17/12/2026) — Xưởng quay thật
 - Trang mới `dashboard/xuong.{html,js,css}` (`start-dashboard.bat` mở thẳng vào đây): chọn phong cách/sản phẩm → thả nhiều video → máy dựng nền → theo dõi, Dừng, Chạy lại, Xem → "Duyệt và đặt lịch" sang Lịch đăng (sự kiện `lich-dang:mo`). Trang cũ chỉ thêm một liên kết.
 - Lõi `scripts/lib/xuong.mjs`, API `/api/xuong/*`; máy dựng `python -m kvai tu-dong --den-het` chạy tách rời, tắt Dashboard vẫn dựng tiếp. Sổ việc `thanh-pham/_tu-dong/so-viec.json` **chỉ Python ghi**; khóa thật là byte lock trên `.khoa.giu`, `.khoa` chỉ để hiển thị. Hàng chờ chỉ tự chạy sau khi người dùng ra lệnh trong phiên; GET không khởi động gì.
 - Cạm bẫy đã gặp: python tách rời bật cửa sổ đen → đi qua `spawnHidden`; `taskkill /T` báo lỗi giả khi ffmpeg con vừa thoát → xét tiến trình còn sống; `work_root` trùng gốc dự án từng làm hỏng `chay-tu-dong.bat`/`cat-video-dai.bat` (WinError 32, có từ 10/12, sửa ở `830467b`). Đường dẫn > 260 ký tự thì OpenCV không mở được (thư mục hiện tại dài nhất ~180).
