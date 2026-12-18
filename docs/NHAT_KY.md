@@ -541,3 +541,7 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 - Trang "Xưởng quay thật": thả video, chọn phong cách/sản phẩm, máy dựng nền, theo dõi/Dừng/Chạy lại, duyệt sang Lịch đăng. Codex làm lõi (2 vòng sửa), Antigravity làm giao diện (không vòng sửa).
 - Lỗi bắt được khi thử thật: WinError 32 ở thư mục mặc định (có từ 10/12), khóa báo nhầm/sót, hàng chờ đứng yên sau khi mở lại Dashboard rồi Dừng, sai thứ tự dựng, cửa sổ đen tự bật, lệnh Dừng báo hỏng giả, báo nhầm "máy dựng chưa chạy", video chờ mà vẫn đếm giờ, chữ hộp Dừng sai sự thật. Đã sửa, có test.
 - Kiểm: unit 262/262, e2e 34/34, pytest 365/365, smoke + validate + typecheck + golden `thuong-mai` đạt. Thử thật trên bản sao bằng máy dựng thật; chưa thử trên dữ liệu thật của chủ dự án.
+
+## 2026-12-18 — Claude: sửa bài e2e Lịch đăng số 7 trượt ngẫu nhiên
+- Nguyên nhân: sau "Đã hẹn giờ", trang đóng khung 3 bước rồi mới tải lại `/api/lich-dang`; test xóa gói ngay lúc máy chủ đang đọc dở nên máy chủ trả 500 (khoảng 1/20 lần, ở bước mat_goi, không phải bước sổ hỏng). Chỉ sửa tệp test: chờ dòng kênh hiện "Đã hẹn giờ" rồi mới xóa gói, không nới lỏng kiểm lỗi console.
+- Kiểm: bài 7 chạy riêng 40/40, cả tệp `lich-dang` 7/7, unit 260 đạt / 2 bỏ qua / 0 lỗi.
