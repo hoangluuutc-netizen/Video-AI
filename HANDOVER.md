@@ -8,7 +8,7 @@
 - Giới hạn đã biết: bấm Dừng rồi Chạy lại là dựng lại từ đầu; máy chưa tự chèn cảnh sản phẩm; chữ nghe sai chưa sửa được trên trang (đợt 2, mục 5 thiết kế); Lịch đăng hiện tên tệp không dấu thay vì tên gốc; "Vi Nu Den" vì danh mục cảnh chưa có tên có dấu; máy ngủ thì việc dựng tạm dừng, mở máy chạy tiếp.
 - Việc tiếp: chủ dự án dùng thử đợt 1 → quyết đợt 2 (sửa phụ đề, bỏ câu thừa, dựng lại).
 
-## GĐ 5 đợt 2 ĐÃ NGHIỆM THU (18/12/2026, nhánh `task/GD5-XUONG-DOT2`, chờ chủ dự án duyệt gộp + đẩy) — sửa chữ, bỏ câu, dựng lại
+## GĐ 5 đợt 2 ĐÃ GỘP `main` + ĐẨY (18/12/2026) — sửa chữ, bỏ câu, dựng lại
 - Trang Xưởng: ô tích "Cho tôi sửa chữ trước khi dựng" lúc thả (máy nghe xong dừng ở `cho-sua`); thẻ việc có nút Sửa chữ / Dựng luôn / Dựng lại và huy hiệu "Có n chỗ sửa chưa dựng". Hộp sửa chữ `dashboard/xuong-sua-chu.js`: nghe từng đoạn trên video gốc, sửa chữ, Bỏ/Lấy lại, xác nhận đổi số và gỡ cảnh trong một lần, chống mất chữ (Esc, đóng, mất mạng).
 - Lõi `python -m kvai.sua_chu xem|luu <slug> --work-root <dung-video>` (không qua `kvai.cli`); Node chỉ chuyển tiếp (`/api/xuong/sua-chu`, `/dung-lai`, `/nguon`). Sửa chữ tạo mục `sua_chu` theo đơn vị (từ gốc hoặc mục sửa đang có, hàm `_tao_muc_sua`); bỏ rồi lấy lại giữ chữ đã sửa nhờ `work/chu-cat.json`; mọi bản kế hoạch cũ ở `work/ban-luu/` (20 bản).
 - Giữ bản cũ khi dựng lại: `kvai/giao_dich.py` đổi tên video + tệp work + gói đăng vào `.ban-truoc/`, thành công thì xóa, lỗi/Dừng/mất điện thì trả lại (lượt chạy kế tiếp tự khôi phục). Trong lúc chờ, trang vẫn xem được video cũ từ `.ban-truoc`.
