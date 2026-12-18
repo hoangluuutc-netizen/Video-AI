@@ -580,6 +580,9 @@ test('7 — 409 đổi nội dung lúc mở phiếu bỏ hết tích; giữ ch�
     await buoc.locator('#ld-buoc-gio').fill('18:00');
     await buoc.getByRole('button', { name: 'Đã hẹn giờ trên TikTok' }).click();
     await expect(buoc).not.toBeVisible();
+    // Trang đóng khung 3 bước rồi mới tải lại /api/lich-dang. Chờ dòng kênh hiện trạng thái mới
+    // (tức lượt tải lại đã xong) rồi mới xóa gói, kẻo máy chủ đang đọc dở gói thì trả 500.
+    await expect(ttRow).toContainText('Đã hẹn giờ');
 
     fs.rmSync(path.join(thanhPhamRoot, slug), { recursive: true, force: true });
     await openLichDangPanel(page);

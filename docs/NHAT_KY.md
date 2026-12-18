@@ -546,3 +546,7 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 - Xưởng sửa được chữ nghe sai, bỏ/lấy lại đoạn, dựng lại mà giữ bản cũ; ô tích chờ sửa chữ trước khi dựng. Codex làm lõi (2 vòng sửa), Antigravity làm trang (1 vòng sửa); Claude tự sửa 2 chỗ nhỏ có test (đổi số + cảnh vướng khoảng cách báo lỗi chung; thẻ chờ sửa báo nhầm "chưa qua biên tập").
 - Lỗi bắt được khi thử thật: xóa chữ luôn bị từ chối, sửa chồng làm phình cụm, "50%"→"50" lọt khóa số, gỡ cảnh âm thầm, bỏ rồi lấy lại mất chữ đã sửa, khóa tệp xóa dở gói cũ, Esc nhiều lần làm mất chữ đang sửa. Sửa lỗi có sẵn: kế hoạch nháp tự mâu thuẫn (mã 2).
 - Kiểm: unit 271/271, pytest 429/429 + slow 2/2, e2e 45/46 (trượt `lich-dang` bài 7 chập chờn có sẵn), smoke + validate + typecheck đạt. Thử thật trên bản sao: 488 phép sửa ngẫu nhiên 0 lỗi; tắt ngang, Dừng, kế hoạch hỏng đều giữ nguyên video cũ.
+
+## 2026-12-18 — Claude: sửa bài e2e Lịch đăng số 7 trượt ngẫu nhiên
+- Nguyên nhân: sau "Đã hẹn giờ", trang đóng khung 3 bước rồi mới tải lại `/api/lich-dang`; test xóa gói ngay lúc máy chủ đang đọc dở nên máy chủ trả 500 (khoảng 1/20 lần, ở bước mat_goi, không phải bước sổ hỏng). Chỉ sửa tệp test: chờ dòng kênh hiện "Đã hẹn giờ" rồi mới xóa gói, không nới lỏng kiểm lỗi console.
+- Kiểm: bài 7 chạy riêng 40/40, cả tệp `lich-dang` 7/7, unit 260 đạt / 2 bỏ qua / 0 lỗi.
