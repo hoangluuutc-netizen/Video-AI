@@ -16,6 +16,22 @@
 - **Tệp A10 bổ sung:** `dung-video/kvai/sua_chu.py`, `dung-video/kvai/tu_dong.py`, `dung-video/tests/test_sua_chu.py`, `dung-video/tests/test_tu_dong.py`; giữ các thay đổi A9 hiện có và cập nhật hai HANDOVER.
 - **Khác TASK:** Không phát hiện. **Rủi ro:** chỉ dùng fixture/thư mục tạm, chưa chạy video thật; validator còn 3 cảnh báo PNG tách nền có sẵn.
 - Việc tiếp: chờ Claude nghiệm thu PHẦN A; chỉ sau đó mới bắt đầu PHẦN B.
+
+## GĐ 5 đợt 2 — PHẦN B Antigravity (17/12/2026, `task/GD5-XUONG-DOT2`)
+- **Trạng thái:** Đã hoàn tất PHẦN B (B1–B8) trên nhánh `task/GD5-XUONG-DOT2`; chưa commit/push, không đụng `scripts/`, `dung-video/`, `dashboard/{app.js,lich-dang.js,index.html}`, `.env` hay dữ liệu thật.
+- **Đã làm:**
+  - `dashboard/xuong.html`: thêm ô tích "Cho tôi sửa chữ trước khi dựng" (mặc định tắt, không lưu lại) ngay trên khung thả, 3 thẻ `<dialog>` cho hộp sửa chữ / hộp xác nhận con số & gỡ cảnh / hộp xác nhận bỏ thay đổi, và nạp `xuong-sua-chu.js`.
+  - `dashboard/xuong.js`: chốt `cho_sua=1` tại lúc thả (chỉ gửi khi tích); thêm huy hiệu `Có n chỗ sửa chưa dựng. Video đang xem là bản cũ.` khi `cho_dung > 0` ngoài nhóm `dang-lam`; bảng nút B3 (`Sửa chữ`, `Dựng luôn`, `Dựng lại`, ẩn `Chạy lại`/`Thử lại` và hạ `Duyệt và đặt lịch` thành nút thường khi có `Dựng lại`/`Dựng luôn`, giữ thứ tự `Sửa chữ` trước `Dựng luôn`); nhãn `Mới` + `aria-live` khi chuyển sang `cho-sua` hoặc dựng lại xong.
+  - `dashboard/xuong-sua-chu.js` + `dashboard/xuong.css`: hộp sửa chữ `window.XuongSuaChu.open({ job, trigger, onChanged })` dựng DOM thuần bằng `el()`/`textContent` (0 `innerHTML`); trạng thái chờ + chống trả lời về muộn; video gốc đồng bộ chữ đè theo nội dung đang sửa, phát từng đoạn ▶ dừng đúng `ket_thuc` (kể cả đoạn bị bỏ), phát liên tục nhảy qua dãy đoạn bỏ; danh sách cập nhật tại chỗ mượt 200 đoạn; nhãn vàng `Nghe chưa chắc`, thanh `Có n chỗ nghe chưa chắc` + `Tới chỗ tiếp theo`, `Enter`/`Shift+Enter`; bỏ/lấy lại + gạch ngang + `Gỡ kèm`; chặn ô trống; xác nhận con số + gỡ cảnh (`can-xac-nhan`), `da-doi`, `khong-hop-le`, lỗi mạng giữ nguyên chữ; hỏi `Bỏ các chỗ vừa sửa?` + `beforeunload`; đáp ứng 1366 px và 390 px (nút & ô ≥ 44 px, chữ ô ≥ 16 px, không tràn ngang).
+  - `tests/e2e/xuong-sua-chu.spec.ts` (8 bài mới, gồm 1 bài đi qua máy chủ thử thật thấy 503 tiếng Việt) và `tests/e2e/xuong.spec.ts` (thêm bài 8 cho ô tích `cho_sua`).
+- **Kiểm tra & Ảnh chụp B8:**
+  - `npx.cmd playwright test xuong --reporter=line`: **16/16 passed** (23,9 giây).
+  - `npm.cmd test`: **271/271 passed**.
+  - `node scripts/validate-assets.mjs`: **OK** (còn 3 cảnh báo PNG tách nền có sẵn).
+  - `git diff --check`: sạch.
+  - Đã chụp và soi từng ảnh ở **1366 px** và **390 px** (thẻ việc có huy hiệu, đang mở, danh sách đủ 5 trạng thái dòng, hộp con số + gỡ cảnh, hộp `Bỏ các chỗ vừa sửa?`); qua ảnh phát hiện và đã sửa 2 lỗi: chữ đè chạm thanh điều khiển video và thiếu `flex: 1 1 0` cho `.xsc-list-col` ở `< 900 px` làm thu gọn vùng cuộn danh sách (đã chụp và soi lại đạt). Kiểm tra đi bàn phím từ `Sửa chữ` → `Lưu và dựng lại`: đạt.
+- **Chưa làm / Rủi ro / Chưa kiểm được:** Chưa thử thủ công trên iPhone/Safari thật có bàn phím ảo mở lên và chưa chạy dựng lại cùng `kvai.sua_chu` thật trên video thật (máy chủ e2e tắt KVAI bằng `DASHBOARD_KHONG_CHAY_KVAI=1`). Không phát hiện chỗ khác phiếu hay API thiếu.
+- **Việc tiếp:** Chờ Claude nghiệm thu PHẦN B và commit.
 ## GĐ 4 ĐÃ GỘP `main` + ĐẨY (16/12/2026) — bàn duyệt và lịch đăng
 - Dashboard có thẻ **🗓️ Lịch đăng** (`dashboard/lich-dang.js`): lịch theo ngày giờ VN, phiếu duyệt có video + ô xác nhận, nút Đăng chép chữ + mở thư mục chọn sẵn tệp + mở trang chính thức. **Người dùng luôn là người bấm đăng**; máy không tự đánh dấu đã hẹn/đã đăng.
 - Lõi `scripts/lib/lich-dang.mjs`, API `/api/lich-dang*`; sổ `dung-video/thanh-pham/_lich-dang/lich.json` (+ `.bak`, không vào git). Trạng thái tính lúc đọc: video/chữ đổi sau duyệt → tự về chưa duyệt; cụm CHẶN bắt ghi giấy tờ chứng minh.

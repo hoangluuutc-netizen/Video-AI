@@ -34,7 +34,7 @@
     hasLoadedJobsOnce: false,
     idleSince: 0,
     xongExpanded: false,
-    knownJobGroups: new Map(),
+    knownJobStates: new Map(),
     uploadedJobIds: new Set(),
     newlyFinishedIds: new Set(),
     stoppingIds: new Set(),
@@ -597,9 +597,10 @@
     const files = Array.from(fileList || []);
     if (!files.length) return;
 
-    // Chốt phong cách + sản phẩm tại đúng thời điểm thả/chọn
+    // Chốt phong cách + sản phẩm + tùy chọn chờ sửa tại đúng thời điểm thả/chọn
     const snapshotStyle = state.selectedStyle;
     const snapshotProduct = state.selectedProduct;
+    const snapshotChoSua = Boolean(els.choSuaCheckbox?.checked);
 
     for (const file of files) {
       const id = ++state.uploadSeq;
@@ -611,6 +612,7 @@
           file,
           phong_cach: snapshotStyle,
           san_pham: snapshotProduct,
+          cho_sua: snapshotChoSua,
           status: 'invalid',
           percent: 0,
           canRetry: false,
@@ -631,6 +633,7 @@
           file,
           phong_cach: snapshotStyle,
           san_pham: snapshotProduct,
+          cho_sua: snapshotChoSua,
           status: 'error',
           percent: 0,
           canRetry: false,
@@ -650,6 +653,7 @@
         file,
         phong_cach: snapshotStyle,
         san_pham: snapshotProduct,
+        cho_sua: snapshotChoSua,
         status: 'waiting',
         percent: 0,
         canRetry: true,
@@ -685,6 +689,7 @@
     params.set('ten', next.file.name);
     params.set('phong_cach', next.phong_cach);
     if (next.san_pham) params.set('san_pham', next.san_pham);
+    if (next.cho_sua) params.set('cho_sua', '1');
 
     const xhr = new XMLHttpRequest();
     next.xhr = xhr;
@@ -892,8 +897,8 @@
     try {
       const res = await postJson(endpoint, body);
       if (!res.ok) {
-        setJobError(job.id, res.payload?.output || fallbackError);
-      } else if (actionName === 'lai') {
+        setJobError(job.id, res.payload?.thong_diep || res.payload?.output || fallbackError);
+      } else if (actionName === 'lai' || actionName === 'dung-lai') {
         await pollJobs({ immediate: true });
       }
     } catch {
@@ -952,6 +957,7 @@
       metaTextEl: null,
       statusEl: null,
       timeEl: null,
+      pendingEditEl: null,
       msgEl: null,
       warningsEl: null,
       errorEl: null,
@@ -976,6 +982,11 @@
     record.statusEl = el('span', { className: 'xuong-status-pill' });
     record.metaTextEl = el('span', { className: 'xuong-job-meta-text' });
     record.timeEl = el('span', { className: 'xuong-job-time' });
+    record.pendingEditEl = el('p', {
+      className: 'xuong-job-pending-edit',
+      'data-testid': 'xuong-badge-cho-dung',
+      hidden: true
+    });
     record.msgEl = el('p', { className: 'xuong-job-msg', hidden: true });
     record.warningsEl = el('div', { className: 'xuong-job-warnings', hidden: true });
     record.errorEl = el('p', { className: 'xuong-job-error', role: 'alert', hidden: true });
@@ -991,6 +1002,67 @@
         }
       },
       'Duyệt và đặt lịch'
+    );
+
+    const btnSuaChu = el(
+      'button',
+      {
+        type: 'button',
+        className: 'lich-dang-btn',
+        hidden: true,
+        onClick: (event) => {
+          if (window.XuongSuaChu && typeof window.XuongSuaChu.open === 'function') {
+            window.XuongSuaChu.open({
+              job: record.job,
+              trigger: event.currentTarget,
+              onChanged: () => {
+                void pollJobs({ immediate: true });
+              }
+            });
+          }
+        }
+      },
+      'Sửa chữ'
+    );
+
+    const btnDungLuon = el(
+      'button',
+      {
+        type: 'button',
+        className: 'lich-dang-btn lich-dang-btn--primary',
+        hidden: true,
+        onClick: () => {
+          void executeSimpleJobAction(
+            record.job,
+            'dung-lai',
+            '/api/xuong/dung-lai',
+            { id: record.job.id },
+            btnDungLuon,
+            'Không gửi được lệnh dựng video.'
+          );
+        }
+      },
+      'Dựng luôn'
+    );
+
+    const btnDungLai = el(
+      'button',
+      {
+        type: 'button',
+        className: 'lich-dang-btn lich-dang-btn--primary',
+        hidden: true,
+        onClick: () => {
+          void executeSimpleJobAction(
+            record.job,
+            'dung-lai',
+            '/api/xuong/dung-lai',
+            { id: record.job.id },
+            btnDungLai,
+            'Không gửi được lệnh dựng lại video.'
+          );
+        }
+      },
+      'Dựng lại'
     );
 
     const btnXem = el(
@@ -1085,6 +1157,9 @@
 
     record.buttons = {
       duyet: btnDuyet,
+      suaChu: btnSuaChu,
+      dungLuon: btnDungLuon,
+      dungLai: btnDungLai,
       xem: btnXem,
       mo: btnMo,
       dung: btnDung,
@@ -1096,6 +1171,9 @@
       'div',
       { className: 'xuong-job-actions' },
       btnDuyet,
+      btnSuaChu,
+      btnDungLuon,
+      btnDungLai,
       btnXem,
       btnMo,
       btnDung,
@@ -1108,6 +1186,7 @@
       { className: 'xuong-job-body' },
       el('div', { className: 'xuong-job-head' }, record.titleEl, record.newBadgeEl),
       el('div', { className: 'xuong-job-meta' }, record.statusEl, record.metaTextEl, record.timeEl),
+      record.pendingEditEl,
       record.msgEl,
       record.warningsEl,
       record.actionsEl,
@@ -1182,6 +1261,20 @@
     updateJobMetaText(record, job);
     updateJobTimeText(record, job);
 
+    // Huy hiệu chờ dựng lại (B3)
+    const rawChoDung = Number(job.cho_dung);
+    const choDung = Number.isFinite(rawChoDung) && rawChoDung > 0 ? Math.floor(rawChoDung) : 0;
+    if (choDung > 0 && job.nhom !== 'dang-lam') {
+      const pendingText = `Có ${choDung} chỗ sửa chưa dựng. Video đang xem là bản cũ.`;
+      if (record.pendingEditEl.textContent !== pendingText) {
+        record.pendingEditEl.textContent = pendingText;
+      }
+      record.pendingEditEl.hidden = false;
+    } else {
+      record.pendingEditEl.hidden = true;
+      record.pendingEditEl.textContent = '';
+    }
+
     // Thông điệp lỗi / cần xem
     const msg = typeof job.thong_diep === 'string' ? job.thong_diep.trim() : '';
     if (msg) {
@@ -1206,15 +1299,28 @@
       record.warningsEl.hidden = warns.length === 0;
     }
 
-    // Nút theo bảng B4 (ẩn/hiện tại chỗ để không mất tiêu điểm bàn phím)
+    // Nút theo bảng B3 & đợt 1 (ẩn/hiện tại chỗ để không mất tiêu điểm bàn phím)
+    const canEdit = Boolean(job.sua_duoc);
+    const canRebuild = Boolean(job.dung_lai_duoc);
+    const isChoSua = job.tinh_trang === 'cho-sua';
+    const canDungLuon = canRebuild && isChoSua;
+    const canDungLai = canRebuild && choDung > 0 && !isChoSua;
+    const hasRebuildPrimary = canDungLuon || canDungLai;
+
     const canView = Boolean(job.co_video) && job.nhom !== 'dang-lam';
     const canApprove = Boolean(job.co_goi) && (job.nhom === 'xong' || job.nhom === 'can-xem');
     const canStop = Boolean(job.dung_duoc);
-    const canResume = Boolean(job.chay_lai_duoc) && job.tinh_trang === 'bi-ngat';
-    const canRetry = Boolean(job.chay_lai_duoc) && job.tinh_trang !== 'bi-ngat';
+    const canResume = !hasRebuildPrimary && Boolean(job.chay_lai_duoc) && job.tinh_trang === 'bi-ngat';
+    const canRetry = !hasRebuildPrimary && Boolean(job.chay_lai_duoc) && job.tinh_trang !== 'bi-ngat';
 
-    const { duyet, xem, mo, dung, chayTiep, thuLai } = record.buttons;
+    const { duyet, suaChu, dungLuon, dungLai, xem, mo, dung, chayTiep, thuLai } = record.buttons;
     duyet.hidden = !canApprove;
+    const duyetClass = hasRebuildPrimary ? 'lich-dang-btn' : 'lich-dang-btn lich-dang-btn--primary';
+    if (duyet.className !== duyetClass) duyet.className = duyetClass;
+
+    suaChu.hidden = !canEdit;
+    dungLuon.hidden = !canDungLuon;
+    dungLai.hidden = !canDungLai;
     xem.hidden = !canView;
     mo.hidden = !canView;
     dung.hidden = !canStop;
@@ -1228,11 +1334,23 @@
       dung.disabled = Boolean(state.busyActions.get(actionKey(job.id, 'dung')));
       dung.textContent = 'Dừng';
     }
+    const rebuildBusy = Boolean(state.busyActions.get(actionKey(job.id, 'dung-lai')));
+    dungLuon.disabled = rebuildBusy;
+    dungLai.disabled = rebuildBusy;
     mo.disabled = Boolean(state.busyActions.get(actionKey(job.id, 'mo')));
     chayTiep.disabled = Boolean(state.busyActions.get(actionKey(job.id, 'lai')));
     thuLai.disabled = Boolean(state.busyActions.get(actionKey(job.id, 'lai')));
 
-    record.actionsEl.hidden = !(canApprove || canView || canStop || canResume || canRetry);
+    record.actionsEl.hidden = !(
+      canApprove ||
+      canEdit ||
+      canDungLuon ||
+      canDungLai ||
+      canView ||
+      canStop ||
+      canResume ||
+      canRetry
+    );
 
     const errText = state.jobErrors.get(job.id) || '';
     record.errorEl.textContent = errText;
@@ -1259,29 +1377,40 @@
     state.jobs = jobs;
     state.jobsData = data;
 
-    // Phát hiện việc vừa chuyển sang xong trong lúc đang mở trang
+    // Phát hiện việc vừa chuyển sang xong hoặc chờ sửa chữ trong lúc đang mở trang
     let newlyCompletedAny = false;
-    const newlyCompletedNames = [];
+    const announcements = [];
 
     if (state.hasLoadedJobsOnce) {
       for (const job of jobs) {
-        const prevGroup = state.knownJobGroups.get(job.id);
+        if (job.nhom === 'dang-lam') {
+          state.newlyFinishedIds.delete(job.id);
+        }
+        const prev = state.knownJobStates.get(job.id);
         const transitionedToDone =
           job.nhom === 'xong' &&
-          ((prevGroup !== undefined && prevGroup !== 'xong') ||
-            (prevGroup === undefined && state.uploadedJobIds.has(job.id)));
+          ((prev !== undefined && prev.nhom !== 'xong') ||
+            (prev === undefined && state.uploadedJobIds.has(job.id)));
+        const transitionedToChoSua =
+          job.tinh_trang === 'cho-sua' &&
+          ((prev !== undefined && prev.tinh_trang !== 'cho-sua') ||
+            (prev === undefined && state.uploadedJobIds.has(job.id)));
+
         if (transitionedToDone) {
           state.newlyFinishedIds.add(job.id);
           newlyCompletedAny = true;
-          newlyCompletedNames.push(job.ten || 'Video');
+          announcements.push(`“${job.ten || 'Video'}” đã dựng xong.`);
+        } else if (transitionedToChoSua) {
+          state.newlyFinishedIds.add(job.id);
+          announcements.push(`“${job.ten || 'Video'}” đang chờ bạn sửa chữ.`);
         }
       }
     }
 
-    state.knownJobGroups.clear();
+    state.knownJobStates.clear();
     const presentIds = new Set();
     for (const job of jobs) {
-      state.knownJobGroups.set(job.id, job.nhom);
+      state.knownJobStates.set(job.id, { nhom: job.nhom, tinh_trang: job.tinh_trang });
       presentIds.add(job.id);
     }
     state.hasLoadedJobsOnce = true;
@@ -1372,8 +1501,8 @@
       reconcileContainer(listEl, targetEls);
     }
 
-    if (newlyCompletedNames.length > 0) {
-      announcePolite(newlyCompletedNames.map((n) => `“${n}” đã dựng xong.`).join(' '));
+    if (announcements.length > 0) {
+      announcePolite(announcements.join(' '));
     }
 
     // B5: khi việc chuyển sang xong, báo Lịch đăng (nếu đang mở) tự tải lại
@@ -1504,6 +1633,7 @@
       stepProduct: document.getElementById('xuong-step-product'),
       productSelect: document.getElementById('xuong-product-select'),
       productNote: document.getElementById('xuong-product-note'),
+      choSuaCheckbox: document.getElementById('xuong-cho-sua-checkbox'),
       dropzone: document.getElementById('xuong-dropzone'),
       fileInput: document.getElementById('xuong-file-input'),
       uploadWarnings: document.getElementById('xuong-upload-warnings'),
@@ -1552,6 +1682,8 @@
     };
 
     if (!els.styleList || !els.dropzone) return;
+
+    if (els.choSuaCheckbox) els.choSuaCheckbox.checked = false;
 
     bindDialogs();
     bindDropzone();

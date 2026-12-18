@@ -1010,3 +1010,76 @@ test('7 — 390 px không tràn ngang, nút cao >= 44 px, tên dài/HTML không 
 
   guards.assertNoErrors();
 });
+
+test('8 — Ô tích "Cho tôi sửa chữ trước khi dựng" mặc định tắt, không nhớ qua tải lại, chốt tại lúc thả và chỉ gửi cho_sua=1 khi tích', async ({ page }) => {
+  const guards = attachConsoleGuards(page);
+  await mockDefaultApis(page);
+
+  const sentUrls: string[] = [];
+  let releaseFirst: (() => void) | null = null;
+
+  await page.route('**/api/xuong/tai-len*', async (route) => {
+    const rawUrl = route.request().url();
+    sentUrls.push(rawUrl);
+    if (sentUrls.length === 1) {
+      await new Promise<void>((resolve) => {
+        releaseFirst = resolve;
+      });
+    }
+    const u = new URL(rawUrl);
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      body: JSON.stringify({
+        ok: true,
+        id: `j-cs-${sentUrls.length}`,
+        slug: `clip-cs-${sentUrls.length}`,
+        ten: u.searchParams.get('ten') || 'clip.mp4',
+        canh_bao: []
+      })
+    });
+  });
+
+  await page.goto('/xuong.html');
+
+  const cb = page.getByTestId('xuong-cho-sua-checkbox');
+  await expect(cb).toBeVisible();
+  await expect(cb).not.toBeChecked();
+  await expect(page.getByTestId('xuong-cho-sua-help')).toHaveText(
+    'Máy nghe xong sẽ dừng lại chờ bạn. Không tích thì máy dựng luôn, bạn vẫn sửa được sau.'
+  );
+
+  // Tích rồi tải lại -> không nhớ sang lần mở trang sau
+  await cb.check();
+  await expect(cb).toBeChecked();
+  await page.reload();
+  await expect(cb).not.toBeChecked();
+
+  // Tích -> thả 2 tệp -> bỏ tích giữa lúc tệp 1 đang gửi -> cả 2 vẫn chốt cho_sua=1
+  await cb.check();
+  await page.getByTestId('xuong-file-input').setInputFiles([
+    { name: 'cho-sua-1.mp4', mimeType: 'video/mp4', buffer: Buffer.from('a') },
+    { name: 'cho-sua-2.mp4', mimeType: 'video/mp4', buffer: Buffer.from('b') }
+  ]);
+  await expect.poll(() => sentUrls.length).toBe(1);
+  await cb.uncheck();
+  releaseFirst!();
+  await expect.poll(() => sentUrls.length).toBe(2);
+
+  // Thả thêm tệp 3 khi đang bỏ tích -> không có tham số cho_sua
+  await page.getByTestId('xuong-file-input').setInputFiles({
+    name: 'dung-luon-3.mp4',
+    mimeType: 'video/mp4',
+    buffer: Buffer.from('c')
+  });
+  await expect.poll(() => sentUrls.length).toBe(3);
+
+  const u1 = new URL(sentUrls[0]);
+  const u2 = new URL(sentUrls[1]);
+  const u3 = new URL(sentUrls[2]);
+  expect(u1.searchParams.get('cho_sua')).toBe('1');
+  expect(u2.searchParams.get('cho_sua')).toBe('1');
+  expect(u3.searchParams.has('cho_sua')).toBe(false);
+
+  guards.assertNoErrors();
+});

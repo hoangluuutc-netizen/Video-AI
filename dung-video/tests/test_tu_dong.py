@@ -724,3 +724,23 @@ def test_warning_unedited_is_restored_on_retry_before_render(tmp_path, monkeypat
     (commands / "retry.json").write_text(json.dumps({"version": 1, "loai": "chay-lai", "id": rows[0]["id"]}), encoding="utf-8")
     retried = tu_dong.process_once(cfg, inbox, root, stable_s=0)
     assert WARNING_UNEDITED in retried[0]["canh_bao"]
+
+def test_card_waiting_for_caption_edit_has_no_unedited_warning(tmp_path, monkeypatch):
+    cfg = make_cfg(tmp_path / "project")
+    inbox = tmp_path / "inbox"; inbox.mkdir()
+    raw = inbox / "clip.mp4"; raw.write_bytes(b"fixture")
+    (inbox / "clip.mp4.kvai.json").write_text(json.dumps({"version": 1, "phong_cach": "thuong-mai", "cho_sua": True}), encoding="utf-8")
+    (cfg.root / "dna" / "thuong-mai").mkdir(parents=True, exist_ok=True)
+    (cfg.root / "dna" / "thuong-mai" / "current.txt").write_text("v1\n", encoding="utf-8")
+    root = tmp_path / "work"
+
+    def fake_run(_raw, _style, _cfg, cont=False, **kwargs):
+        work = root / "thanh-pham" / "clip" / "work"; work.mkdir(parents=True, exist_ok=True)
+        (work / "edit_plan.draft.json").write_text('{"version":1,"style":"thuong-mai"}', encoding="utf-8")
+        (work / "transcript.json").write_text("[]", encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(tu_dong.pipeline, "run", fake_run)
+    rows = tu_dong.process_once(cfg, inbox, root, stable_s=0)
+    assert rows[0]["trang_thai"] == "cho-sua"
+    assert WARNING_UNEDITED not in rows[0]["canh_bao"]

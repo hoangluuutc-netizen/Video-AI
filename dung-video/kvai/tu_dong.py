@@ -351,15 +351,15 @@ def process_once(cfg: Config, thu_muc: Path | None = None, work_root: Path | Non
                             raise FileNotFoundError(f"Không có kế hoạch nháp: {draft}")
                         shutil.copy2(draft, plan)
                         _log(log_path, f"{item_id} dùng kế hoạch nháp tự động")
+                if not resume and item.get("cho_sua") and not item.get("da_duyet_chu"):
+                    item.update(trang_thai="cho-sua", buoc=None, thong_diep="")
+                    _atomic(store, {"version": 1, "viec": records})
+                    continue
                 draft = work / "edit_plan.draft.json"
                 if (not item.get("da_duyet_chu") and draft.is_file() and plan.is_file()
                         and plan.read_bytes() == draft.read_bytes()
                         and WARNING_UNEDITED not in item["canh_bao"]):
                     item["canh_bao"].append(WARNING_UNEDITED)
-                if not resume and item.get("cho_sua") and not item.get("da_duyet_chu"):
-                    item.update(trang_thai="cho-sua", buoc=None, thong_diep="")
-                    _atomic(store, {"version": 1, "viec": records})
-                    continue
                 item["trang_thai"] = "dang-dung"
                 item["buoc"] = "dung"
                 item["dung_lai"] = bool(resume)
