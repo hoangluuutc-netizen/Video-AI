@@ -1064,3 +1064,213 @@ test('8 — Đi qua máy chủ thử thật (DASHBOARD_KHONG_CHAY_KVAI=1) thấy
     }
   }
 });
+
+test('9 — B9.1: Bấm Esc nhiều lần khi chưa lưu hoặc đang lưu không đóng hộp và không mất chữ', async ({ page }) => {
+  const guards = attachConsoleGuards(page);
+  const job = makeJob({ id: 'j-esc', slug: 'clip-sua', ten: 'Video chống mất chữ Esc' });
+  await mockBaseApis(page, [job]);
+
+  await page.route('**/api/xuong/sua-chu?id=j-esc', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      body: JSON.stringify(makeEditorPayload())
+    })
+  );
+
+  const savedBodies: any[] = [];
+  await page.route('**/api/xuong/sua-chu', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    savedBodies.push(route.request().postDataJSON());
+    // Treo 3 giây để kiểm Esc lúc đang lưu
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      body: JSON.stringify({ ...makeEditorPayload({ cho_dung: 1 }), da_go: [] })
+    });
+  });
+
+  await page.goto('/xuong.html');
+  await page.getByTestId('xuong-viec-j-esc').getByRole('button', { name: 'Sửa chữ' }).click();
+  await expect(page.getByTestId('xsc-workspace')).toBeVisible();
+
+  const dlg = page.getByTestId('xuong-sua-chu-dialog');
+  const discardDlg = page.getByTestId('xuong-sua-chu-discard-dialog');
+  const input0 = page.getByTestId('xsc-input-0');
+
+  // 1) Có chỗ sửa chưa lưu: bấm Esc 6 lần liên tiếp (xen 150 ms) -> hộp chính vẫn mở, chữ còn nguyên
+  await input0.fill('chữ quan trọng chưa lưu');
+  await input0.focus();
+  for (let i = 0; i < 6; i += 1) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+  }
+  await expect(dlg).toBeVisible();
+  await expect(input0).toHaveValue('chữ quan trọng chưa lưu');
+
+  if (await discardDlg.isVisible()) {
+    await page.getByTestId('xsc-discard-keep-btn').click();
+    await expect(discardDlg).not.toBeVisible();
+  }
+
+  // 2) Đang lưu (treo 3 giây): bấm Esc 3 lần -> hộp chính vẫn mở, không hiện hộp bỏ, lưu xong bình thường
+  await page.getByTestId('xsc-save-later-btn').click();
+  await expect(page.getByTestId('xsc-save-later-btn')).toHaveText('Đang lưu…');
+
+  for (let i = 0; i < 3; i += 1) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+  }
+  await expect(dlg).toBeVisible();
+  await expect(discardDlg).not.toBeVisible();
+
+  // Đợi lưu xong bình thường
+  await expect(dlg).not.toBeVisible({ timeout: 6000 });
+  expect(savedBodies).toHaveLength(1);
+  expect(savedBodies[0].doi).toEqual([{ tu: [0, 1, 2], chu: 'chữ quan trọng chưa lưu' }]);
+  await expect(page.getByTestId('xuong-live-region')).toHaveText('Đã lưu.');
+
+  guards.assertNoErrors();
+});
+
+test('10 — B9.2: 390x430 (mở bàn phím ảo) vùng danh sách >= 40%, thấy trọn >= 2 dòng, ô đang gõ không bị chân hộp che', async ({ page }) => {
+  const guards = attachConsoleGuards(page);
+  await page.setViewportSize({ width: 390, height: 430 });
+
+  const job = makeJob({ id: 'j-kb-mobile', slug: 'clip-sua', ten: 'Video điện thoại mở bàn phím' });
+  await mockBaseApis(page, [job]);
+
+  await page.route('**/api/xuong/sua-chu?id=j-kb-mobile', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      body: JSON.stringify(makeEditorPayload())
+    })
+  );
+
+  await page.goto('/xuong.html');
+  await page.getByTestId('xuong-viec-j-kb-mobile').getByRole('button', { name: 'Sửa chữ' }).click();
+  await expect(page.getByTestId('xsc-workspace')).toBeVisible();
+
+  // Sửa đoạn 0 để cả 2 nút lưu đều hiện ở chân hộp (tình huống chật nhất)
+  await page.getByTestId('xsc-input-0').fill('hôm nay shop');
+
+  const metrics = await page.evaluate(() => {
+    const dlg = document.getElementById('xuong-sua-chu-dialog')!;
+    const headSub = dlg.querySelector('.xsc-head-sub') as HTMLElement;
+    const listScroll = dlg.querySelector('.xsc-list-scroll') as HTMLElement;
+    const footer = dlg.querySelector('.xsc-footer') as HTMLElement;
+    const rows = Array.from(dlg.querySelectorAll('.xsc-row')) as HTMLElement[];
+
+    const scrollRect = listScroll.getBoundingClientRect();
+    const footerRect = footer.getBoundingClientRect();
+    const fullyVisibleRows = rows.filter((row) => {
+      const r = row.getBoundingClientRect();
+      return r.height > 0 && r.top >= scrollRect.top - 1 && r.bottom <= scrollRect.bottom + 1;
+    }).length;
+
+    const activeInput = document.activeElement as HTMLElement | null;
+    const activeRect = activeInput ? activeInput.getBoundingClientRect() : null;
+
+    return {
+      winHeight: window.innerHeight,
+      docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      dlgOverflow: dlg.scrollWidth > dlg.clientWidth,
+      headSubHidden: getComputedStyle(headSub).display === 'none' || headSub.getBoundingClientRect().height === 0,
+      listScrollHeight: scrollRect.height,
+      fullyVisibleRows,
+      activeInputInsideScroll: Boolean(
+        activeRect &&
+          activeRect.top >= scrollRect.top - 1 &&
+          activeRect.bottom <= scrollRect.bottom + 1 &&
+          activeRect.bottom <= footerRect.top + 1
+      )
+    };
+  });
+
+  expect(metrics.docOverflow).toBe(false);
+  expect(metrics.dlgOverflow).toBe(false);
+  expect(metrics.headSubHidden).toBe(true);
+  expect(metrics.listScrollHeight).toBeGreaterThanOrEqual(metrics.winHeight * 0.4);
+  expect(metrics.fullyVisibleRows).toBeGreaterThanOrEqual(2);
+  expect(metrics.activeInputInsideScroll).toBe(true);
+
+  // Chuyển sang ô cuối (ô 3) để chắc chắn ô đang gõ không bị chân hộp che
+  const input3 = page.getByTestId('xsc-input-3');
+  await input3.scrollIntoViewIfNeeded();
+  await input3.focus();
+  const bottomFocusOk = await page.evaluate(() => {
+    const dlg = document.getElementById('xuong-sua-chu-dialog')!;
+    const footerRect = dlg.querySelector('.xsc-footer')!.getBoundingClientRect();
+    const scrollRect = dlg.querySelector('.xsc-list-scroll')!.getBoundingClientRect();
+    const activeRect = (document.activeElement as HTMLElement).getBoundingClientRect();
+    return activeRect.top >= scrollRect.top - 1 && activeRect.bottom <= footerRect.top + 1;
+  });
+  expect(bottomFocusOk).toBe(true);
+
+  // Nút ▶ từng dòng vẫn chạy ở 390x430
+  const video = page.getByTestId('xsc-video');
+  await expect.poll(async () => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
+  await page.getByTestId('xsc-play-0').click();
+  await expect.poll(
+    async () => video.evaluate((v: HTMLVideoElement) => v.paused && v.currentTime >= 0.85),
+    { timeout: 5000 }
+  ).toBe(true);
+
+  guards.assertNoErrors();
+});
+
+test('11 — B9.3: Sau hộp xác nhận con số (Quay lại sửa / Đóng), tiêu điểm trả về đúng nút lưu đã bấm', async ({ page }) => {
+  const guards = attachConsoleGuards(page);
+  const job = makeJob({ id: 'j-focus-confirm', slug: 'clip-sua', ten: 'Video tiêu điểm xác nhận' });
+  await mockBaseApis(page, [job]);
+
+  await page.route('**/api/xuong/sua-chu?id=j-focus-confirm', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      body: JSON.stringify(makeEditorPayload())
+    })
+  );
+
+  await page.route('**/api/xuong/sua-chu', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await route.fulfill({
+      status: 409,
+      contentType: 'application/json; charset=utf-8',
+      body: JSON.stringify({
+        ok: false,
+        loai: 'can-xac-nhan',
+        so: [{ tu: [9, 10, 11], cu: 'giá 299k hôm nay', moi: 'giá 199k hôm nay' }],
+        go: []
+      })
+    });
+  });
+
+  await page.goto('/xuong.html');
+  await page.getByTestId('xuong-viec-j-focus-confirm').getByRole('button', { name: 'Sửa chữ' }).click();
+  await expect(page.getByTestId('xsc-workspace')).toBeVisible();
+
+  await page.getByTestId('xsc-input-3').fill('giá 199k hôm nay');
+
+  const confirmDlg = page.getByTestId('xuong-sua-chu-confirm-dialog');
+  const primaryBtn = page.getByTestId('xsc-primary-btn');
+  const saveLaterBtn = page.getByTestId('xsc-save-later-btn');
+
+  // 1) Bấm nút chính ("Lưu và dựng lại") -> Quay lại sửa -> activeElement phải là nút chính
+  await primaryBtn.click();
+  await expect(confirmDlg).toBeVisible();
+  await page.getByTestId('xsc-confirm-back-btn').click();
+  await expect(confirmDlg).not.toBeVisible();
+  await expect(primaryBtn).toBeFocused();
+
+  // 2) Bấm nút phụ ("Lưu, dựng sau") -> Đóng hộp xác nhận -> activeElement phải là nút phụ
+  await saveLaterBtn.click();
+  await expect(confirmDlg).toBeVisible();
+  await confirmDlg.getByRole('button', { name: 'Đóng' }).click();
+  await expect(confirmDlg).not.toBeVisible();
+  await expect(saveLaterBtn).toBeFocused();
+
+  guards.assertNoErrors({ allowPatterns: [/status of 409/i] });
+});

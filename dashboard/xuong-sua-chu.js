@@ -109,7 +109,8 @@
     pendingAutoPlay: false,
     playbackTimer: null,
     confirmReturnFocus: null,
-    discardReturnFocus: null
+    discardReturnFocus: null,
+    closingIntentionally: false
   };
 
   let dom = null;
@@ -671,6 +672,7 @@
         }
         setActiveRow(rec.index, { scroll: false });
         seekVideo(rec.bat_dau, { autoPlay: false });
+        rec.dom.rowEl.scrollIntoView({ block: 'nearest', behavior: 'auto' });
       },
       onInput: () => {
         rec.chu = inputEl.value;
@@ -857,12 +859,17 @@
     }
   }
 
-  async function submitSave({ dungLai, doiOverride = null, soDung = [], dongYGo = false }) {
+  async function submitSave({ dungLai, doiOverride = null, soDung = [], dongYGo = false, triggerEl = null }) {
     if (!state.job || state.saving || !state.loaded) return;
     if (hasAnyEmptyInput()) return;
 
     const doi = doiOverride || buildDoiPayload();
     if (doi.length === 0) return;
+
+    const returnFocusEl =
+      triggerEl ||
+      (document.activeElement && dom.dialog.contains(document.activeElement) ? document.activeElement : null) ||
+      (dungLai ? dom.primaryBtn : dom.secondaryBtn.hidden ? dom.primaryBtn : dom.secondaryBtn);
 
     clearFooterFeedback();
     for (const rec of state.rows) {
@@ -872,6 +879,7 @@
       }
     }
 
+    const saveSeq = state.openSeq;
     const actionName = dungLai ? 'save-build' : 'save-later';
     setSavingState(true, actionName);
 
@@ -897,7 +905,7 @@
         payload = null;
       }
 
-      if (!dom.dialog.open) return;
+      if (saveSeq !== state.openSeq) return;
 
       if (response.ok && payload && payload.ok === true) {
         const note = typeof payload.thong_diep === 'string' ? payload.thong_diep.trim() : '';
@@ -935,7 +943,8 @@
           doi,
           dungLai,
           so: Array.isArray(payload.so) ? payload.so : [],
-          go: Array.isArray(payload.go) ? payload.go : []
+          go: Array.isArray(payload.go) ? payload.go : [],
+          returnFocusEl
         });
         return;
       }
@@ -990,7 +999,7 @@
         'Chưa lưu được. Hãy thử lại.';
       showFooterMessage(fallbackErr);
     } catch {
-      if (!dom.dialog.open) return;
+      if (saveSeq !== state.openSeq) return;
       setSavingState(false, null);
       showFooterMessage(NETWORK_SAVE_ERR);
     }
@@ -998,6 +1007,7 @@
 
   async function submitRebuildOnly() {
     if (!state.job || state.saving || !state.loaded) return;
+    const saveSeq = state.openSeq;
     clearFooterFeedback();
     setSavingState(true, 'rebuild');
 
@@ -1015,7 +1025,7 @@
         payload = null;
       }
 
-      if (!dom.dialog.open) return;
+      if (saveSeq !== state.openSeq) return;
 
       if (response.ok && payload && payload.ok === true) {
         const isChoSua = state.job.tinh_trang === 'cho-sua';
@@ -1038,7 +1048,7 @@
         'Chưa gửi được lệnh dựng lại.';
       showFooterMessage(errMsg);
     } catch {
-      if (!dom.dialog.open) return;
+      if (saveSeq !== state.openSeq) return;
       setSavingState(false, null);
       showFooterMessage('Mất kết nối với xưởng. Hãy thử lại khi có kết nối.');
     }
@@ -1046,8 +1056,9 @@
 
   // ==================== HỘP XÁC NHẬN CON SỐ / GỠ CẢNH ====================
 
-  function openConfirmDialog({ doi, dungLai, so, go }) {
-    state.confirmReturnFocus = document.activeElement;
+  function openConfirmDialog({ doi, dungLai, so, go, returnFocusEl = null }) {
+    state.confirmReturnFocus =
+      returnFocusEl || (document.activeElement && dom.dialog.contains(document.activeElement) ? document.activeElement : null);
     dom.confirmBody.textContent = '';
 
     const hasSo = Array.isArray(so) && so.length > 0;
@@ -1123,7 +1134,8 @@
         dungLai,
         doiOverride: doi,
         soDung: checkedTus,
-        dongYGo: true
+        dongYGo: true,
+        triggerEl: returnFocusEl
       });
     };
 
@@ -1134,6 +1146,7 @@
   // ==================== ĐÓNG HỘP & HỎI BỎ CHỖ VỪA SỬA ====================
 
   function forceCloseDialog() {
+    state.closingIntentionally = true;
     state.openSeq += 1;
     if (state.openAbort) {
       try {
@@ -1151,7 +1164,11 @@
     state.saving = false;
     state.savingAction = null;
     syncBeforeUnload();
-    if (dom.dialog.open) dom.dialog.close();
+    if (dom.dialog.open) {
+      dom.dialog.close();
+    } else {
+      state.closingIntentionally = false;
+    }
   }
 
   function requestCloseDialog() {
@@ -1333,7 +1350,7 @@
         className: 'lich-dang-btn',
         hidden: true,
         'data-testid': 'xsc-save-later-btn',
-        onClick: () => void submitSave({ dungLai: false })
+        onClick: () => void submitSave({ dungLai: false, triggerEl: secondaryBtn })
       },
       'Lưu, dựng sau'
     );
@@ -1346,8 +1363,8 @@
         'data-testid': 'xsc-primary-btn',
         onClick: () => {
           const act = primaryBtn.dataset.action;
-          if (act === 'save-only') void submitSave({ dungLai: false });
-          else if (act === 'save-build') void submitSave({ dungLai: true });
+          if (act === 'save-only') void submitSave({ dungLai: false, triggerEl: primaryBtn });
+          else if (act === 'save-build') void submitSave({ dungLai: true, triggerEl: primaryBtn });
           else if (act === 'rebuild') void submitRebuildOnly();
         }
       },
@@ -1490,7 +1507,21 @@
       stopPlaybackMonitor();
     });
 
-    // Gắn sự kiện đóng hộp chính
+    // Gắn sự kiện đóng hộp chính (chống Chromium bỏ qua cancel khi bấm Esc nhiều lần)
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      if (!dialog.open || confirmDialog.open || discardDialog.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      requestCloseDialog();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      if (!dialog.open || confirmDialog.open || discardDialog.open) return;
+      if (dialog.contains(event.target)) return;
+      event.preventDefault();
+      requestCloseDialog();
+    });
     dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
       requestCloseDialog();
@@ -1501,7 +1532,46 @@
       }
     });
     dialog.addEventListener('close', () => {
+      const intentional = state.closingIntentionally;
+      state.closingIntentionally = false;
+      if (!intentional && (state.saving || hasUnsavedChanges())) {
+        const hadConfirm = confirmDialog.open;
+        const hadDiscard = discardDialog.open;
+        const prevDiscardFocus = state.discardReturnFocus;
+        const prevConfirmFocus = state.confirmReturnFocus;
+        if (hadDiscard) discardDialog.close();
+        if (hadConfirm) confirmDialog.close();
+        if (!dialog.open) {
+          dialog.showModal();
+        }
+        if (hadConfirm) {
+          state.confirmReturnFocus = prevConfirmFocus;
+          confirmDialog.showModal();
+        } else if (!state.saving && hasUnsavedChanges()) {
+          state.discardReturnFocus =
+            prevDiscardFocus && prevDiscardFocus.isConnected && dialog.contains(prevDiscardFocus)
+              ? prevDiscardFocus
+              : document.activeElement;
+          discardDialog.showModal();
+          dom.discardKeepBtn.focus();
+        }
+        return;
+      }
+
+      state.openSeq += 1;
+      if (state.openAbort) {
+        try {
+          state.openAbort.abort();
+        } catch {
+          // ignore
+        }
+        state.openAbort = null;
+      }
       stopAndClearVideo();
+      state.loaded = false;
+      state.rows = [];
+      state.saving = false;
+      state.savingAction = null;
       syncBeforeUnload();
       const trigger = state.triggerEl;
       state.triggerEl = null;
@@ -1512,14 +1582,36 @@
       }
     });
 
+    // Giữ ô đang gõ trong vùng thấy được khi bàn phím ảo làm thu hẹp chiều cao màn hình
+    const keepFocusedRowVisible = () => {
+      if (!dialog.open || !isUserTypingInList()) return;
+      const row = document.activeElement?.closest?.('.xsc-row');
+      if (row && typeof row.scrollIntoView === 'function') {
+        row.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+      }
+    };
+    window.addEventListener('resize', keepFocusedRowVisible);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', keepFocusedRowVisible);
+    }
+
     // Hộp xác nhận con số
     confirmDialog.addEventListener('click', (event) => {
       if (event.target === confirmDialog) confirmDialog.close();
     });
     confirmDialog.addEventListener('close', () => {
+      if (confirmDialog.open) return;
       const target = state.confirmReturnFocus;
       state.confirmReturnFocus = null;
-      if (target && target.isConnected && typeof target.focus === 'function') {
+      if (
+        !state.saving &&
+        dialog.open &&
+        target &&
+        target.isConnected &&
+        !target.disabled &&
+        !target.hidden &&
+        typeof target.focus === 'function'
+      ) {
         target.focus();
       }
     });
@@ -1529,10 +1621,21 @@
       if (event.target === discardDialog) discardDialog.close();
     });
     discardDialog.addEventListener('close', () => {
+      if (discardDialog.open) return;
       const target = state.discardReturnFocus;
       state.discardReturnFocus = null;
-      if (dialog.open && target && target.isConnected && typeof target.focus === 'function') {
-        target.focus();
+      if (dialog.open) {
+        if (
+          target &&
+          target.isConnected &&
+          dialog.contains(target) &&
+          !target.disabled &&
+          typeof target.focus === 'function'
+        ) {
+          target.focus();
+        } else if (dom.closeBtn && !dom.closeBtn.disabled) {
+          dom.closeBtn.focus();
+        }
       }
     });
 
@@ -1576,6 +1679,7 @@
     if (!job || !job.id) return;
     if (!ensureDom()) return;
 
+    state.closingIntentionally = false;
     state.job = job;
     state.triggerEl = trigger || document.activeElement;
     state.onChanged = typeof onChanged === 'function' ? onChanged : null;
