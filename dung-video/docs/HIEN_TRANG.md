@@ -6,6 +6,9 @@
 - Từ khóa ở `mau-dang/cat-dai.toml`; cảnh báo quảng cáo đọc `mau-dang/tu-quang-cao.toml`; không gọi mạng/API hoặc sửa video nguồn.
 - Giới hạn: video chỉ có một bài nói lặp thì chỉ ra một đoạn; đoạn trọn ý có thể dài hơn 60 s (có cảnh báo); lời thô nghe nhanh có thể sai chữ, khâu dựng chép kỹ lại.
 
+## GD5 — Xưởng quay thật, đợt 2 (sửa chữ, bỏ câu, dựng lại)
+- Đã nghiệm thu 18/12/2026 trên nhánh `task/GD5-XUONG-DOT2`, chờ duyệt gộp. Lệnh: `python -m kvai.sua_chu xem|luu <slug> --work-root .`; dựng lại qua lệnh `dung-lai` của `kvai tu-dong`, bản cũ giữ trong `thanh-pham/<slug>/.ban-truoc/` tới khi xong.
+
 ## Nền tảng
 - Vị trí: `D:\AI\tạo video AI\dung-video`; Python 3.12 (`kvai`) + FFmpeg, chạy CPU.
 - Kiểm tra: `.venv\Scripts\python -m pytest -q -m "not slow"`; hồi quy phong cách: `python -m kvai golden check --style <phong-cach>`.

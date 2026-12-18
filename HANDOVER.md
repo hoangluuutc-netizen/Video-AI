@@ -7,6 +7,15 @@
 - Kiểm: unit 262/262, e2e 34/34, pytest 365/365, smoke + validate + typecheck + golden `thuong-mai` đạt; thử thật trên bản sao bằng Edge + máy dựng thật (1366 px và 390 px). **Chưa thử:** kéo tệp từ Windows Explorer bằng tay, video > 40 MB, dữ liệu thật ở cổng 4173.
 - Giới hạn đã biết: bấm Dừng rồi Chạy lại là dựng lại từ đầu; máy chưa tự chèn cảnh sản phẩm; chữ nghe sai chưa sửa được trên trang (đợt 2, mục 5 thiết kế); Lịch đăng hiện tên tệp không dấu thay vì tên gốc; "Vi Nu Den" vì danh mục cảnh chưa có tên có dấu; máy ngủ thì việc dựng tạm dừng, mở máy chạy tiếp.
 - Việc tiếp: chủ dự án dùng thử đợt 1 → quyết đợt 2 (sửa phụ đề, bỏ câu thừa, dựng lại).
+
+## GĐ 5 đợt 2 ĐÃ NGHIỆM THU (18/12/2026, nhánh `task/GD5-XUONG-DOT2`, chờ chủ dự án duyệt gộp + đẩy) — sửa chữ, bỏ câu, dựng lại
+- Trang Xưởng: ô tích "Cho tôi sửa chữ trước khi dựng" lúc thả (máy nghe xong dừng ở `cho-sua`); thẻ việc có nút Sửa chữ / Dựng luôn / Dựng lại và huy hiệu "Có n chỗ sửa chưa dựng". Hộp sửa chữ `dashboard/xuong-sua-chu.js`: nghe từng đoạn trên video gốc, sửa chữ, Bỏ/Lấy lại, xác nhận đổi số và gỡ cảnh trong một lần, chống mất chữ (Esc, đóng, mất mạng).
+- Lõi `python -m kvai.sua_chu xem|luu <slug> --work-root <dung-video>` (không qua `kvai.cli`); Node chỉ chuyển tiếp (`/api/xuong/sua-chu`, `/dung-lai`, `/nguon`). Sửa chữ tạo mục `sua_chu` theo đơn vị (từ gốc hoặc mục sửa đang có, hàm `_tao_muc_sua`); bỏ rồi lấy lại giữ chữ đã sửa nhờ `work/chu-cat.json`; mọi bản kế hoạch cũ ở `work/ban-luu/` (20 bản).
+- Giữ bản cũ khi dựng lại: `kvai/giao_dich.py` đổi tên video + tệp work + gói đăng vào `.ban-truoc/`, thành công thì xóa, lỗi/Dừng/mất điện thì trả lại (lượt chạy kế tiếp tự khôi phục). Trong lúc chờ, trang vẫn xem được video cũ từ `.ban-truoc`.
+- Sửa lỗi có sẵn: kế hoạch nháp tự mâu thuẫn (hai "ờ", câu lặp, "299.000") làm việc tự động báo lỗi mã 2.
+- Kiểm: unit 271/271, pytest 429/429 + slow 2/2 (golden), e2e 45/46 (trượt `lich-dang` bài 7, chập chờn có sẵn: bài cố ý làm hỏng sổ, đôi khi bắt trúng lỗi 500; chạy riêng 7/8 đạt; nhánh không đổi tệp Lịch đăng), smoke + validate + typecheck đạt. Thử thật trên bản sao bằng Edge + máy dựng thật: thả có tích → sửa → dựng 116 s; dựng lại, bấm Dừng giữa chừng → gói cũ nguyên, Dựng lại → video mới 133 s; 488 phép sửa chữ ngẫu nhiên 0 lỗi; bỏ từng đoạn 45/45 + 9/9 + 8/8.
+- **Chưa thử:** dữ liệu thật ở cổng 4173, iPhone/Safari thật, video > 2 phút. Giới hạn: `xem` 3–6 s, `luu` tới ~10 s (có trạng thái chờ); trong lúc dựng lại bị Dừng, tệp video chính nằm ở `.ban-truoc/` tới lượt chạy sau (gói đăng vẫn nguyên).
+
 ## GĐ 4 ĐÃ GỘP `main` + ĐẨY (16/12/2026) — bàn duyệt và lịch đăng
 - Dashboard có thẻ **🗓️ Lịch đăng** (`dashboard/lich-dang.js`): lịch theo ngày giờ VN, phiếu duyệt có video + ô xác nhận, nút Đăng chép chữ + mở thư mục chọn sẵn tệp + mở trang chính thức. **Người dùng luôn là người bấm đăng**; máy không tự đánh dấu đã hẹn/đã đăng.
 - Lõi `scripts/lib/lich-dang.mjs`, API `/api/lich-dang*`; sổ `dung-video/thanh-pham/_lich-dang/lich.json` (+ `.bak`, không vào git). Trạng thái tính lúc đọc: video/chữ đổi sau duyệt → tự về chưa duyệt; cụm CHẶN bắt ghi giấy tờ chứng minh.

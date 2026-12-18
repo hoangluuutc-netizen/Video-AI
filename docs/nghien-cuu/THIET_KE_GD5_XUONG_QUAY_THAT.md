@@ -1,6 +1,6 @@
 # Thiết kế GĐ 5 — Xưởng quay thật
 
-Ngày 16/12/2026 · Trạng thái: **ĐÃ DUYỆT (16/12/2026), đang làm đợt 1** · Chi phí: $0, không thêm thư viện, chạy trên máy.
+Ngày 16/12/2026 · Trạng thái: **ĐÃ DUYỆT (16/12/2026); đợt 1 đã gộp 17/12; đợt 2 (mục 5, 7, 8) đã nghiệm thu 18/12/2026** · Chi phí: $0, không thêm thư viện, chạy trên máy.
 
 ## 1. Mục tiêu
 

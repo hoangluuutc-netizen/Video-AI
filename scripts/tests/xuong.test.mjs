@@ -60,6 +60,153 @@ test('upload ghi video và sidecar vào thư mục tạm với style và tên g�
   assert.equal((await fs.promises.readdir(path.dirname(video))).some((name) => name.endsWith('.xuong-part')), false);
 });
 
+test('upload chỉ ghi cho_sua vào sidecar khi được yêu cầu', async (t) => {
+  const { port, kvaiRoot } = await fixture(t);
+  await postUpload(port, 'edit.mp4', Buffer.from('video'), '&phong_cach=thuong-mai&cho_sua=1');
+  const sidecar = JSON.parse(await fs.promises.readFile(path.join(kvaiRoot, 'dau-vao', 'tu-dong', 'edit.mp4.kvai.json'), 'utf8'));
+  assert.equal(sidecar.cho_sua, true);
+  await postUpload(port, 'legacy.mp4', Buffer.from('video'));
+  const legacy = JSON.parse(await fs.promises.readFile(path.join(kvaiRoot, 'dau-vao', 'tu-dong', 'legacy.mp4.kvai.json'), 'utf8'));
+  assert.deepEqual(legacy, { version: 1, phong_cach: 'thuong-mai', ten_goc: 'legacy.mp4' });
+});
+
+test('editor APIs preview read-only, persist edits, queue rerender, and stream source ranges', async (t) => {
+  const calls = [];
+  const { port, kvaiRoot, service } = await fixture(t, { runEditor: async (...args) => { calls.push(args); return { ok: true, cum: [] }; } });
+  const slug = 'clip'; const folder = path.join(kvaiRoot, 'thanh-pham', slug); const work = path.join(folder, 'work');
+  await fs.promises.mkdir(work, { recursive: true });
+  for (const file of ['edit_plan.json', 'transcript.json', 'source.mp4']) await fs.promises.writeFile(path.join(work, file), file === 'source.mp4' ? 'abcdef' : '{}');
+  await fs.promises.mkdir(service.inbox, { recursive: true }); await fs.promises.writeFile(path.join(service.inbox, 'clip.mp4'), 'original');
+  await fs.promises.writeFile(path.join(folder, `${slug}__thuong-mai.mp4`), 'old');
+  await fs.promises.mkdir(service.storeDir, { recursive: true });
+  await fs.promises.writeFile(path.join(service.storeDir, 'so-viec.json'), JSON.stringify({ version: 1, viec: [{ id: 'a'.repeat(12), slug, nguon: 'clip.mp4', phong_cach: 'thuong-mai', trang_thai: 'can-xem' }] }));
+  const status = (await service.getJobs()).viec.find((item) => item.id === 'a'.repeat(12));
+  assert.equal(status.sua_duoc, true); assert.equal(status.dung_lai_duoc, true); assert.equal(status.cho_dung, 0);
+  const preview = await fetch(`http://127.0.0.1:${port}/api/xuong/sua-chu?id=${'a'.repeat(12)}`);
+  assert.equal(preview.status, 200); assert.equal((await preview.json()).ok, true);
+  assert.equal(calls[0][0], 'xem');
+  assert.equal((await fs.promises.readdir(path.join(service.storeDir, 'lenh')).catch(() => [])).length, 0);
+  const saved = await postJson(port, '/api/xuong/sua-chu', { id: 'a'.repeat(12), phien_ban: 'hash', doi: [], so_dung: [], dong_y_go: false, dung_lai: false });
+  assert.equal(saved.status, 200); assert.equal(calls[1][0], 'luu');
+  const rerender = await postJson(port, '/api/xuong/dung-lai', { id: 'a'.repeat(12) });
+  assert.equal(rerender.status, 200);
+  const commandDir = path.join(service.storeDir, 'lenh');
+  assert.equal(JSON.parse(await fs.promises.readFile(path.join(commandDir, (await fs.promises.readdir(commandDir))[0]), 'utf8')).loai, 'dung-lai');
+  const range = await fetch(`http://127.0.0.1:${port}/api/xuong/nguon?slug=${slug}`, { headers: { Range: 'bytes=1-3' } });
+  assert.equal(range.status, 206); assert.equal(await range.text(), 'bcd');
+  const escaped = await fetch(`http://127.0.0.1:${port}/api/xuong/nguon?slug=..%2Foutside`);
+  assert.equal(escaped.status, 400);
+});
+
+test('editor APIs report disabled runner in Vietnamese without invoking Python', async (t) => {
+  const prev = process.env.DASHBOARD_KHONG_CHAY_KVAI; process.env.DASHBOARD_KHONG_CHAY_KVAI = '1';
+  t.after(() => { if (prev === undefined) delete process.env.DASHBOARD_KHONG_CHAY_KVAI; else process.env.DASHBOARD_KHONG_CHAY_KVAI = prev; });
+  let calls = 0;
+  const { port, service } = await fixture(t, { runEditor: async () => { calls++; return { ok: true }; } });
+  const result = await postJson(port, '/api/xuong/sua-chu', { id: 'a'.repeat(12) });
+  assert.equal(result.status, 503); assert.match(result.body.output, /tắt/); assert.equal(calls, 0);
+});
+
+test('rerender queue is reported as queued and malformed edit count becomes zero', async (t) => {
+  const { service, kvaiRoot } = await fixture(t);
+  const folder = path.join(kvaiRoot, 'thanh-pham', 'clip', 'work');
+  await fs.promises.mkdir(folder, { recursive: true });
+  await fs.promises.writeFile(path.join(folder, 'sua-chu.json'), JSON.stringify({ cho_dung: 'sai' }));
+  await fs.promises.mkdir(service.storeDir, { recursive: true });
+  await fs.promises.writeFile(path.join(service.storeDir, 'so-viec.json'), JSON.stringify({ version: 1, viec: [
+    { id: 'queued', slug: 'clip', nguon: 'clip.mp4', phong_cach: 'thuong-mai', trang_thai: 'cho-dung-lai' }
+  ] }));
+  const state = await service.getJobs();
+  assert.equal(state.viec[0].tinh_trang, 'cho');
+  assert.equal(state.viec[0].cho_dung, 0);
+  assert.equal(state.cho_chay, true);
+});
+
+test('rerender requires the dropped original source and missing source API is localized', async (t) => {
+  const { port, service, kvaiRoot } = await fixture(t);
+  const work = path.join(kvaiRoot, 'thanh-pham', 'clip', 'work');
+  await fs.promises.mkdir(work, { recursive: true });
+  for (const name of ['edit_plan.json', 'transcript.json', 'source.mp4']) await fs.promises.writeFile(path.join(work, name), '{}');
+  await fs.promises.mkdir(path.dirname(path.join(kvaiRoot, 'thanh-pham', 'clip', 'clip__thuong-mai.mp4')), { recursive: true });
+  await fs.promises.writeFile(path.join(kvaiRoot, 'thanh-pham', 'clip', 'clip__thuong-mai.mp4'), 'rendered');
+  await fs.promises.mkdir(service.storeDir, { recursive: true });
+  await fs.promises.writeFile(path.join(service.storeDir, 'so-viec.json'), JSON.stringify({ version: 1, viec: [
+    { id: 'source', slug: 'clip', nguon: 'clip.mp4', phong_cach: 'thuong-mai', trang_thai: 'can-xem' }
+  ] }));
+  assert.equal((await service.getJobs()).viec[0].dung_lai_duoc, false);
+  await fs.promises.rm(path.join(work, 'source.mp4'));
+  const response = await fetch(`http://127.0.0.1:${port}/api/xuong/nguon?slug=clip`);
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).output, 'Không tìm thấy video nguồn.');
+});
+
+test('editor rejects reads and saves while a render is active', async (t) => {
+  const { port, service, kvaiRoot } = await fixture(t, { runEditor: async () => ({ ok: true }) });
+  const work = path.join(kvaiRoot, 'thanh-pham', 'clip', 'work'); await fs.promises.mkdir(work, { recursive: true });
+  for (const name of ['edit_plan.json', 'transcript.json', 'source.mp4']) await fs.promises.writeFile(path.join(work, name), '{}');
+  await fs.promises.mkdir(service.storeDir, { recursive: true });
+  await fs.promises.writeFile(path.join(service.storeDir, 'so-viec.json'), JSON.stringify({ version: 1, viec: [
+    { id: 'busy', slug: 'clip', nguon: 'clip.mp4', phong_cach: 'thuong-mai', trang_thai: 'dang-dung' }
+  ] }));
+  const heartbeat = { ma: 'owner', pid: process.pid, luc: new Date().toISOString() };
+  await fs.promises.writeFile(path.join(service.storeDir, 'nhip.json'), JSON.stringify(heartbeat));
+  await fs.promises.writeFile(path.join(service.storeDir, 'xuong-chay.json'), JSON.stringify(heartbeat));
+  const preview = await fetch(`http://127.0.0.1:${port}/api/xuong/sua-chu?id=busy`);
+  assert.equal(preview.status, 409); assert.equal((await preview.json()).output, 'Video đang được dựng. Đợi xong rồi sửa tiếp.');
+  const save = await postJson(port, '/api/xuong/sua-chu', { id: 'busy', phien_ban: 'h', doi: [], so_dung: [] });
+  assert.equal(save.status, 409); assert.equal(save.body.output, 'Video đang được dựng. Đợi xong rồi sửa tiếp.');
+});
+
+test('save succeeds when rerender is unavailable and explains why it was not queued', async (t) => {
+  const { port, service, kvaiRoot } = await fixture(t, { runEditor: async () => ({ ok: true }) });
+  const work = path.join(kvaiRoot, 'thanh-pham', 'clip', 'work'); await fs.promises.mkdir(work, { recursive: true });
+  for (const name of ['edit_plan.json', 'transcript.json', 'source.mp4']) await fs.promises.writeFile(path.join(work, name), '{}');
+  await fs.promises.mkdir(service.storeDir, { recursive: true });
+  await fs.promises.writeFile(path.join(service.storeDir, 'so-viec.json'), JSON.stringify({ version: 1, viec: [
+    { id: 'edit', slug: 'clip', nguon: 'clip.mp4', phong_cach: 'thuong-mai', trang_thai: 'can-xem' }
+  ] }));
+  const response = await postJson(port, '/api/xuong/sua-chu', { id: 'edit', phien_ban: 'h', doi: [], so_dung: [], dung_lai: true });
+  assert.equal(response.status, 200);
+  assert.match(response.body.thong_diep, /chưa sẵn sàng để dựng lại/);
+  assert.equal((await fs.promises.readdir(path.join(service.storeDir, 'lenh')).catch(() => [])).length, 0);
+});
+
+test('editor routes serialize work per slug and cap POST bodies at 1 MB', async (t) => {
+  let enter; let release;
+  const entered = new Promise((resolve) => { enter = resolve; });
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { port, kvaiRoot, service } = await fixture(t, { runEditor: async () => { enter(); await gate; return { ok: true }; } });
+  const work = path.join(kvaiRoot, 'thanh-pham', 'clip', 'work'); await fs.promises.mkdir(work, { recursive: true });
+  for (const name of ['edit_plan.json', 'transcript.json', 'source.mp4']) await fs.promises.writeFile(path.join(work, name), '{}');
+  await fs.promises.mkdir(service.storeDir, { recursive: true });
+  await fs.promises.writeFile(path.join(service.storeDir, 'so-viec.json'), JSON.stringify({ version: 1, viec: [{ id: 'b'.repeat(12), slug: 'clip', nguon: 'clip.mp4', phong_cach: 'thuong-mai', trang_thai: 'can-xem' }] }));
+  const first = fetch(`http://127.0.0.1:${port}/api/xuong/sua-chu?id=${'b'.repeat(12)}`);
+  await entered;
+  const competing = await fetch(`http://127.0.0.1:${port}/api/xuong/sua-chu?id=${'b'.repeat(12)}`);
+  assert.equal(competing.status, 409); assert.match((await competing.json()).output, /Đang lưu/);
+  release(); assert.equal((await first).status, 200);
+  const oversized = await postJson(port, '/api/xuong/sua-chu', { id: 'x', value: 'a'.repeat(1024 * 1024) });
+  assert.equal(oversized.status, 413);
+});
+
+test('editor save maps confirmation, stale and invalid replies to the documented HTTP codes', async (t) => {
+  let reply = { ok: false, loai: 'can-xac-nhan', so: [], go: [] };
+  const { port, service, kvaiRoot } = await fixture(t, { runEditor: async (_action) => reply });
+  const work = path.join(kvaiRoot, 'thanh-pham', 'clip', 'work'); await fs.promises.mkdir(work, { recursive: true });
+  for (const name of ['edit_plan.json', 'transcript.json', 'source.mp4']) await fs.promises.writeFile(path.join(work, name), '{}');
+  await fs.promises.mkdir(service.storeDir, { recursive: true });
+  await fs.promises.writeFile(path.join(service.storeDir, 'so-viec.json'), JSON.stringify({ version: 1, viec: [{ id: 'c'.repeat(12), slug: 'clip', trang_thai: 'can-xem' }] }));
+  const body = { id: 'c'.repeat(12), phien_ban: 'h', doi: [], so_dung: [], dong_y_go: false };
+  let response = await postJson(port, '/api/xuong/sua-chu', body);
+  assert.equal(response.status, 409); assert.equal(response.body.loai, 'can-xac-nhan');
+  reply = { ok: false, loai: 'da-doi', thong_diep: 'Nội dung vừa được sửa.' };
+  response = await postJson(port, '/api/xuong/sua-chu', body);
+  assert.equal(response.status, 409); assert.equal(response.body.loai, 'da-doi');
+  reply = { ok: false, loai: 'khong-hop-le', loi: [] };
+  response = await postJson(port, '/api/xuong/sua-chu', body);
+  assert.equal(response.status, 400); assert.equal(response.body.loai, 'khong-hop-le');
+});
+
 test('upload cùng tên đồng thời không ghi đè; lỗi probe dọn tệp tạm', async (t) => {
   const { port, kvaiRoot } = await fixture(t);
   const [a, b] = await Promise.all([postUpload(port, 'clip.mp4', Buffer.from('one')), postUpload(port, 'clip.mp4', Buffer.from('two'))]);

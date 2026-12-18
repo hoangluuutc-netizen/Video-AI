@@ -45,6 +45,19 @@
         <!-- Bước 3 — Thả video -->
         <div class="xuong-step" data-testid="xuong-step-drop">
           <span class="xuong-step-label" id="xuong-drop-label">Bước 3 — Thả video</span>
+          <div class="xuong-cho-sua-box" data-testid="xuong-cho-sua-box">
+            <label class="xuong-checkbox-label" for="xuong-cho-sua-checkbox">
+              <input
+                id="xuong-cho-sua-checkbox"
+                class="xuong-checkbox"
+                type="checkbox"
+                autocomplete="off"
+                data-testid="xuong-cho-sua-checkbox"
+              />
+              <span class="xuong-checkbox-text">Cho tôi sửa chữ trước khi dựng</span>
+            </label>
+            <p class="xuong-help-text xuong-cho-sua-help" data-testid="xuong-cho-sua-help">Máy nghe xong sẽ dừng lại chờ bạn. Không tích thì máy dựng luôn, bạn vẫn sửa được sau.</p>
+          </div>
           <label for="xuong-file-input" id="xuong-dropzone" class="xuong-dropzone" data-testid="xuong-dropzone">
             <input
               id="xuong-file-input"
@@ -152,6 +165,15 @@
     </div>
   </dialog>
 
+  <!-- HỘP SỬA CHỮ -->
+  <dialog id="xuong-sua-chu-dialog" class="xuong-dialog xuong-sua-chu-dialog" data-testid="xuong-sua-chu-dialog" aria-labelledby="xuong-sua-chu-title"></dialog>
+
+  <!-- HỘP XÁC NHẬN CON SỐ / GỠ CẢNH -->
+  <dialog id="xuong-sua-chu-confirm-dialog" class="xuong-dialog xuong-dialog--sm" data-testid="xuong-sua-chu-confirm-dialog" aria-labelledby="xuong-sua-chu-confirm-title"></dialog>
+
+  <!-- HỘP XÁC NHẬN BỎ CHỖ VỪA SỬA -->
+  <dialog id="xuong-sua-chu-discard-dialog" class="xuong-dialog xuong-dialog--sm" data-testid="xuong-sua-chu-discard-dialog" aria-labelledby="xuong-sua-chu-discard-title"></dialog>
+
   <!-- PHIẾU DUYỆT CỦA LỊCH ĐĂNG -->
   <dialog id="lich-dang-phieu" class="lich-dang-phieu" data-testid="lich-dang-phieu" aria-labelledby="lich-dang-phieu-title"></dialog>
 
@@ -159,6 +181,7 @@
   <div id="xuong-live-region" class="xuong-sr-only" aria-live="polite" aria-atomic="true" data-testid="xuong-live-region"></div>
 
   <script src="lich-dang.js"></script>
+  <script src="xuong-sua-chu.js"></script>
   <script src="xuong.js"></script>
 </body>
 </html>

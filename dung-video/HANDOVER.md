@@ -1,5 +1,10 @@
 # HANDOVER — Kho Video AI
 
+## GD5-XUONG-DOT2 — đã nghiệm thu 18/12/2026 (nhánh `task/GD5-XUONG-DOT2`, chờ duyệt gộp)
+- `kvai/sua_chu.py` (`python -m kvai.sua_chu xem|luu <slug> --work-root <dung-video>`): cụm theo phụ đề thật, sửa theo đơn vị (`_tao_muc_sua`), khóa con số (`_number_markers`, "50%", "299k", "phần trăm"), thử dựng khung để biết cảnh phụ vướng khoảng cách, hỏi một lần (`so` + `go`), `chu-cat.json` giữ chữ đã sửa khi bỏ rồi lấy lại.
+- `kvai/giao_dich.py`: cất bản cũ vào `.ban-truoc/` khi dựng lại, trả lại khi lỗi/Dừng/mất điện; `tu_dong.py` thêm `cho-sua`, `cho-dung-lai`, `da_duyet_chu`; `plan/draft.py` hết sinh kế hoạch tự mâu thuẫn.
+- pytest not-slow 429/429, slow 2/2 (golden `thuong-mai`). Thử thật trên bản sao (video-mau 45 cụm, hai video ngắn). Chi tiết phía trang: `HANDOVER.md` gốc, mục GĐ 5 đợt 2.
+
 ## GD5-XUONG-DOT1 — đã nghiệm thu, gộp `main` và đẩy 17/12/2026
 - `kvai tu-dong --den-het`: làm hết hàng chờ rồi thoát; phong cách từng video lấy từ tệp kèm `<video>.kvai.json`; lệnh chạy lại ở `thanh-pham/_tu-dong/lenh/`; nhịp sống `nhip.json`; dựng theo thứ tự thả. Khóa hệ điều hành trên `.khoa.giu`.
 - Sửa lỗi có từ 10/12: chạy ở thư mục mặc định báo WinError 32 ngay video đầu (`pipeline.run`, commit `830467b`).

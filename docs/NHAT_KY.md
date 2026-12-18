@@ -541,3 +541,8 @@ Chạy từng nút như người dùng thật ở cấu hình $0 (LLM mẫu cụ
 - Trang "Xưởng quay thật": thả video, chọn phong cách/sản phẩm, máy dựng nền, theo dõi/Dừng/Chạy lại, duyệt sang Lịch đăng. Codex làm lõi (2 vòng sửa), Antigravity làm giao diện (không vòng sửa).
 - Lỗi bắt được khi thử thật: WinError 32 ở thư mục mặc định (có từ 10/12), khóa báo nhầm/sót, hàng chờ đứng yên sau khi mở lại Dashboard rồi Dừng, sai thứ tự dựng, cửa sổ đen tự bật, lệnh Dừng báo hỏng giả, báo nhầm "máy dựng chưa chạy", video chờ mà vẫn đếm giờ, chữ hộp Dừng sai sự thật. Đã sửa, có test.
 - Kiểm: unit 262/262, e2e 34/34, pytest 365/365, smoke + validate + typecheck + golden `thuong-mai` đạt. Thử thật trên bản sao bằng máy dựng thật; chưa thử trên dữ liệu thật của chủ dự án.
+
+## 2026-12-18 — Claude: nghiệm thu GĐ 5 đợt 2 (GD5-XUONG-DOT2), chờ duyệt gộp + đẩy
+- Xưởng sửa được chữ nghe sai, bỏ/lấy lại đoạn, dựng lại mà giữ bản cũ; ô tích chờ sửa chữ trước khi dựng. Codex làm lõi (2 vòng sửa), Antigravity làm trang (1 vòng sửa); Claude tự sửa 2 chỗ nhỏ có test (đổi số + cảnh vướng khoảng cách báo lỗi chung; thẻ chờ sửa báo nhầm "chưa qua biên tập").
+- Lỗi bắt được khi thử thật: xóa chữ luôn bị từ chối, sửa chồng làm phình cụm, "50%"→"50" lọt khóa số, gỡ cảnh âm thầm, bỏ rồi lấy lại mất chữ đã sửa, khóa tệp xóa dở gói cũ, Esc nhiều lần làm mất chữ đang sửa. Sửa lỗi có sẵn: kế hoạch nháp tự mâu thuẫn (mã 2).
+- Kiểm: unit 271/271, pytest 429/429 + slow 2/2, e2e 45/46 (trượt `lich-dang` bài 7 chập chờn có sẵn), smoke + validate + typecheck đạt. Thử thật trên bản sao: 488 phép sửa ngẫu nhiên 0 lỗi; tắt ngang, Dừng, kế hoạch hỏng đều giữ nguyên video cũ.

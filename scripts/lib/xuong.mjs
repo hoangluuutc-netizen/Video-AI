@@ -54,13 +54,14 @@ export const spawnHidden = (file, args, options) => process.platform === 'win32'
 
 export function createXuongService({ root = process.cwd(), kvaiRoot = process.env.XUONG_KVAI_ROOT || path.join(root, 'dung-video'),
   probeVideo = defaultProbe, freeBytes = async (dir) => { const s = await fsp.statfs(dir); return Number(s.bavail) * Number(s.bsize); },
-  startRunner, stopRunner, openFile, spawnProcess = spawnHidden, now = Date.now } = {}) {
+  startRunner, stopRunner, openFile, spawnProcess = spawnHidden, runEditor, now = Date.now } = {}) {
   root = path.resolve(root); kvaiRoot = path.resolve(kvaiRoot);
   const dataRoot = path.join(root, 'dung-video');
   const inbox = path.join(dataRoot, 'dau-vao', 'tu-dong');
   const output = path.join(dataRoot, 'thanh-pham');
   const storeDir = path.join(output, '_tu-dong');
   const reservations = new Set();
+  const editorFlights = new Set();
   let retryCount = 0;
   let runnerError = null;
   let activeChild = null;
@@ -195,6 +196,32 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
     } finally { startFlight = null; }
   }
 
+  async function editText(action, slug, payload) {
+    if (process.env.DASHBOARD_KHONG_CHAY_KVAI === '1') throw fail(503, 'Máy dựng đang tắt theo cấu hình.');
+    if (runEditor) return await runEditor(action, slug, payload);
+    const python = path.join(kvaiRoot, '.venv', 'Scripts', 'python.exe');
+    const args = ['-m', 'kvai.sua_chu', action, slug, '--work-root', dataRoot];
+    const options = { cwd: kvaiRoot, windowsHide: true, env: { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !SECRET_ENV.test(key))), PYTHONUTF8: '1' }, timeout: 120_000, maxBuffer: 20 * 1024 * 1024 };
+    return await new Promise((resolve, reject) => {
+      const child = spawn(python, args, { ...options, stdio: ['pipe', 'pipe', 'pipe'] });
+      const stdout = []; let stderr = ''; let size = 0; let settled = false;
+      const finishError = (error) => { if (settled) return; settled = true; clearTimeout(timer); reject(error); };
+      const timer = setTimeout(() => { child.kill(); finishError(fail(504, 'Xử lý quá lâu. Hãy thử lại.')); }, 120_000);
+      child.stdout.on('data', (chunk) => { size += chunk.length; if (size > 20 * 1024 * 1024) child.kill(); else stdout.push(chunk); });
+      child.stderr.on('data', (chunk) => { if (stderr.length < 20_000) stderr += chunk.toString('utf8'); });
+      child.once('error', () => finishError(fail(500, 'Không xử lý được phần chữ. Hãy thử lại.')));
+      child.stdin.on('error', () => {});
+      child.once('close', (code) => {
+        if (settled) return; settled = true; clearTimeout(timer);
+        if (code !== 0 && stderr) console.error(`kvai.sua_chu: ${stderr.trim().slice(-1000)}`);
+        const output = Buffer.concat(stdout).toString('utf8').trim().split(/\r?\n/).at(-1);
+        try { resolve(JSON.parse(output)); }
+        catch { if (stderr) console.error(`kvai.sua_chu: ${stderr.trim().slice(-1000)}`); reject(fail(500, 'Không xử lý được phần chữ. Hãy thử lại.')); }
+      });
+      if (payload !== undefined) child.stdin.end(JSON.stringify(payload), 'utf8'); else child.stdin.end();
+    });
+  }
+
   async function ensureQueueRunner() {
     if (!queueWanted) return;
     if (queueCheckFlight) return queueCheckFlight;
@@ -257,7 +284,7 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
     const retryIds = new Set();
     for (const file of retryFiles.filter((x) => x.endsWith('.json'))) {
       const command = await readJson(path.join(storeDir, 'lenh', file), null);
-      if (command?.version === 1 && command?.loai === 'chay-lai' && typeof command.id === 'string') retryIds.add(command.id);
+      if (command?.version === 1 && ['chay-lai', 'dung-lai'].includes(command?.loai) && typeof command.id === 'string') retryIds.add(command.id);
     }
     const known = new Set(records.map((x) => x.id));
     const discovered = [];
@@ -287,24 +314,31 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
     const jobs = await Promise.all([...records, ...discovered].map(async (item) => {
       const state = String(item.trang_thai || 'cho');
       const crashed = state.startsWith('dang-') && !heartbeatFresh;
-      const normalized = retryIds.has(item.id) ? 'cho' : crashed ? 'bi-ngat' : state;
-      const group = ['cho', 'dang-chuan-bi', 'dang-dung'].includes(normalized) ? 'dang-lam' :
-        normalized === 'can-xem' ? 'can-xem' : normalized === 'xong' ? 'xong' : 'loi';
+      const normalized = retryIds.has(item.id) || state === 'cho-dung-lai' ? 'cho' : crashed ? 'bi-ngat' : state;
+      const group = ['cho', 'cho-dung-lai', 'dang-chuan-bi', 'dang-dung'].includes(normalized) ? 'dang-lam' :
+        ['can-xem', 'cho-sua'].includes(normalized) ? 'can-xem' : normalized === 'xong' ? 'xong' : 'loi';
       const slug = isSafeSlug(item.slug) ? item.slug : '';
       const folder = slug ? path.join(output, slug) : '';
       const pack = folder ? path.join(folder, 'goi-dang') : '';
-      const sourceExists = Boolean(folder && fs.existsSync(path.join(folder, `${slug}__${item.phong_cach}.mp4`)));
+      const workDir = folder ? path.join(folder, 'work') : '';
+      const sourceExists = Boolean(folder && (fs.existsSync(path.join(folder, `${slug}__${item.phong_cach}.mp4`)) || fs.existsSync(path.join(folder, '.ban-truoc', 'du-lieu', `${slug}__${item.phong_cach}.mp4`))));
+      const rawSource = path.resolve(inbox, String(item.nguon || ''));
+      const hasSource = within(inbox, rawSource) && fs.existsSync(rawSource) && fs.statSync(rawSource).isFile();
       const packExists = Boolean(pack && fs.existsSync(path.join(pack, 'video-9x16.mp4')) && fs.existsSync(path.join(pack, 'kiem-tra.md')));
+      const canEdit = Boolean(workDir && ['edit_plan.json', 'transcript.json', 'source.mp4'].every((name) => fs.existsSync(path.join(workDir, name))) && !['cho', 'cho-dung-lai'].includes(normalized) && !normalized.startsWith('dang-') && !retryIds.has(item.id));
+      let queuedEdits = 0;
+      try { const count = JSON.parse(await fsp.readFile(path.join(workDir, 'sua-chu.json'), 'utf8')).cho_dung; queuedEdits = Number.isFinite(count) ? Math.max(0, count) : 0; } catch {}
       return { id: String(item.id || ''), slug, ten: String(item.ten_goc || path.basename(item.nguon || slug)), phong_cach: item.phong_cach || null,
         phong_cach_ten: STYLE_NAMES[item.phong_cach] || item.phong_cach || null, san_pham: item.san_pham || null,
         tinh_trang: crashed ? 'bi-ngat' : normalized, nhom: group,
-        chu_tinh_trang: group === 'dang-lam' ? ({ cho: 'Đang chờ', 'dang-chuan-bi': 'Đang nghe lời nói', 'dang-dung': item.buoc === 'goi-dang' ? 'Đang tạo gói đăng' : 'Đang dựng và kiểm tra' }[normalized] || 'Đang chờ') : group === 'can-xem' ? 'Cần xem' : group === 'xong' ? 'Đã xong' : normalized === 'bi-ngat' ? 'Bị ngắt giữa chừng' : 'Bị lỗi',
+        chu_tinh_trang: normalized === 'cho-sua' ? 'Chờ bạn sửa chữ' : group === 'dang-lam' ? ({ cho: 'Đang chờ', 'cho-dung-lai': 'Đang chờ dựng lại', 'dang-chuan-bi': 'Đang nghe lời nói', 'dang-dung': item.dung_lai ? 'Đang dựng lại' : item.buoc === 'goi-dang' ? 'Đang tạo gói đăng' : 'Đang dựng và kiểm tra' }[normalized] || 'Đang chờ') : group === 'can-xem' ? 'Cần xem' : group === 'xong' ? 'Đã xong' : normalized === 'bi-ngat' ? 'Bị ngắt giữa chừng' : 'Bị lỗi',
         buoc_chu: null,
         bat_dau: item.bat_dau || null, giay: Number(item.giay || 0), tao_luc: item.tao_luc || null,
         canh_bao: Array.isArray(item.canh_bao) ? item.canh_bao.map((x) => /WARNING_UNEDITED|Bản tự động: chưa qua biên tập/i.test(String(x)) ? 'Máy tự dựng, chưa sửa chữ nghe sai.' : x) : [],
         thong_diep: String(item.thong_diep || '').startsWith('Trượt kiểm bắt buộc') ? await qcMessage(folder) : item.thong_diep || '',
-        co_video: Boolean(sourceExists), co_goi: packExists, dung_duoc: normalized.startsWith('dang-') && doXuong,
-        chay_lai_duoc: !retryIds.has(item.id) && ['bi-ngat', 'loi', 'can-xem'].includes(normalized) };
+        co_video: Boolean(sourceExists || packExists), co_goi: packExists, dung_duoc: normalized.startsWith('dang-') && doXuong,
+        chay_lai_duoc: !retryIds.has(item.id) && ['bi-ngat', 'loi', 'can-xem'].includes(normalized),
+        sua_duoc: canEdit, dung_lai_duoc: canEdit && hasSource, cho_dung: queuedEdits };
     }));
     const rank = (x) => x.tinh_trang.startsWith('dang-') ? 0 : x.tinh_trang === 'cho' ? 1 : 2;
     jobs.sort((a, b) => rank(a) - rank(b) || (rank(a) < 2 ? String(a.tao_luc).localeCompare(String(b.tao_luc)) : String(b.tao_luc).localeCompare(String(a.tao_luc))));
@@ -405,7 +439,8 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
       let probe; try { probe = await probeVideo(part); } catch { probe = { video: false, audio: false, duration: 0 }; }
       if (!probe.video) throw fail(400, 'Tệp này không phải video đọc được.');
       if (!probe.audio) throw fail(400, 'Video không có tiếng nói nên không dựng được.');
-      await fsp.writeFile(`${sidecar}.tmp`, JSON.stringify({ version: 1, phong_cach: style, ten_goc: originalName }) + '\n', { encoding: 'utf8', flag: 'wx' });
+      const sidecarData = { version: 1, phong_cach: style, ten_goc: originalName, ...(url.searchParams.get('cho_sua') === '1' ? { cho_sua: true } : {}) };
+      await fsp.writeFile(`${sidecar}.tmp`, JSON.stringify(sidecarData) + '\n', { encoding: 'utf8', flag: 'wx' });
       await fsp.rename(`${sidecar}.tmp`, sidecar);
       await fsp.rename(part, finalVideo);
       let run = { chay: 'bat' };
@@ -455,15 +490,69 @@ export function createXuongService({ root = process.cwd(), kvaiRoot = process.en
         const result = await upload(req, url); return json(res, result.status, result.body);
       }
       if (req.method === 'GET' && url.pathname === '/api/xuong/viec') return json(res, 200, await getJobs());
+      if (req.method === 'GET' && url.pathname === '/api/xuong/sua-chu') {
+        const id = url.searchParams.get('id') || '';
+        const job = (await getJobs()).viec.find((item) => item.id === id);
+        if (!job?.slug || !isSafeSlug(job.slug)) throw fail(404, 'Không tìm thấy video cần sửa.');
+        if (!job.sua_duoc) throw fail(409, 'Video đang được dựng. Đợi xong rồi sửa tiếp.');
+        if (editorFlights.has(job.slug)) throw fail(409, 'Đang lưu, đợi vài giây rồi thử lại.');
+        editorFlights.add(job.slug);
+        try { return json(res, 200, await editText('xem', job.slug)); }
+        finally { editorFlights.delete(job.slug); }
+      }
+      if (req.method === 'POST' && ['/api/xuong/sua-chu', '/api/xuong/dung-lai'].includes(url.pathname)) {
+        if (process.env.DASHBOARD_KHONG_CHAY_KVAI === '1') throw fail(503, 'Máy dựng đang tắt theo cấu hình.');
+        let length = 0; const chunks = [];
+        for await (const chunk of req) { length += chunk.length; if (length > 1024 * 1024) throw fail(413, 'Nội dung gửi lên quá lớn.'); chunks.push(chunk); }
+        let body; try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw fail(400, 'Yêu cầu không hợp lệ.'); }
+        if (!body || typeof body !== 'object' || Array.isArray(body)) throw fail(400, 'Yêu cầu không hợp lệ.');
+        const state = await getJobs(); const job = state.viec.find((item) => item.id === body.id);
+        if (!job?.slug || !isSafeSlug(job.slug)) throw fail(404, 'Không tìm thấy video cần sửa.');
+        if (editorFlights.has(job.slug)) throw fail(409, 'Đang lưu, đợi vài giây rồi thử lại.');
+        editorFlights.add(job.slug);
+        try {
+          if (url.pathname.endsWith('/dung-lai')) {
+            if (!job.dung_lai_duoc) throw fail(409, 'Video này chưa sẵn sàng để dựng lại.');
+            await fsp.mkdir(path.join(storeDir, 'lenh'), { recursive: true });
+            await fsp.writeFile(path.join(storeDir, 'lenh', `${crypto.randomBytes(10).toString('hex')}.json`), JSON.stringify({ version: 1, loai: 'dung-lai', id: job.id }) + '\n', { flag: 'wx' });
+            return json(res, 200, { ok: true, ...(await start()) });
+          }
+          if (!job.sua_duoc) throw fail(409, 'Video đang được dựng. Đợi xong rồi sửa tiếp.');
+          const result = await editText('luu', job.slug, { version: 1, phien_ban: body.phien_ban, doi: body.doi, so_dung: body.so_dung, dong_y_go: body.dong_y_go });
+          if (result?.loai === 'can-xac-nhan' || result?.loai === 'da-doi') return json(res, 409, result);
+          if (result?.loai === 'khong-hop-le') return json(res, 400, result);
+          if (result?.ok && body.dung_lai === true && !job.dung_lai_duoc) {
+            result.thong_diep = 'Đã lưu chữ. Video chưa sẵn sàng để dựng lại.';
+          } else if (result?.ok && body.dung_lai === true) {
+            await fsp.mkdir(path.join(storeDir, 'lenh'), { recursive: true });
+            await fsp.writeFile(path.join(storeDir, 'lenh', `${crypto.randomBytes(10).toString('hex')}.json`), JSON.stringify({ version: 1, loai: 'dung-lai', id: job.id }) + '\n', { flag: 'wx' });
+            try { const run = await start(); result.dang_dung_lai = run.chay === 'bat'; if (run.chay !== 'bat') result.thong_diep = 'Đã lưu chữ. Máy dựng chưa khởi động được.'; }
+            catch { result.thong_diep = 'Đã lưu chữ. Máy dựng chưa khởi động được; hãy bấm Dựng lại.'; }
+          }
+          return json(res, 200, result);
+        } finally { editorFlights.delete(job.slug); }
+      }
       if (req.method === 'GET' && url.pathname === '/api/xuong/lua-chon') return json(res, 200, await choices());
       if (req.method === 'GET' && url.pathname === '/api/xuong/video') {
         const slug = url.searchParams.get('slug') || '';
         if (!isSafeSlug(slug)) throw fail(400, 'Mã video không hợp lệ.');
         const renderDir = path.join(output, slug);
         const rendered = await fsp.readdir(renderDir, { withFileTypes: true }).catch(() => []);
-        const candidates = [path.join(output, slug, 'goi-dang', 'video-9x16.mp4'), ...rendered.filter((x) => x.isFile() && x.name.startsWith(`${slug}__`) && x.name.toLowerCase().endsWith('.mp4')).map((x) => path.join(renderDir, x.name))];
+        const candidates = [path.join(output, slug, 'goi-dang', 'video-9x16.mp4'),
+          path.join(renderDir, '.ban-truoc', 'du-lieu', `${slug}__${(await getJobs()).viec.find((x) => x.slug === slug)?.phong_cach || ''}.mp4`),
+          ...rendered.filter((x) => x.isFile() && x.name.startsWith(`${slug}__`) && x.name.toLowerCase().endsWith('.mp4')).map((x) => path.join(renderDir, x.name))];
         const file = candidates.find((x) => fs.existsSync(x)); if (!file) throw fail(404, 'Chưa có video đã dựng.');
         return await serveVideo(req, res, file);
+      }
+      if (req.method === 'GET' && url.pathname === '/api/xuong/nguon') {
+        const slug = url.searchParams.get('slug') || '';
+        if (!isSafeSlug(slug)) throw fail(400, 'Mã video không hợp lệ.');
+        const folder = path.join(output, slug); const file = path.join(folder, 'work', 'source.mp4');
+        let realFolder, real;
+        try { realFolder = await fsp.realpath(folder); real = await fsp.realpath(file); }
+        catch { throw fail(404, 'Không tìm thấy video nguồn.'); }
+        if (!within(realFolder, real)) throw fail(404, 'Không tìm thấy video nguồn.');
+        return await serveVideo(req, res, real);
       }
       if (req.method === 'GET' && url.pathname === '/api/xuong/mau') {
         const style = url.searchParams.get('phong_cach') || '';

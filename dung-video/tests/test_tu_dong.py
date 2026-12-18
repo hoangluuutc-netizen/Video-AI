@@ -11,6 +11,7 @@ import pytest
 
 from kvai.config import Config
 from kvai import tu_dong
+from kvai.tu_dong import WARNING_UNEDITED
 
 
 def make_cfg(root):
@@ -568,3 +569,178 @@ def test_default_root_does_not_copy_project_files_onto_themselves(tmp_path, monk
     monkeypatch.setattr(pipeline, "prep_run", fake_prep)
     assert pipeline.run(tmp_path / "a.mp4", "thuong-mai", cfg, work_root=tmp_path) == 0
     assert used == [cfg]
+
+
+def test_cho_sua_pauses_after_preparation_and_dung_lai_resumes(tmp_path, monkeypatch):
+    cfg = make_cfg(tmp_path / "project")
+    dna_dir = cfg.root / "dna" / "thuong-mai"; dna_dir.mkdir(parents=True)
+    (dna_dir / "current.txt").write_text("v1", encoding="utf-8")
+    inbox = tmp_path / "inbox"; inbox.mkdir()
+    raw = inbox / "clip.mp4"; raw.write_bytes(b"synthetic")
+    raw.with_name(raw.name + ".kvai.json").write_text(
+        json.dumps({"version": 1, "phong_cach": "thuong-mai", "cho_sua": True}), encoding="utf-8")
+    root = tmp_path / "work"
+    store = root / "thanh-pham" / "_tu-dong" / "so-viec.json"
+    calls = []
+    def fake_run(path, style, config, cont=False, **kwargs):
+        calls.append((cont, kwargs.get("transcript")))
+        work = root / "thanh-pham" / "clip" / "work"
+        work.mkdir(parents=True, exist_ok=True)
+        if not cont:
+            (work / "edit_plan.draft.json").write_text('{"version":1,"style":"thuong-mai"}', encoding="utf-8")
+            (work / "transcript.json").write_text("[]", encoding="utf-8")
+            (work / "edit_plan.json").write_text("{}", encoding="utf-8")
+        return 0
+    monkeypatch.setattr(tu_dong.pipeline, "run", fake_run)
+    monkeypatch.setattr("kvai.goi_dang.create", lambda *a, **k: root / "thanh-pham" / "clip" / "goi-dang")
+    rows = tu_dong.process_once(cfg, inbox, root, stable_s=0)
+    assert rows[0]["trang_thai"] == "cho-sua"
+    assert calls == [(False, None)]
+    commands = root / "thanh-pham" / "_tu-dong" / "lenh"
+    commands.mkdir(parents=True)
+    (commands / "resume.json").write_text(json.dumps({"version": 1, "loai": "dung-lai", "id": rows[0]["id"]}), encoding="utf-8")
+    rows = tu_dong.process_once(cfg, inbox, root, stable_s=0)
+    assert rows[0]["trang_thai"] in {"xong", "can-xem"}
+    assert calls[-1][0] is True and calls[-1][1] == root / "thanh-pham" / "clip" / "work" / "transcript.json"
+
+
+def test_dung_lai_without_original_keeps_state_and_reports(tmp_path):
+    cfg = make_cfg(tmp_path / "project")
+    root = tmp_path / "work"
+    store_dir = root / "thanh-pham" / "_tu-dong"
+    store_dir.mkdir(parents=True)
+    job = {"id": "a" * 12, "nguon": "gone.mp4", "slug": "clip", "trang_thai": "cho-sua"}
+    (store_dir / "so-viec.json").write_text(json.dumps({"version": 1, "viec": [job]}), encoding="utf-8")
+    command_dir = store_dir / "lenh"; command_dir.mkdir()
+    (command_dir / "again.json").write_text(json.dumps({"version": 1, "loai": "dung-lai", "id": job["id"]}), encoding="utf-8")
+    rows = tu_dong.process_once(cfg, tmp_path / "inbox", root, stable_s=0)
+    assert rows[0]["trang_thai"] == "cho-sua"
+    assert rows[0]["thong_diep"] == "Không còn video gốc nên không dựng lại được."
+
+
+def test_failed_rerender_restores_old_render_and_package_byte_for_byte(tmp_path, monkeypatch):
+    cfg = make_cfg(tmp_path / "project")
+    inbox = tmp_path / "inbox"; inbox.mkdir(); (inbox / "clip.mp4").write_bytes(b"input")
+    root = tmp_path / "work"; folder = root / "thanh-pham" / "clip"
+    work = folder / "work"; work.mkdir(parents=True)
+    for name, data in (("edit_plan.json", b"plan"), ("timeline.json", b"old timeline"),
+                       ("resolved_plan.json", b"old resolved"), ("source.mp4", b"source")):
+        (work / name).write_bytes(data)
+    video = folder / "clip__thuong-mai.mp4"; video.write_bytes(b"old video\x00")
+    pack = folder / "goi-dang"; pack.mkdir()
+    (pack / "kiem-tra.md").write_bytes(b"approved pack")
+    calls = []
+    def fake_run(_raw, _style, _config, cont=False, **kwargs):
+        calls.append(cont)
+        if cont:
+            (work / "timeline.json").write_bytes(b"new timeline")
+            return 2
+        return 0
+    monkeypatch.setattr(tu_dong.pipeline, "run", fake_run)
+    monkeypatch.setattr("kvai.goi_dang.create", lambda *a, **k: pytest.fail("không tạo gói sau khi dựng lỗi"))
+    rows = tu_dong.process_once(cfg, inbox, root, stable_s=0)
+    assert calls == [False, True]
+    assert rows[0]["trang_thai"] == "loi"
+    assert rows[0]["thong_diep"].startswith("Dựng lại chưa được, video cũ vẫn còn nguyên.")
+    assert video.read_bytes() == b"old video\x00"
+    assert (work / "timeline.json").read_bytes() == b"old timeline"
+    assert (work / "resolved_plan.json").read_bytes() == b"old resolved"
+    assert (pack / "kiem-tra.md").read_bytes() == b"approved pack"
+    assert not (folder / ".ban-truoc" / "so.json").exists()
+
+
+def test_pack_failure_keeps_new_video_and_discards_mismatched_old_pack(tmp_path, monkeypatch):
+    cfg = make_cfg(tmp_path / "project")
+    inbox = tmp_path / "inbox"; inbox.mkdir(); (inbox / "clip.mp4").write_bytes(b"input")
+    root = tmp_path / "work"; folder = root / "thanh-pham" / "clip"
+    work = folder / "work"; work.mkdir(parents=True)
+    (work / "edit_plan.json").write_bytes(b"plan")
+    video = folder / "clip__thuong-mai.mp4"; video.write_bytes(b"old video")
+    pack = folder / "goi-dang"; pack.mkdir(); (pack / "kiem-tra.md").write_bytes(b"old pack")
+    def fake_run(_raw, _style, _config, cont=False, **kwargs):
+        if cont: video.write_bytes(b"new video")
+        return 0
+    monkeypatch.setattr(tu_dong.pipeline, "run", fake_run)
+    def fail_pack(*args, **kwargs):
+        (pack / "partial.tmp").write_bytes(b"partial")
+        raise RuntimeError("lỗi tạo gói")
+    monkeypatch.setattr("kvai.goi_dang.create", fail_pack)
+    rows = tu_dong.process_once(cfg, inbox, root, stable_s=0)
+    assert video.read_bytes() == b"new video"
+    assert not (pack / "partial.tmp").exists() and not (pack / "kiem-tra.md").exists()
+    assert any("Video đã dựng xong nhưng gói đăng chưa tạo được" in warning for warning in rows[0]["canh_bao"])
+    assert not (folder / ".ban-truoc").exists()
+
+
+def test_qc_code_three_creates_review_pack_and_commits_new_render(tmp_path, monkeypatch):
+    cfg = make_cfg(tmp_path / "project")
+    inbox = tmp_path / "inbox"; inbox.mkdir(); (inbox / "clip.mp4").write_bytes(b"input")
+    root = tmp_path / "work"; folder = root / "thanh-pham" / "clip"
+    work = folder / "work"; work.mkdir(parents=True); (work / "edit_plan.json").write_bytes(b"plan")
+    video = folder / "clip__thuong-mai.mp4"; video.write_bytes(b"old render")
+    pack = folder / "goi-dang"; pack.mkdir(); (pack / "kiem-tra.md").write_bytes(b"old approved pack")
+    def fake_run(_raw, _style, _config, cont=False, **kwargs):
+        if cont: video.write_bytes(b"new render")
+        return 3 if cont else 0
+    monkeypatch.setattr(tu_dong.pipeline, "run", fake_run)
+    def create_pack(*_args, **_kwargs):
+        pack.mkdir(parents=True, exist_ok=True)
+        (pack / "kiem-tra.md").write_bytes(b"new review pack")
+        return pack
+    monkeypatch.setattr("kvai.goi_dang.create", create_pack)
+    rows = tu_dong.process_once(cfg, inbox, root, stable_s=0)
+    assert rows[0]["trang_thai"] == "can-xem"
+    assert video.read_bytes() == b"new render"
+    assert (pack / "kiem-tra.md").read_bytes() == b"new review pack"
+    assert not (folder / ".ban-truoc").exists()
+
+
+
+def test_warning_unedited_is_restored_on_retry_before_render(tmp_path, monkeypatch):
+    cfg = make_cfg(tmp_path / "project")
+    inbox = tmp_path / "inbox"; inbox.mkdir()
+    raw = inbox / "clip.mp4"; raw.write_bytes(b"fixture")
+    root = tmp_path / "work"
+    calls = []
+    def fake_run(_raw, _style, _cfg, cont=False, **kwargs):
+        calls.append(cont)
+        work = root / "thanh-pham" / "clip" / "work"; work.mkdir(parents=True, exist_ok=True)
+        if not cont:
+            draft = work / "edit_plan.draft.json"; draft.write_text('{"version":1,"style":"thuong-mai"}', encoding="utf-8")
+            (work / "edit_plan.json").write_bytes(draft.read_bytes())
+            (work / "transcript.json").write_text("[]", encoding="utf-8")
+            if len(calls) == 1:
+                raise RuntimeError("interrupt after preparation")
+        return 0
+    monkeypatch.setattr(tu_dong.pipeline, "run", fake_run)
+    monkeypatch.setattr("kvai.goi_dang.create", lambda *a, **k: root / "thanh-pham" / "clip" / "goi-dang")
+    first = tu_dong.process_once(cfg, inbox, root, stable_s=0)
+    assert first[0]["trang_thai"] == "loi"
+    store = root / "thanh-pham" / "_tu-dong" / "so-viec.json"
+    rows = json.loads(store.read_text(encoding="utf-8"))["viec"]
+    rows[0]["trang_thai"] = "bi-ngat"
+    store.write_text(json.dumps({"version": 1, "viec": rows}), encoding="utf-8")
+    commands = root / "thanh-pham" / "_tu-dong" / "lenh"; commands.mkdir(parents=True)
+    (commands / "retry.json").write_text(json.dumps({"version": 1, "loai": "chay-lai", "id": rows[0]["id"]}), encoding="utf-8")
+    retried = tu_dong.process_once(cfg, inbox, root, stable_s=0)
+    assert WARNING_UNEDITED in retried[0]["canh_bao"]
+
+def test_card_waiting_for_caption_edit_has_no_unedited_warning(tmp_path, monkeypatch):
+    cfg = make_cfg(tmp_path / "project")
+    inbox = tmp_path / "inbox"; inbox.mkdir()
+    raw = inbox / "clip.mp4"; raw.write_bytes(b"fixture")
+    (inbox / "clip.mp4.kvai.json").write_text(json.dumps({"version": 1, "phong_cach": "thuong-mai", "cho_sua": True}), encoding="utf-8")
+    (cfg.root / "dna" / "thuong-mai").mkdir(parents=True, exist_ok=True)
+    (cfg.root / "dna" / "thuong-mai" / "current.txt").write_text("v1\n", encoding="utf-8")
+    root = tmp_path / "work"
+
+    def fake_run(_raw, _style, _cfg, cont=False, **kwargs):
+        work = root / "thanh-pham" / "clip" / "work"; work.mkdir(parents=True, exist_ok=True)
+        (work / "edit_plan.draft.json").write_text('{"version":1,"style":"thuong-mai"}', encoding="utf-8")
+        (work / "transcript.json").write_text("[]", encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(tu_dong.pipeline, "run", fake_run)
+    rows = tu_dong.process_once(cfg, inbox, root, stable_s=0)
+    assert rows[0]["trang_thai"] == "cho-sua"
+    assert WARNING_UNEDITED not in rows[0]["canh_bao"]
